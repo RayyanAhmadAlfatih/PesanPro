@@ -80,7 +80,7 @@ describe("email peringatan kapasitas VPS", () => {
     expect(email.textBody).toContain("Pemakaian VPS: 85.0%");
     expect(email.textBody).toContain("Bagian paling penuh (RAM/CPU/disk): RAM 85%");
     expect(email.textBody).toMatch(/Kira-kira (masih muat \d+ tenant lagi|sisa kapasitas tenant: belum bisa dihitung)/);
-    expect(email.eventKey).toMatch(/^capacity-alert:\d{8}:admin-1$/);
+    expect(email.eventKey).toMatch(/^capacity-alert:\d{8}T\d{2}:admin-1$/);
   });
 
   it("tidak mengirim email saat pemakaian turun di bawah 80%", async () => {
@@ -92,15 +92,21 @@ describe("email peringatan kapasitas VPS", () => {
     expect(mocks.emailOutboxCreateMany).not.toHaveBeenCalled();
   });
 
-  it("satu email per hari: jam berbeda di hari sama terduplikasi, hari berikutnya eventKey baru", async () => {
+  it("satu email per jam: jam berbeda di hari sama punya key beda, jam sama terduplikasi", async () => {
     await maybeQueueCapacityAlert({ snapshot: snapshot(3.4), now: new Date("2026-11-15T03:05:00.000Z") });
     await maybeQueueCapacityAlert({ snapshot: snapshot(3.4), now: new Date("2026-11-15T03:55:00.000Z") });
     await maybeQueueCapacityAlert({ snapshot: snapshot(3.4), now: new Date("2026-11-15T04:05:00.000Z") });
     await maybeQueueCapacityAlert({ snapshot: snapshot(3.4), now: new Date("2026-11-16T04:05:00.000Z") });
     const keys = mocks.emailOutboxCreateMany.mock.calls.map((call) => call[0].data[0].eventKey as string);
+    // 03:05 dan 03:55 UTC masih jam 10 WIB, jadi key yang sama.
     expect(keys[0]).toBe(keys[1]);
-    expect(keys[1]).toBe(keys[2]);
-    expect(keys[3]).not.toBe(keys[0]);
+    expect(keys[0]).toBe("capacity-alert:20261115T10:admin-1");
+    // 04:05 UTC sudah jam 11 WIB, key baru walau hari masih sama.
+    expect(keys[2]).not.toBe(keys[0]);
+    expect(keys[2]).toBe("capacity-alert:20261115T11:admin-1");
+    // Hari berikutnya juga key baru.
+    expect(keys[3]).not.toBe(keys[2]);
+    expect(keys[3]).toBe("capacity-alert:20261116T11:admin-1");
   });
 
   it("mengirim hanya ke satu alamat ops, bukan ke semua SuperAdmin", async () => {

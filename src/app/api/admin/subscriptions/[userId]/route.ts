@@ -49,6 +49,16 @@ export async function PATCH(
       });
       if (!plan || !plan.isActive) throw new Error("PLAN_NOT_FOUND");
 
+      // Harga terkunci hanya berlaku untuk paket yang dibeli saat itu. Kalau
+      // admin memindahkan tenant ke paket lain, kunci lama dibuka supaya
+      // perpanjangan berikutnya memakai harga paket baru. Paket yang sama
+      // tidak menyentuh kunci.
+      const existing = await tx.subscription.findUnique({
+        where: { userId },
+        select: { planId: true },
+      });
+      const planChanged = Boolean(existing && existing.planId !== plan.id);
+
       const updated = await tx.subscription.upsert({
         where: { userId },
         update: {
@@ -58,6 +68,7 @@ export async function PATCH(
           trialEndsAt: null,
           endsAt,
           graceEndsAt,
+          ...(planChanged ? { lockedMonthlyPrice: null, lockedYearlyPrice: null } : {}),
         },
         create: {
           userId,

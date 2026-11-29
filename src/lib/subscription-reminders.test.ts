@@ -305,7 +305,7 @@ describe("isi email pengingat", () => {
 
     expect(email.subject).toBe("Perpanjangan Raka menunggu, paket berakhir besok");
     expect(email.textBody).toContain("Pengguna: Raka (raka@example.com)");
-    expect(email.textBody).toContain("Periksa pembayaran: https://pesanpro.example.com/dashboard/commercial");
+    expect(email.textBody).toContain("Periksa pembayaran: https://pesanpro.example.com/dashboard/superadmin/pembayaran");
     expect(email.htmlBody).toContain("Rp");
   });
 });
