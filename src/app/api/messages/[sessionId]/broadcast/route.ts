@@ -1,7 +1,7 @@
-import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getAuthenticatedUser } from "@/lib/api-auth";
+import { requireIdempotencyKey } from "@/lib/api-v1";
 import { createBroadcast } from "@/lib/broadcast-service";
 import { commercialErrorResponse } from "@/lib/commercial-errors";
 import { MessageJobError } from "@/lib/message-job-errors";
@@ -22,10 +22,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const input = legacyBroadcastSchema.parse(await request.json());
     const { sessionId } = await params;
     const delayMinMs = Math.max(2000, input.delay ?? 2000);
-    const providedKey = request.headers.get("idempotency-key")?.trim();
-    const createKey = providedKey && /^[A-Za-z0-9._:-]{8,128}$/.test(providedKey)
-      ? providedKey
-      : `legacy-${crypto.randomUUID()}`;
+    const createKey = requireIdempotencyKey(request.headers);
     const result = await createBroadcast(
       { id: user.id, role: user.role, ownerId: user.ownerId, apiKeyId: user.apiKeyId },
       {

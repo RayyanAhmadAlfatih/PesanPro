@@ -20,7 +20,7 @@ export async function activePrivateMediaReferenceCounts(tx: PrivateMediaTransact
     tx.scheduledMessage.count({ where: { mediaId, status: { in: [...PRIVATE_MEDIA_ACTIVE_REFERENCE_STATUSES.scheduledMessages] } } }),
     tx.broadcastLog.count({ where: { mediaId, status: { in: [...PRIVATE_MEDIA_ACTIVE_REFERENCE_STATUSES.broadcasts] } } }),
     tx.campaignVersion.count({ where: { mediaId, campaign: { status: { in: [...PRIVATE_MEDIA_ACTIVE_REFERENCE_STATUSES.campaigns] } } } }),
-    tx.autoReply.count({ where: { mediaId, deletedAt: null } }),
+    tx.autoReply.count({ where: { mediaId, deletedAt: null, isEnabled: true } }),
   ]);
   return { messageJobs, scheduledMessages, broadcasts, campaignVersions, autoReplies };
 }
@@ -49,7 +49,7 @@ export async function purgeExpiredPrivateMedia(now = new Date(), batchSize = 100
       scheduledMessages: { none: { status: { in: [...PRIVATE_MEDIA_ACTIVE_REFERENCE_STATUSES.scheduledMessages] } } },
       broadcasts: { none: { status: { in: [...PRIVATE_MEDIA_ACTIVE_REFERENCE_STATUSES.broadcasts] } } },
       campaignVersions: { none: { campaign: { status: { in: [...PRIVATE_MEDIA_ACTIVE_REFERENCE_STATUSES.campaigns] } } } },
-      autoReplies: { none: { deletedAt: null } },
+      autoReplies: { none: { deletedAt: null, isEnabled: true } },
     },
     orderBy: { expiresAt: "asc" },
     take: Math.min(500, Math.max(1, batchSize)),

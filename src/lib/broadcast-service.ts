@@ -9,7 +9,7 @@ import { IdempotencyConflictError } from "./message-job-service";
 import { MessageJobError } from "./message-job-errors";
 import { prisma } from "./prisma";
 import { validateBroadcastTemplate } from "./broadcast-template";
-import { commitReservedUsage, releaseReservedUsage, reserveUsage } from "./usage";
+import { commitReservedUsage, consumeUsage, releaseReservedUsage, reserveUsage } from "./usage";
 import { lockPrivateMediaForUse } from "./private-media-lifecycle";
 
 export type BroadcastActor = {
@@ -235,6 +235,18 @@ export async function createBroadcast(actor: BroadcastActor, input: BroadcastCre
       delayMaxMs: input.delayMaxMs,
       requireOptIn: input.requireOptIn,
     });
+  // Charge every recipient that will actually be enqueued in one atomic,
+  // idempotent step. Doing it before the idempotency lookup is safe because
+  // consumeUsage keys the ledger by createKey: a replay cannot double-charge.
+  const pendingCount = finalSnapshots.filter((snapshot) => snapshot.status === "PENDING").length;
+  if (pendingCount > 0) {
+    await consumeUsage({
+      userId: actor.id,
+      feature: "MESSAGES_MONTHLY",
+      amount: BigInt(pendingCount),
+      idempotencyKey: `broadcast-messages:${createKey}`,
+    });
+  }
   const existing = await findExistingBroadcast(tenantId, createKey);
   if (existing) {
     if (existing.requestHash !== requestHash) throw new IdempotencyConflictError();
@@ -368,6 +380,7 @@ export async function resumeBroadcast(actor: BroadcastActor, broadcastId: string
     status: "QUEUED",
     pausedAt: null,
     failedAt: null,
+    attempts: 0,
     nextDispatchAt: new Date(),
     safeErrorCode: null,
     safeErrorMessage: null,

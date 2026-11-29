@@ -11,6 +11,9 @@ import { lockPrivateMediaForUse } from "./private-media-lifecycle";
 import { validateRemoteMediaUrl } from "./remote-media";
 
 const IDEMPOTENCY_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+// Broadcast recipients are charged once in broadcast-service before enqueue.
+// Their per-job key marks the quota as prepaid so settlement stays a no-op.
+const BROADCAST_PREPAID_QUOTA_PREFIX = "broadcast-prepaid:";
 
 export type MessageJobActor = {
   id: string;
@@ -36,6 +39,8 @@ export type EnqueueMessageInput = {
   quotedMessageId?: string;
   maxAttempts?: number;
   priority?: number;
+  /** Internal only: quota was already consumed by the broadcast batch. */
+  skipQuotaReservation?: boolean;
 };
 
 export class IdempotencyConflictError extends MessageJobError {
@@ -134,15 +139,19 @@ export async function enqueueMessage(input: EnqueueMessageInput) {
     return { job: publicJob(existing), idempotent: true };
   }
 
-  const quotaReservationKey = `message-job:${input.operation}:${input.idempotencyKey}`;
-  await reserveUsage({
-    userId: input.actor.id,
-    feature: "MESSAGES_MONTHLY",
-    amount: BigInt(1),
-    idempotencyKey: quotaReservationKey,
-    apiKeyId: input.actor.apiKeyId,
-    meta: { sessionId: input.sessionPublicId, operation: input.operation },
-  });
+  const quotaReservationKey = input.skipQuotaReservation
+    ? `${BROADCAST_PREPAID_QUOTA_PREFIX}${input.operation}:${input.idempotencyKey}`
+    : `message-job:${input.operation}:${input.idempotencyKey}`;
+  if (!input.skipQuotaReservation) {
+    await reserveUsage({
+      userId: input.actor.id,
+      feature: "MESSAGES_MONTHLY",
+      amount: BigInt(1),
+      idempotencyKey: quotaReservationKey,
+      apiKeyId: input.actor.apiKeyId,
+      meta: { sessionId: input.sessionPublicId, operation: input.operation },
+    });
+  }
 
   try {
     const job = await prisma.$transaction(async (tx) => {
@@ -185,7 +194,9 @@ export async function enqueueMessage(input: EnqueueMessageInput) {
         return { job: publicJob(raced), idempotent: true };
       }
     }
-    await releaseReservedUsage({ userId: input.actor.id, feature: "MESSAGES_MONTHLY", idempotencyKey: quotaReservationKey }).catch(() => undefined);
+    if (!input.skipQuotaReservation) {
+      await releaseReservedUsage({ userId: input.actor.id, feature: "MESSAGES_MONTHLY", idempotencyKey: quotaReservationKey }).catch(() => undefined);
+    }
     throw error;
   }
 }
@@ -228,7 +239,9 @@ export async function cancelMessageJob(actor: MessageJobActor, jobId: string) {
     throw new MessageJobStateError("Only a queued message can be cancelled");
   }
   const job = await prisma.messageJob.findUniqueOrThrow({ where: { id: jobId } });
-  await releaseReservedUsage({ userId: job.requestedById, feature: "MESSAGES_MONTHLY", idempotencyKey: job.quotaReservationKey });
+  if (!job.quotaReservationKey.startsWith(BROADCAST_PREPAID_QUOTA_PREFIX)) {
+    await releaseReservedUsage({ userId: job.requestedById, feature: "MESSAGES_MONTHLY", idempotencyKey: job.quotaReservationKey });
+  }
   return publicJob(job);
 }
 
@@ -335,6 +348,8 @@ export async function retryMessageJob(actor: MessageJobActor, jobId: string) {
 }
 
 export async function settleMessageQuota(job: { requestedById: string; quotaReservationKey: string }, outcome: "COMMIT" | "RELEASE") {
+  // A prepaid broadcast recipient has no per-job reservation to settle.
+  if (job.quotaReservationKey.startsWith(BROADCAST_PREPAID_QUOTA_PREFIX)) return;
   if (outcome === "COMMIT") {
     return commitReservedUsage({ userId: job.requestedById, feature: "MESSAGES_MONTHLY", idempotencyKey: job.quotaReservationKey });
   }

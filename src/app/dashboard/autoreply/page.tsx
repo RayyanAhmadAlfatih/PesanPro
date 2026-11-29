@@ -107,7 +107,7 @@ export default function AutoReplyPage() {
   async function load(silent = false) {
     if (!sessionId) return;
     try {
-      const [nextRules, nextLogs] = await Promise.all([getAutoReplies(sessionId), getAutoReplyLogs(sessionId, 30)]);
+      const [nextRules, nextLogs] = await Promise.all([getAutoReplies(sessionId), getAutoReplyLogs(sessionId, 30, { excludeSkipped: true })]);
       setRules(nextRules);
       setLogs(nextLogs);
     } catch (error) {

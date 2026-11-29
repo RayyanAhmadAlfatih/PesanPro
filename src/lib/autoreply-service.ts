@@ -151,10 +151,23 @@ export async function updateAutoReplyRule(actor: AutoReplyActor, ruleId: string,
 export async function setAutoReplyRuleEnabled(actor: AutoReplyActor, publicSessionId: string, ruleId: string, isEnabled: boolean) {
   const session = await getAccessibleSession(actor, publicSessionId);
   if (isEnabled) await requireEntitlement(actor.id, "AUTOREPLY_RULES");
-  const changed = await prisma.autoReply.updateMany({
-    where: { id: ruleId, sessionId: session.id, deletedAt: null },
-    data: { isEnabled, version: { increment: 1 } },
-  });
+  const changed = await prisma.$transaction(async (tx) => {
+    const rule = await tx.autoReply.findFirst({
+      where: { id: ruleId, sessionId: session.id, deletedAt: null },
+      select: { id: true, mediaId: true, media: { select: { status: true } } },
+    });
+    if (!rule) throw new MessageJobError("AUTOREPLY_RULE_NOT_FOUND", "Auto-reply rule was not found", 404, false);
+    // A disabled rule no longer locks its media, so the media can expire while
+    // the rule is off. Re-enabling without a live media would send a broken
+    // attachment, so refuse the transition instead of reviving a dead reference.
+    if (isEnabled && rule.mediaId && rule.media?.status !== "ACTIVE") {
+      throw new MessageJobError("AUTOREPLY_MEDIA_UNAVAILABLE", "Rule media is no longer available", 409, false);
+    }
+    return tx.autoReply.updateMany({
+      where: { id: ruleId, sessionId: session.id, deletedAt: null },
+      data: { isEnabled, version: { increment: 1 } },
+    });
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   if (changed.count !== 1) throw new MessageJobError("AUTOREPLY_RULE_NOT_FOUND", "Auto-reply rule was not found", 404, false);
   return { id: ruleId, isEnabled };
 }
@@ -184,10 +197,18 @@ export async function previewAutoReply(actor: AutoReplyActor, rawInput: AutoRepl
   };
 }
 
-export async function listAutoReplyLogs(actor: AutoReplyActor, publicSessionId: string, limit = 50) {
+export async function listAutoReplyLogs(
+  actor: AutoReplyActor,
+  publicSessionId: string,
+  limit = 50,
+  options: { excludeSkipped?: boolean } = {},
+) {
   const session = await getAccessibleSession(actor, publicSessionId);
   const logs = await prisma.autoReplyTriggerLog.findMany({
-    where: { sessionId: session.id },
+    where: {
+      sessionId: session.id,
+      ...(options.excludeSkipped ? { status: { not: "SKIPPED" as const } } : {}),
+    },
     select: {
       id: true, sourceMessageId: true, sourceText: true, recipientJid: true, senderJid: true, isGroup: true,
       ruleId: true, ruleVersion: true, status: true, reasonCode: true, safeErrorMessage: true, messageJobId: true,
