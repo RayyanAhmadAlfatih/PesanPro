@@ -59,8 +59,16 @@ describe("isSameOriginRequest (cookie CSRF defence)", () => {
     expect(isSameOriginRequest(request("POST", { referer: "https://wagateway.example.com/dashboard" }))).toBe(true);
   });
 
-  it("allows requests without origin or referer (non-browser client)", () => {
-    expect(isSameOriginRequest(request("POST", {}))).toBe(true);
+  it("rejects requests without origin, referer, or fetch-site", () => {
+    expect(isSameOriginRequest(request("POST", {}))).toBe(false);
+  });
+
+  it("allows no origin/referer when the browser declares a same-origin fetch", () => {
+    expect(isSameOriginRequest(request("POST", { "sec-fetch-site": "same-origin" }))).toBe(true);
+  });
+
+  it("keeps GET without any origin headers allowed", () => {
+    expect(isSameOriginRequest(request("GET", {}))).toBe(true);
   });
 
   it("honours x-forwarded-host behind a reverse proxy", () => {

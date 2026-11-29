@@ -38,10 +38,20 @@ describe("proxy CSRF origin boundary for cookie-authenticated API traffic", () =
     expect(response.headers.get("x-middleware-next")).toBe("1");
   });
 
-  it("allows non-browser clients that send no Origin or Referer", async () => {
+  it("rejects a state-changing POST without Origin, Referer, or Sec-Fetch-Site", async () => {
     const response = await proxy(new NextRequest("http://localhost:3000/api/v1/messages/text", {
       method: "POST",
       headers: { "content-type": "application/json" },
+    }));
+    expect(response.status).toBe(403);
+    expect((await response.json()).code).toBe("CSRF_ORIGIN_REJECTED");
+    expect(mocks.rate).not.toHaveBeenCalled();
+  });
+
+  it("allows a same-origin fetch that omits Origin and Referer", async () => {
+    const response = await proxy(new NextRequest("http://localhost:3000/api/v1/messages/text", {
+      method: "POST",
+      headers: { "content-type": "application/json", "sec-fetch-site": "same-origin" },
     }));
     expect(response.headers.get("x-middleware-next")).toBe("1");
   });

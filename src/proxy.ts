@@ -174,8 +174,8 @@ export async function proxy(request: NextRequest) {
         // CSRF defence at the edge: a browser silently attaches the session
         // cookie to cross-site requests too, so every cookie-authenticated
         // state-changing API call must originate from this app. API-key
-        // requests (handled above) never reach this branch, and requests
-        // without Origin/Referer are non-browser clients and stay allowed.
+        // requests (handled above) never reach this branch. Requests without
+        // Origin/Referer must carry `Sec-Fetch-Site: same-origin` to pass.
         // Route handlers enforce the same rule again (defence in depth).
         if (!isSameOriginRequest(request)) {
             return NextResponse.json(

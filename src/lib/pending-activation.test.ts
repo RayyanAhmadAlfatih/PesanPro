@@ -10,6 +10,12 @@ describe("gerbang halaman tunggu persetujuan", () => {
     expect(shouldShowActivationWait("PENDING", true)).toBe(true);
   });
 
+  it("memutuskan murni dari kombinasi paket dan bukti", () => {
+    expect(shouldShowActivationWait("PENDING", true)).toBe(true);
+    expect(shouldShowActivationWait("ACTIVE", true)).toBe(false);
+    expect(shouldShowActivationWait("PENDING", false)).toBe(false);
+  });
+
   it("tidak menahan akun PENDING yang belum mengirim bukti (arahkan ke Tagihan)", () => {
     expect(shouldShowActivationWait("PENDING", false)).toBe(false);
   });

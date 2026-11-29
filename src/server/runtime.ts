@@ -187,6 +187,7 @@ app.prepare().then(async () => {
   server.listen(port, () => {
     logger.banner("PESANPRO", pkg.version, port);
     logger.info("Server", `CORS origin: ${allowedOrigin}`);
+    logger.info("Server", `TRUST_PROXY: ${env.TRUST_PROXY} (hops: ${env.TRUST_PROXY_HOPS})`);
     logger.info("Server", `Message worker mode: ${env.MESSAGE_WORKER_MODE}`);
     logger.info("Server", `Schedule worker mode: ${env.SCHEDULE_WORKER_MODE}`);
     logger.info("Server", `Broadcast worker mode: ${env.BROADCAST_WORKER_MODE}`);
