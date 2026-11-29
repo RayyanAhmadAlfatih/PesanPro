@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   Eye,
@@ -144,7 +144,7 @@ function previewKind(item: MediaItem) {
   return "file";
 }
 
-export function MediaLibrary({ storageLimitBytes }: { storageLimitBytes: number | null }) {
+export function MediaLibrary({ storageLimitBytes, usedBytes = 0 }: { storageLimitBytes: number | null; usedBytes?: number }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [items, setItems] = useState<MediaItem[]>([]);
   const [listState, setListState] = useState<ListState>("loading");
@@ -190,9 +190,10 @@ export function MediaLibrary({ storageLimitBytes }: { storageLimitBytes: number 
     void loadPolicy();
   }, [loadMedia, loadPolicy]);
 
-  const usedBytes = useMemo(() => sumMediaBytes(items), [items]);
+  // `usedBytes` comes from the server-side usage counter (consumed + reserved),
+  // not from the at-most-100 items fetched for the list below.
   const usedPercent = storageLimitBytes && storageLimitBytes > 0
-    ? Math.min(100, Math.round((Number(usedBytes) / storageLimitBytes) * 100))
+    ? Math.min(100, Math.round((usedBytes / storageLimitBytes) * 100))
     : 0;
   const uploadBlocked = policy !== null && !policy.canUpload;
   const uploadReady = policy !== null && policy.canUpload;
@@ -339,7 +340,7 @@ export function MediaLibrary({ storageLimitBytes }: { storageLimitBytes: number 
           ) : null}
 
           <p className="text-xs text-[var(--pp-muted)]">
-            Dihitung dari media aktif yang tampil di daftar ini. Daftar menampilkan maksimal 100 media terbaru.
+            Pemakaian dihitung dari seluruh media aktif akun Anda. Daftar menampilkan maksimal 100 media terbaru.
           </p>
         </CardContent>
       </Card>

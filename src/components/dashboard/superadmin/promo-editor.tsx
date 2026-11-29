@@ -10,11 +10,67 @@ import { formatRupiah } from "@/lib/promo-pricing";
 import { toLocalInput } from "./shared";
 import type { Plan, Promo } from "./types";
 
+type VoucherMode = "PERCENT" | "FIXED";
+
+export type PromoPayloadInput = {
+  name: string;
+  description: string;
+  kind: Promo["kind"];
+  percent: string;
+  code: string;
+  enabled: boolean;
+  startsAt: string;
+  endsAt: string;
+  billingScope: Promo["billingScope"];
+  usageLimitTotal: string;
+  usageLimitPerUser: string;
+  voucherMode: VoucherMode;
+  planIds: string[];
+  selectedFixedPrices: Record<string, string>;
+};
+
+/**
+ * Satu promo hanya boleh punya satu bentuk potongan. Voucher boleh persen ATAU
+ * harga tetap (lihat promo-input.ts), jadi pilihan mode menentukan field mana
+ * yang dikirim; field yang tidak dipakai dikirim null.
+ */
+export function buildPromoPayload(input: PromoPayloadInput) {
+  const sendPercent = input.kind === "PERCENT" || (input.kind === "VOUCHER" && input.voucherMode === "PERCENT");
+  const sendFixed = input.kind === "FIXED" || (input.kind === "VOUCHER" && input.voucherMode === "FIXED");
+  return {
+    name: input.name,
+    description: input.description.trim() || null,
+    kind: input.kind,
+    percent: sendPercent ? (input.percent.trim() || null) : null,
+    code: input.kind === "VOUCHER" ? input.code.trim().toUpperCase() : null,
+    enabled: input.enabled,
+    startsAt: input.startsAt ? new Date(input.startsAt).toISOString() : null,
+    endsAt: input.endsAt ? new Date(input.endsAt).toISOString() : null,
+    billingScope: input.billingScope,
+    usageLimitTotal: input.usageLimitTotal ? Number(input.usageLimitTotal) : null,
+    usageLimitPerUser: input.usageLimitPerUser ? Number(input.usageLimitPerUser) : null,
+    plans: input.planIds.map((planId) => ({
+      planId,
+      fixedPrice: sendFixed ? (input.selectedFixedPrices[planId]?.trim() || null) : null,
+    })),
+  };
+}
+
+/** Harga rujukan mengikuti siklus yang dipilih, bukan selalu harga bulanan. */
+export function planReferenceLabel(
+  plan: Pick<Plan, "priceMonthly" | "priceYearly">,
+  billingScope: Promo["billingScope"],
+): string {
+  if (billingScope === "YEARLY") return `${formatRupiah(plan.priceYearly)}/tahun`;
+  return `${formatRupiah(plan.priceMonthly)}/bulan`;
+}
+
 export function PromoEditor({ promo, plans, onClose, onSaved }: { promo: Promo | null; plans: Plan[]; onClose: () => void; onSaved: () => Promise<void> }) {
   const [name, setName] = useState(promo?.name ?? "");
   const [description, setDescription] = useState(promo?.description ?? "");
   const [kind, setKind] = useState<Promo["kind"]>(promo?.kind ?? "PERCENT");
   const [percent, setPercent] = useState(promo?.percent ?? "");
+  const [voucherMode, setVoucherMode] = useState<VoucherMode>(promo?.percent !== null ? "PERCENT" : "FIXED");
   const [code, setCode] = useState(promo?.code ?? "");
   const [enabled, setEnabled] = useState(promo?.enabled ?? true);
   const [startsAt, setStartsAt] = useState(toLocalInput(promo?.startsAt ?? null));
@@ -26,6 +82,9 @@ export function PromoEditor({ promo, plans, onClose, onSaved }: { promo: Promo |
     (promo?.plans ?? plans.map((plan) => ({ planId: plan.id, fixedPrice: null }))).map((item) => [item.planId, item.fixedPrice ?? ""]),
   ));
   const [saving, setSaving] = useState(false);
+
+  const showPercentInput = kind === "PERCENT" || (kind === "VOUCHER" && voucherMode === "PERCENT");
+  const showFixedInput = kind === "FIXED" || (kind === "VOUCHER" && voucherMode === "FIXED");
 
   const togglePlan = (planId: string, checked: boolean) => {
     setSelected((current) => {
@@ -41,23 +100,10 @@ export function PromoEditor({ promo, plans, onClose, onSaved }: { promo: Promo |
     if (planIds.length === 0) return toast.error("Pilih minimal satu paket.");
     setSaving(true);
     try {
-      const payload = {
-        name,
-        description: description.trim() || null,
-        kind,
-        percent: kind === "FIXED" ? null : percent.trim() || null,
-        code: kind === "VOUCHER" ? code.trim().toUpperCase() : null,
-        enabled,
-        startsAt: startsAt ? new Date(startsAt).toISOString() : null,
-        endsAt: endsAt ? new Date(endsAt).toISOString() : null,
-        billingScope,
-        usageLimitTotal: usageLimitTotal ? Number(usageLimitTotal) : null,
-        usageLimitPerUser: usageLimitPerUser ? Number(usageLimitPerUser) : null,
-        plans: planIds.map((planId) => ({
-          planId,
-          fixedPrice: kind === "PERCENT" ? null : selected[planId].trim() || null,
-        })),
-      };
+      const payload = buildPromoPayload({
+        name, description, kind, percent, code, enabled, startsAt, endsAt, billingScope,
+        usageLimitTotal, usageLimitPerUser, voucherMode, planIds, selectedFixedPrices: selected,
+      });
       const response = await fetch(promo ? `/api/admin/promos/${promo.id}` : "/api/admin/promos", {
         method: promo ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
@@ -107,8 +153,22 @@ export function PromoEditor({ promo, plans, onClose, onSaved }: { promo: Promo |
               SuperAdmin yang menentukan siklusnya. Satu harga akhir dipakai untuk siklus yang dipilih; kalau mau harga berbeda untuk bulanan dan tahunan, buat dua promo dengan pilihan berbeda.
             </p>
           </div>
-          {kind !== "FIXED" ? <div><Label>Persen diskon</Label><Input value={percent} onChange={(event) => setPercent(event.target.value)} inputMode="decimal" placeholder="Contoh: 20" /></div> : null}
+          {kind === "VOUCHER" ? (
+            <div>
+              <Label>Diskon voucher</Label>
+              <select
+                className="h-10 w-full rounded-md border border-[var(--pp-line)] bg-[var(--pp-white)] px-3 text-sm"
+                value={voucherMode}
+                onChange={(event) => setVoucherMode(event.target.value as VoucherMode)}
+                aria-label="Jenis diskon voucher"
+              >
+                <option value="PERCENT">Potongan persen</option>
+                <option value="FIXED">Harga akhir</option>
+              </select>
+            </div>
+          ) : null}
           {kind === "VOUCHER" ? <div><Label>Kode voucher</Label><Input value={code} onChange={(event) => setCode(event.target.value.toUpperCase())} maxLength={64} placeholder="HEMAT20" /></div> : null}
+          {showPercentInput ? <div><Label>Persen diskon</Label><Input value={percent} onChange={(event) => setPercent(event.target.value)} inputMode="decimal" placeholder="Contoh: 20" /></div> : null}
           <div><Label>Mulai</Label><Input type="datetime-local" value={startsAt} onChange={(event) => setStartsAt(event.target.value)} /></div>
           <div><Label>Selesai</Label><Input type="datetime-local" value={endsAt} onChange={(event) => setEndsAt(event.target.value)} /></div>
           <div><Label>Kuota total (opsional)</Label><Input inputMode="numeric" value={usageLimitTotal} onChange={(event) => setUsageLimitTotal(event.target.value)} /></div>
@@ -122,7 +182,7 @@ export function PromoEditor({ promo, plans, onClose, onSaved }: { promo: Promo |
 
         <div className="mt-4">
           <p className="text-sm font-semibold">Paket yang ikut promo</p>
-          {kind !== "PERCENT" ? <p className="mt-1 text-xs text-[var(--pp-muted)]">Harga akhir harus lebih murah dari harga normal pada siklus yang dipilih di atas.</p> : null}
+          {showFixedInput ? <p className="mt-1 text-xs text-[var(--pp-muted)]">Harga akhir harus lebih murah dari harga normal pada siklus yang dipilih di atas.</p> : null}
           <div className="mt-2 space-y-2">
             {plans.map((plan) => {
               const checked = Object.prototype.hasOwnProperty.call(selected, plan.id);
@@ -130,9 +190,9 @@ export function PromoEditor({ promo, plans, onClose, onSaved }: { promo: Promo |
                 <div key={plan.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-[var(--pp-line)] p-3">
                   <label className="flex flex-1 items-center gap-2 text-sm">
                     <input type="checkbox" checked={checked} onChange={(event) => togglePlan(plan.id, event.target.checked)} />
-                    {plan.name} · {formatRupiah(plan.priceMonthly)}/bulan
+                    {plan.name} · {planReferenceLabel(plan, billingScope)}
                   </label>
-                  {checked && kind !== "PERCENT" ? (
+                  {checked && showFixedInput ? (
                     <Input
                       className="w-40"
                       inputMode="decimal"
