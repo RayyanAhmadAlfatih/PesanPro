@@ -21,6 +21,7 @@ Mulai dari panduan yang paling cocok dengan pekerjaan Anda. Semua panduan memaka
 | [08 — Troubleshooting dan FAQ](08-troubleshooting-faq.md) | Semua | Arti status, error umum, kuota, perangkat terputus, 413, 429 |
 | [11 — Model autentikasi API](11-model-autentikasi-api.md) | Developer | Kapan memakai x-api-key, kapan cookie sesi dashboard, dan permintaan lintas-origin yang ditolak |
 | [12 — Menu Pengiriman](12-menu-pengiriman.md) | Operator, pemilik usaha | Isi menu Pengiriman: Antrian Pesan, Kirim Massal, Jadwal Kirim, Balasan Otomatis — dan kapan memakai yang mana |
+| [13 — Promo dan voucher](13-promo-dan-voucher.md) | Pemilik usaha, operator, SuperAdmin | Promo hanya pembelian pertama, perpanjangan pakai harga normal terkunci, jenis persen/harga tetap/kode voucher, dan aturannya |
 
 Panduan berikut **internal** — hanya terlihat oleh superadmin di `/docs`, tidak untuk pelanggan:
 
@@ -33,9 +34,9 @@ Panduan berikut **internal** — hanya terlihat oleh superadmin di `/docs`, tida
 
 | Keperluan | Alamat |
 | --- | --- |
-| Aplikasi gateway (dashboard + API) | `https://pesanpro.kingofcoding.my.id` |
+| Aplikasi gateway (dashboard + API) | `https://wagateway.kingofcoding.my.id` |
 | Website marketing dan halaman harga | `https://pesanpro.kingofcoding.my.id` |
-| Basis URL API | `https://pesanpro.kingofcoding.my.id/api/v1` |
+| Basis URL API | `https://wagateway.kingofcoding.my.id/api/v1` |
 
 Jangan menukar kedua domain. Website marketing hanya menjelaskan produk; aplikasi gateway adalah tempat akun, perangkat, dan API benar-benar berjalan.
 
@@ -70,4 +71,4 @@ Jangan menukar kedua domain. Website marketing hanya menjelaskan produk; aplikas
 - Saya ingin menerima notifikasi saat ada pesan masuk → mulai dari [06 — Webhook](06-webhook.md).
 - Saya punya toko WooCommerce, form Elementor, atau form Google → mulai dari [07 — Integrasi tanpa kode](07-integrasi-tanpa-kode.md).
 - Saya bingung soal kunci API, cookie login, dan aturan keamanan → baca [11 — Model autentikasi API](11-model-autentikasi-api.md).
-- Perbandingan paket dan harga untuk pelanggan → lihat halaman Tagihan di dashboard atau halaman harga di `https://pesanpro.kingofcoding.my.id`.
+- Perbandingan paket dan harga untuk pelanggan → lihat halaman Tagihan di dashboard (`https://wagateway.kingofcoding.my.id`) atau halaman harga di website marketing (`https://pesanpro.kingofcoding.my.id`).
