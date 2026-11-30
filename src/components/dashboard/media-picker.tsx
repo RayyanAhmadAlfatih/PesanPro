@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { FileImage, FileText, FileUp, Loader2, RefreshCw, X } from "lucide-react";
+import { FileAudio, FileImage, FileText, FileUp, FileVideo, Images, Loader2, RefreshCw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 
@@ -16,6 +16,8 @@ type PrivateMediaDto = {
 type Envelope<T> = { data?: T; error?: { code?: string; message?: string } };
 
 type LoadState = "idle" | "loading" | "uploading";
+
+type LibraryState = "idle" | "loading" | "ready" | "error";
 
 type UploadPolicy = {
   canUpload: boolean;
@@ -79,6 +81,13 @@ function errorMessage(error: unknown, fallback: string) {
   return fallback;
 }
 
+function MediaIcon({ mimeType }: { mimeType: string }) {
+  if (mimeType.startsWith("image/")) return <FileImage className="size-5 text-[var(--pp-muted)]" aria-hidden="true" />;
+  if (mimeType.startsWith("video/")) return <FileVideo className="size-5 text-[var(--pp-muted)]" aria-hidden="true" />;
+  if (mimeType.startsWith("audio/")) return <FileAudio className="size-5 text-[var(--pp-muted)]" aria-hidden="true" />;
+  return <FileText className="size-5 text-[var(--pp-muted)]" aria-hidden="true" />;
+}
+
 export type MediaPickerProps = {
   value: string;
   onChange: (next: string) => void;
@@ -95,6 +104,11 @@ export function MediaPicker({ value, onChange, label = "Media (opsional)", disab
   const [state, setState] = useState<LoadState>("idle");
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [chooserOpen, setChooserOpen] = useState(false);
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const [libraryItems, setLibraryItems] = useState<PrivateMediaDto[]>([]);
+  const [libraryState, setLibraryState] = useState<LibraryState>("idle");
+  const [libraryError, setLibraryError] = useState<string | null>(null);
   const busy = state === "loading" || state === "uploading";
   const uploadBlocked = policy !== null && !policy.canUpload;
 
@@ -161,6 +175,8 @@ export function MediaPicker({ value, onChange, label = "Media (opsional)", disab
       provisionalUploads.current.add(payload.data.id);
       setMeta(payload.data);
       onChange(payload.data.id);
+      setChooserOpen(false);
+      setLibraryOpen(false);
       if (previousValue && previousValue !== payload.data.id) cleanupProvisional(previousValue);
     } catch (err) {
       setError(errorMessage(err, "Unggahan media gagal"));
@@ -169,16 +185,125 @@ export function MediaPicker({ value, onChange, label = "Media (opsional)", disab
     }
   };
 
+  const loadLibrary = async () => {
+    setLibraryState("loading");
+    setLibraryError(null);
+    try {
+      const response = await fetch("/api/v1/media?limit=100", { cache: "no-store" });
+      const payload = await readMediaEnvelope<PrivateMediaDto[]>(response);
+      if (!response.ok || !payload.data) throw new Error(payload.error?.message || "Pustaka media tidak dapat dimuat");
+      setLibraryItems(payload.data);
+      setLibraryState("ready");
+    } catch (err) {
+      setLibraryItems([]);
+      setLibraryError(errorMessage(err, "Pustaka media tidak dapat dimuat"));
+      setLibraryState("error");
+    }
+  };
+
+  const openLibrary = () => {
+    if (disabled || busy) return;
+    setLibraryOpen(true);
+    void loadLibrary();
+  };
+
+  // Picking a library file never registers it as provisional, so clearing or
+  // replacing this attachment cannot delete media another workflow may use.
+  const chooseFromLibrary = (item: PrivateMediaDto) => {
+    const previousValue = value;
+    if (previousValue && previousValue !== item.id) cleanupProvisional(previousValue);
+    setMeta(item);
+    setError(null);
+    setChooserOpen(false);
+    setLibraryOpen(false);
+    onChange(item.id);
+  };
+
   const clear = () => {
     const previousValue = value;
     setMeta(null);
     setError(null);
+    setChooserOpen(false);
+    setLibraryOpen(false);
     onChange("");
     if (previousValue) cleanupProvisional(previousValue);
   };
 
   const openFile = () => inputRef.current?.click();
+  const openChooser = () => {
+    if (disabled || busy) return;
+    setChooserOpen(true);
+  };
   const bytes = formatBytes(meta?.sizeBytes);
+  const libraryPanel = libraryOpen ? (
+    <div className="space-y-2 rounded-lg border border-[var(--pp-line)] bg-[var(--pp-paper)] p-2" role="group" aria-label="Pustaka Media">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+        <p className="text-sm font-semibold">Pustaka Media</p>
+        <Button type="button" variant="ghost" size="sm" className="min-h-11" disabled={libraryState === "loading"} onClick={() => void loadLibrary()}>
+          <RefreshCw className="mr-1.5 size-4" aria-hidden="true" /> Muat ulang
+        </Button>
+      </div>
+      {libraryState === "loading" ? (
+        <div className="flex min-h-11 items-center gap-2 px-1 text-sm text-[var(--pp-muted)]">
+          <Loader2 className="size-4 animate-spin" aria-hidden="true" /> Memuat pustaka media...
+        </div>
+      ) : libraryState === "error" ? (
+        <div className="flex flex-wrap items-center gap-2 px-1 text-sm text-[var(--pp-danger)]" role="alert">
+          <p className="min-w-0 flex-1">{libraryError}</p>
+          <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={() => void loadLibrary()}>
+            <RefreshCw className="mr-1.5 size-4" aria-hidden="true" /> Coba lagi
+          </Button>
+        </div>
+      ) : libraryItems.length === 0 ? (
+        <p className="px-1 py-3 text-sm text-[var(--pp-muted)]">Belum ada media di pustaka. Unggah file baru untuk mulai memilih.</p>
+      ) : (
+        <ul className="max-h-64 space-y-1 overflow-y-auto">
+          {libraryItems.map((item) => (
+            <li key={item.id}>
+              <button
+                type="button"
+                className="flex min-h-11 w-full items-center gap-3 rounded-md p-2 text-left hover:bg-[var(--pp-highlight)]/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--pp-ink)]"
+                onClick={() => chooseFromLibrary(item)}
+                aria-label={`Pilih ${item.originalName} dari pustaka`}
+              >
+                <span className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-md border border-[var(--pp-line)] bg-white">
+                  <MediaIcon mimeType={item.mimeType} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold" title={item.originalName}>{item.originalName}</span>
+                  <span className="block truncate text-xs text-[var(--pp-muted)]">
+                    {[formatBytes(item.sizeBytes), item.mediaType.toLowerCase()].filter(Boolean).join(" · ")}
+                  </span>
+                </span>
+                <span className="hidden truncate text-xs text-[var(--pp-muted)] sm:block">{item.mimeType}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  ) : null;
+  const chooserPanel = (
+    <div className="space-y-2 rounded-lg border border-dashed border-[var(--pp-line)] bg-white p-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="button" variant="outline" className="min-h-11" disabled={disabled || busy || uploadBlocked} onClick={openFile}>
+          {state === "uploading" ? <Loader2 className="mr-1.5 size-4 animate-spin" aria-hidden="true" /> : <FileUp className="mr-1.5 size-4" aria-hidden="true" />}
+          {state === "uploading" ? "Mengunggah..." : "Pilih file"}
+        </Button>
+        <Button type="button" variant="outline" className="min-h-11" disabled={disabled || busy} onClick={openLibrary}>
+          <Images className="mr-1.5 size-4" aria-hidden="true" /> Pilih dari pustaka
+        </Button>
+        <p className="min-w-0 flex-1 text-xs text-[var(--pp-muted)]">
+          {uploadBlocked
+            ? "Paket Anda belum aktif. Pilih paket di halaman Billing untuk mengunggah media."
+            : policy
+              ? `Gambar, video MP4, audio, atau dokumen. Maksimal ${formatBytes(String(policy.maxUploadBytes))} per file${policy.planName ? ` (paket ${policy.planName})` : ""}. Video WhatsApp maksimal 16 MB.`
+              : "Gambar (JPEG, PNG, WebP), video MP4, audio, atau dokumen PDF dan Office."}
+        </p>
+      </div>
+      {libraryPanel}
+    </div>
+  );
 
   return (
     <div className="relative space-y-2">
@@ -201,11 +326,7 @@ export function MediaPicker({ value, onChange, label = "Media (opsional)", disab
       {value && meta ? (
         <div className="flex items-center gap-3 rounded-lg border border-[var(--pp-line)] bg-white p-2">
           <div className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-md border border-[var(--pp-line)] bg-[var(--pp-paper)]">
-            {meta.mimeType.startsWith("image/") ? (
-              <FileImage className="size-5 text-[var(--pp-muted)]" aria-hidden="true" />
-            ) : (
-              <FileText className="size-5 text-[var(--pp-muted)]" aria-hidden="true" />
-            )}
+            <MediaIcon mimeType={meta.mimeType} />
           </div>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold" title={meta.originalName}>{meta.originalName}</p>
@@ -213,7 +334,7 @@ export function MediaPicker({ value, onChange, label = "Media (opsional)", disab
               {[bytes, meta.mediaType.toLowerCase()].filter(Boolean).join(" · ")}
             </p>
           </div>
-          <Button type="button" variant="outline" size="sm" className="min-h-11" disabled={disabled || busy || uploadBlocked} onClick={openFile}>
+          <Button type="button" variant="outline" size="sm" className="min-h-11" disabled={disabled || busy} onClick={openChooser}>
             {state === "uploading" ? <Loader2 className="mr-1.5 size-4 animate-spin" aria-hidden="true" /> : null}
             Ganti
           </Button>
@@ -233,28 +354,16 @@ export function MediaPicker({ value, onChange, label = "Media (opsional)", disab
           <Button type="button" variant="outline" size="sm" className="min-h-11" disabled={disabled || busy} onClick={() => setReloadKey((key) => key + 1)}>
             <RefreshCw className="mr-1.5 size-4" aria-hidden="true" /> Coba lagi
           </Button>
-          <Button type="button" variant="outline" size="sm" className="min-h-11" disabled={disabled || busy || uploadBlocked} onClick={openFile}>
-            <FileUp className="mr-1.5 size-4" aria-hidden="true" /> Ganti
+          <Button type="button" variant="outline" size="sm" className="min-h-11" disabled={disabled || busy} onClick={openChooser}>
+            <Images className="mr-1.5 size-4" aria-hidden="true" /> Ganti
           </Button>
           <Button type="button" variant="ghost" size="sm" className="min-h-11 text-[var(--pp-danger)]" disabled={disabled || busy} onClick={clear}>
             <X className="mr-1.5 size-4" aria-hidden="true" /> Lepas
           </Button>
         </div>
-      ) : (
-        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed border-[var(--pp-line)] bg-white p-3">
-          <Button type="button" variant="outline" className="min-h-11" disabled={disabled || busy || uploadBlocked} onClick={openFile}>
-            {state === "uploading" ? <Loader2 className="mr-1.5 size-4 animate-spin" aria-hidden="true" /> : <FileUp className="mr-1.5 size-4" aria-hidden="true" />}
-            {state === "uploading" ? "Mengunggah..." : "Pilih file"}
-          </Button>
-          <p className="min-w-0 flex-1 text-xs text-[var(--pp-muted)]">
-            {uploadBlocked
-              ? "Paket Anda belum aktif. Pilih paket di halaman Billing untuk mengunggah media."
-              : policy
-                ? `Gambar, video MP4, audio, atau dokumen. Maksimal ${formatBytes(String(policy.maxUploadBytes))} per file${policy.planName ? ` (paket ${policy.planName})` : ""}. Video WhatsApp maksimal 16 MB.`
-                : "Gambar (JPEG, PNG, WebP), video MP4, audio, atau dokumen PDF dan Office."}
-          </p>
-        </div>
-      )}
+      ) : null}
+
+      {!value || chooserOpen ? chooserPanel : null}
 
       {error && !(value && !meta) ? (
         <p className="text-xs font-medium text-[var(--pp-danger)]" role="alert">{error}</p>
