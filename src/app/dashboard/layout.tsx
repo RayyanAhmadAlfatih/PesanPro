@@ -6,6 +6,9 @@ import { SidebarShell } from "@/components/dashboard/sidebar-shell";
 import { WhatsNewModal } from "@/components/dashboard/whats-new-modal";
 import { DeadLetterModal } from "@/components/dashboard/dead-letter-modal";
 import { getActiveAnnouncementForUser, type ActiveAnnouncement } from "@/lib/announcement-service";
+import { getBillingSnapshot } from "@/lib/billing";
+import { activationCycleLabel, formatActivationAmount, shouldShowActivationWait } from "@/lib/pending-activation";
+import { ActivationWaitView } from "@/components/dashboard/activation-wait-view";
 import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { Toaster } from "sonner";
@@ -20,6 +23,36 @@ export default async function DashboardLayout({
     const session = await auth();
     const systemConfig = await prisma.systemConfig.findUnique({ where: { id: "default" } });
     const appName = systemConfig?.appName || "PesanPro";
+
+    // Keputusan pemilik 6 Nov 2026: akun dengan paket PENDING yang buktinya
+    // masih diperiksa berhenti di halaman tunggu, bukan dashboard kerja.
+    // Dijalankan di layout supaya gate-nya berlaku untuk semua rute /dashboard.
+    let activationWait: React.ReactNode = null;
+    const userId = session?.user?.id;
+    if (userId) {
+        const billing = await getBillingSnapshot(userId).catch(() => null);
+        const pendingVerification =
+            billing?.plan.code === "PENDING"
+                ? await prisma.paymentVerification
+                    .findFirst({
+                        where: { userId, status: "PENDING" },
+                        orderBy: { createdAt: "desc" },
+                        include: { plan: true, bankAccount: true },
+                    })
+                    .catch(() => null)
+                : null;
+        if (shouldShowActivationWait(billing?.plan.code, pendingVerification !== null) && pendingVerification) {
+            activationWait = (
+                <ActivationWaitView
+                    planName={pendingVerification.plan?.name ?? "paket"}
+                    amountLabel={formatActivationAmount(Number(pendingVerification.amount))}
+                    cycleLabel={activationCycleLabel(pendingVerification.billingCycle)}
+                    bank={pendingVerification.bankAccount}
+                    supportWhatsapp={systemConfig?.supportWhatsapp ?? ""}
+                />
+            );
+        }
+    }
 
     // A popup is never worth failing the whole dashboard over, so this one
     // lookup degrades to "no announcement" instead of throwing.
@@ -47,7 +80,7 @@ export default async function DashboardLayout({
                         <Navbar appName={appName} />
                         <main className="styled-scrollbar flex-1 overflow-auto">
                             <div className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-9 lg:py-8">
-                                {children}
+                                {activationWait ?? children}
                             </div>
                         </main>
                     </div>

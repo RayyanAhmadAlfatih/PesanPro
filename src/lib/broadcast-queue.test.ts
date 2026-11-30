@@ -10,11 +10,13 @@ const mocks = vi.hoisted(() => ({
   suppressionFindFirst: vi.fn(),
   contactFindFirst: vi.fn(),
   webhookOutboxCreate: vi.fn(),
+  checkPersistentRateLimit: vi.fn(),
   transaction: vi.fn(),
 }));
 
 vi.mock("./message-job-service", () => ({ enqueueMessage: mocks.enqueueMessage }));
 vi.mock("./billing", () => ({ requireEntitlement: mocks.requireEntitlement }));
+vi.mock("./rate-limit", () => ({ checkPersistentRateLimit: mocks.checkPersistentRateLimit }));
 vi.mock("./prisma", () => ({
   prisma: {
     broadcastLog: { updateMany: mocks.broadcastUpdateMany },
@@ -29,7 +31,7 @@ vi.mock("./prisma", () => ({
   },
 }));
 
-import { executeClaimedBroadcast, type ClaimedBroadcast } from "./broadcast-queue";
+import { executeClaimedBroadcast, failClaimedBroadcast, MAX_BROADCAST_ATTEMPTS, type ClaimedBroadcast } from "./broadcast-queue";
 
 function recipient() {
   const now = new Date("2026-09-01T00:00:00.000Z");
@@ -53,7 +55,7 @@ function recipient() {
   };
 }
 
-function claim(): ClaimedBroadcast {
+function claim(overrides: { attempts?: number } = {}): ClaimedBroadcast {
   const now = new Date("2026-09-01T00:00:00.000Z");
   return {
     claimToken: "worker-a:claim-a",
@@ -76,6 +78,7 @@ function claim(): ClaimedBroadcast {
       failed: 0,
       skipped: 0,
       cancelled: 0,
+      attempts: overrides.attempts ?? 0,
       status: "RUNNING",
       delayMinMs: 2_000,
       delayMaxMs: 3_000,
@@ -111,6 +114,7 @@ describe("durable broadcast queue", () => {
     mocks.suppressionFindFirst.mockResolvedValue(null);
     mocks.contactFindFirst.mockResolvedValue(null);
     mocks.requireEntitlement.mockResolvedValue({});
+    mocks.checkPersistentRateLimit.mockResolvedValue({ success: true, remaining: 29, resetMs: 0 });
     mocks.enqueueMessage.mockResolvedValue({ job: { id: "message-job-1" }, idempotent: false });
     mocks.transaction.mockImplementation(async (operation: (tx: unknown) => unknown) => operation({
       broadcastLog: { updateMany: mocks.broadcastUpdateMany },
@@ -166,5 +170,71 @@ describe("durable broadcast queue", () => {
     expect(recovered).toMatchObject({ action: "ENQUEUED", idempotent: true, finalized: true });
     expect(mocks.enqueueMessage).toHaveBeenCalledTimes(2);
     expect(mocks.enqueueMessage.mock.calls[0][0].idempotencyKey).toBe(mocks.enqueueMessage.mock.calls[1][0].idempotencyKey);
+  });
+
+  it("passes the prepaid quota flag so a recipient does not reserve messages twice", async () => {
+    await executeClaimedBroadcast(claim());
+
+    expect(mocks.enqueueMessage).toHaveBeenCalledWith(expect.objectContaining({
+      skipQuotaReservation: true,
+    }));
+  });
+
+  it("reschedules a device rate-limited broadcast without consuming an attempt", async () => {
+    mocks.checkPersistentRateLimit.mockResolvedValueOnce({
+      success: false, remaining: 0, resetMs: 0, retryAfterMs: 1000,
+    });
+
+    const result = await executeClaimedBroadcast(claim({ attempts: 2 }));
+
+    expect(result).toEqual({ action: "RATE_LIMITED", finalized: false });
+    expect(mocks.enqueueMessage).not.toHaveBeenCalled();
+    expect(mocks.checkPersistentRateLimit).toHaveBeenCalledWith("message-device:device-1", 30, 60_000);
+    const update = mocks.broadcastUpdateMany.mock.calls.at(-1)?.[0];
+    expect(update.data).toHaveProperty("nextDispatchAt");
+    expect(update.data).not.toHaveProperty("attempts");
+    expect(update.data.status).toBeUndefined();
+  });
+
+  it("fails permanently on the fifth retryable failure and emits a webhook", async () => {
+    const result = await failClaimedBroadcast(
+      claim({ attempts: MAX_BROADCAST_ATTEMPTS - 1 }),
+      new Error("transient"),
+    );
+
+    expect(result).toEqual({ retrying: false, code: "BROADCAST_ATTEMPTS_EXHAUSTED", updated: true });
+    expect(mocks.broadcastUpdateMany).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
+        status: "FAILED",
+        failedAt: expect.any(Date),
+        attempts: { increment: 1 },
+        safeErrorCode: "BROADCAST_ATTEMPTS_EXHAUSTED",
+      }),
+    }));
+    expect(mocks.webhookOutboxCreate).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
+        eventType: "broadcast.status",
+        // The outbox hashes explicit keys for durable deduplication.
+        eventKey: expect.stringMatching(/^webhook:broadcast\.status:/),
+        payload: expect.objectContaining({
+          event: "broadcast.status",
+          data: expect.objectContaining({
+            broadcastId: "broadcast-1",
+            status: "FAILED",
+            errorCode: "BROADCAST_ATTEMPTS_EXHAUSTED",
+          }),
+        }),
+      }),
+    }));
+  });
+
+  it("still retries transient failures before the attempt limit", async () => {
+    const result = await failClaimedBroadcast(claim({ attempts: 1 }), new Error("transient"));
+
+    expect(result.retrying).toBe(true);
+    expect(mocks.broadcastUpdateMany).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ status: "QUEUED", attempts: { increment: 1 } }),
+    }));
+    expect(mocks.webhookOutboxCreate).not.toHaveBeenCalled();
   });
 });

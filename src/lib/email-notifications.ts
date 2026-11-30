@@ -128,7 +128,7 @@ export function buildPaymentSubmittedEmail(input: PaymentEmailBase & {
 }) {
   const payer = input.payerName?.trim() || input.payerEmail;
   const amount = formatMoney(input.amount, input.currency);
-  const reviewUrl = appUrl("/dashboard/commercial");
+  const reviewUrl = appUrl("/dashboard/superadmin/pembayaran");
   const subject = emailSubject(`Bukti pembayaran baru dari ${payer}`);
   const textLines = [
     "Ada bukti pembayaran baru yang perlu diperiksa.",
@@ -245,7 +245,7 @@ export function buildCapacityAlertEmail(input: {
   };
 }
 
-/** Satu email per hari ke alamat ops, walau pemindaian berjalan tiap menit. */
+/** Satu email per jam ke alamat ops, walau pemindaian berjalan tiap menit. */
 export async function queueCapacityAlertEmails(client: EmailQueueClient, input: {
   statusPercent: number;
   remainingTenants: number | null;
@@ -266,11 +266,11 @@ export async function queueCapacityAlertEmails(client: EmailQueueClient, input: 
     : admins[0];
   if (!recipient) return 0;
   const shifted = new Date(input.generatedAt.getTime() + 7 * 60 * 60 * 1000);
-  const dayKey = shifted.toISOString().slice(0, 10).replace(/-/g, "");
+  const hourKey = shifted.toISOString().slice(0, 13).replace(/-/g, "");
   const content = buildCapacityAlertEmail(input);
   const queued = await client.emailOutbox.createMany({
     data: [{
-      eventKey: `capacity-alert:${dayKey}:${recipient.id}`,
+      eventKey: `capacity-alert:${hourKey}:${recipient.id}`,
       type: "CAPACITY_ALERT" as const,
       toEmail: recipient.email,
       toName: recipient.name,
@@ -466,7 +466,7 @@ export function buildSubscriptionReminderAdminEmail(input: {
   const lead = reminderLeadLabel(input.stage);
   const endsAt = formatDateOnly(input.endsAt);
   const amount = formatMoney(input.pending.amount, input.pending.currency);
-  const reviewUrl = appUrl("/dashboard/commercial");
+  const reviewUrl = appUrl("/dashboard/superadmin/pembayaran");
   const subject = emailSubject(`Perpanjangan ${user} menunggu, paket berakhir ${lead}`);
   const summary = `Paket ${input.planName} milik ${user} berakhir ${lead} (${endsAt}), dan bukti perpanjangannya masih menunggu persetujuan admin.`;
   const textLines = [

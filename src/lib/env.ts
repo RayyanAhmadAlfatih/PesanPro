@@ -119,6 +119,13 @@ const envSchema = z.object({
       message: "SESSION_ABSOLUTE_MAX_HOURS must be greater than or equal to SESSION_TIMEOUT_HOURS",
     });
   }
+  if (env.NODE_ENV === "production" && !env.SMTP_HOST) {
+    context.addIssue({
+      code: "custom",
+      path: ["SMTP_HOST"],
+      message: "SMTP_HOST is required in production; payment and subscription notifications will remain queued and pile up",
+    });
+  }
   const hasAnySmtpSetting = Boolean(env.SMTP_HOST || env.SMTP_USER || env.SMTP_PASSWORD || env.SMTP_FROM);
   if (hasAnySmtpSetting && !env.SMTP_HOST) {
     context.addIssue({ code: "custom", path: ["SMTP_HOST"], message: "SMTP_HOST is required when SMTP is configured" });

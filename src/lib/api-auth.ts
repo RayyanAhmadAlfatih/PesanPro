@@ -93,10 +93,10 @@ function hostFromUrl(value: string): string | null {
  * this site — including cross-site requests crafted by another website — so
  * without an origin check any third-party page could drive messaging APIs on
  * behalf of a logged-in tenant (classic CSRF). Browsers send `Origin` on
- * state-changing fetches and `Sec-Fetch-Site` on all navigations/fetches, so a
- * legitimate same-origin dashboard request always passes; API-key requests
- * never reach this check and external integrations keep working from any
- * origin.
+ * state-changing fetches and `Sec-Fetch-Site` on all navigations/fetches. When
+ * both Origin and Referer are absent, only an explicit `Sec-Fetch-Site:
+ * same-origin` passes; API-key requests never reach this check and external
+ * integrations keep working from any origin.
  */
 export function isSameOriginRequest(request: NextRequest): boolean {
     if (SAFE_HTTP_METHODS.has(request.method)) return true;
@@ -129,13 +129,17 @@ export function isSameOriginRequest(request: NextRequest): boolean {
     if (referer) {
         const refererHost = hostFromUrl(referer);
         if (!refererHost || allowedHosts.size === 0 || !allowedHosts.has(refererHost)) return false;
+        // A validated same-origin Referer is sufficient on its own. Browsers
+        // may omit Origin on some navigated form posts; falling through to the
+        // Fetch-Metadata check would wrongly reject those legitimate requests.
+        return true;
     }
 
-    // No Origin/Referer at all: browsers attach at least one of them to
-    // state-changing requests, so an absent pair means a non-browser client
-    // (server-to-server, curl) that explicitly presents the cookie. That is
-    // not a CSRF vector — CSRF requires a browser to attach cookies silently.
-    return true;
+    // No Origin/Referer at all: fail closed unless the browser explicitly
+    // declared a same-origin fetch. A missing pair used to be treated as a
+    // non-browser client, but a stripped Origin/Referer is indistinguishable
+    // from a cross-site request, so cookie auth must not silently pass.
+    return fetchSite === "same-origin";
 }
 
 /**

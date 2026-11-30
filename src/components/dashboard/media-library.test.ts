@@ -16,10 +16,21 @@ describe("media library helpers", () => {
   });
 
   it("renders the loading state with keyboard-operable upload controls and the plan ceiling", () => {
-    const markup = renderToStaticMarkup(createElement(MediaLibrary, { storageLimitBytes: 1024 ** 3 }));
+    const markup = renderToStaticMarkup(createElement(MediaLibrary, { storageLimitBytes: 1024 ** 3, usedBytes: 0 }));
     expect(markup).toContain("Memuat media...");
     expect(markup).toContain('type="file"');
     expect(markup).toContain("min-h-11");
     expect(markup).toContain("1 GB");
+  });
+
+  it("takes the storage usage numbers from the usedBytes prop, not the listed items", () => {
+    const markup = renderToStaticMarkup(createElement(MediaLibrary, {
+      storageLimitBytes: 10 * 1024 * 1024,
+      usedBytes: 2 * 1024 * 1024,
+    }));
+    expect(markup).toContain("2 MB");
+    expect(markup).toContain("10 MB");
+    expect(markup).toContain("Pemakaian penyimpanan media 20 persen");
+    expect(markup).not.toContain("Dihitung dari media aktif yang tampil di daftar ini");
   });
 });

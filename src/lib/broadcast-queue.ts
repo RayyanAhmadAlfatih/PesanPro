@@ -7,8 +7,10 @@ import { enqueueMessage } from "./message-job-service";
 import { prisma } from "./prisma";
 import { renderBroadcastTemplate, type BroadcastVariables } from "./broadcast-template";
 import { createWebhookOutboxEvent } from "./webhook-outbox";
+import { checkPersistentRateLimit } from "./rate-limit";
 
 export const DEFAULT_BROADCAST_LEASE_MS = 30_000;
+export const MAX_BROADCAST_ATTEMPTS = 5;
 
 type BroadcastWithRuntime = BroadcastLog & {
   session: { id: string; sessionId: string } | null;
@@ -217,6 +219,27 @@ export async function executeClaimedBroadcast(claim: ClaimedBroadcast) {
   const renderedMessage = renderBroadcastTemplate(claim.broadcast.message, claim.broadcast.jitterSeed, recipient.id, recipientVariables);
   const stillOwned = await heartbeatBroadcast(claim.broadcast.id, claim.claimToken, claim.leaseMs);
   if (stillOwned.count !== 1) return { action: "CLAIM_LOST" as const, finalized: false };
+  // Aggregate pressure across every broadcast targeting this device: the
+  // per-broadcast delay alone cannot protect a device shared by many batches.
+  const deviceLimit = await checkPersistentRateLimit(
+    `message-device:${claim.broadcast.session.sessionId}`,
+    30,
+    60_000,
+  );
+  if (!deviceLimit.success) {
+    const now = new Date();
+    const retryAfterMs = Math.max(1_000, deviceLimit.retryAfterMs ?? 60_000);
+    await prisma.broadcastLog.updateMany({
+      where: { id: claim.broadcast.id, status: "RUNNING", lockedBy: claim.claimToken },
+      data: {
+        nextDispatchAt: new Date(now.getTime() + retryAfterMs),
+        heartbeatAt: now,
+        lockedBy: null,
+        leaseExpiresAt: null,
+      },
+    });
+    return { action: "RATE_LIMITED" as const, finalized: false };
+  }
   const type = claim.broadcast.media?.mediaType ?? "TEXT";
   const result = await enqueueMessage({
     actor: claim.broadcast.creator,
@@ -228,6 +251,7 @@ export async function executeClaimedBroadcast(claim: ClaimedBroadcast) {
     text: type === "TEXT" ? renderedMessage : undefined,
     caption: type === "TEXT" ? undefined : renderedMessage,
     mediaId: claim.broadcast.media?.id,
+    skipQuotaReservation: true,
   });
   return {
     action: "ENQUEUED" as const,
@@ -244,22 +268,19 @@ export async function failClaimedBroadcast(claim: ClaimedBroadcast, error: unkno
   const known = error instanceof MessageJobError ? error : null;
   const explicitlyDenied = error instanceof Error && ["QuotaExceededError", "EntitlementDeniedError", "SubscriptionInactiveError"].includes(error.name);
   const retryable = known?.retryable ?? !explicitlyDenied;
-  const code = known?.code ?? (retryable ? "TEMPORARY_BROADCAST_ERROR" : "BROADCAST_EXECUTION_DENIED");
-  const message = known?.message ?? (retryable ? "Temporary broadcast worker failure" : "Broadcast execution is not allowed");
+  const attemptsExhausted = claim.broadcast.attempts + 1 >= MAX_BROADCAST_ATTEMPTS;
+  const terminal = attemptsExhausted || !retryable;
+  const code = attemptsExhausted
+    ? "BROADCAST_ATTEMPTS_EXHAUSTED"
+    : known?.code ?? (retryable ? "TEMPORARY_BROADCAST_ERROR" : "BROADCAST_EXECUTION_DENIED");
+  const message = attemptsExhausted
+    ? `Broadcast reached the attempt limit of ${MAX_BROADCAST_ATTEMPTS}`
+    : known?.message ?? (retryable ? "Temporary broadcast worker failure" : "Broadcast execution is not allowed");
   const now = new Date();
   const updated = await prisma.$transaction(async (tx) => {
     const changed = await tx.broadcastLog.updateMany({
       where: { id: claim.broadcast.id, status: "RUNNING", lockedBy: claim.claimToken },
-      data: retryable ? {
-        status: "QUEUED",
-        nextDispatchAt: new Date(now.getTime() + 5_000),
-        lockedBy: null,
-        leaseExpiresAt: null,
-        heartbeatAt: null,
-        safeErrorCode: code,
-        safeErrorMessage: message,
-      }
-      : {
+      data: terminal ? {
         status: "FAILED",
         failedAt: now,
         lockedBy: null,
@@ -267,9 +288,20 @@ export async function failClaimedBroadcast(claim: ClaimedBroadcast, error: unkno
         heartbeatAt: null,
         safeErrorCode: code,
         safeErrorMessage: message,
+        attempts: { increment: 1 },
+      }
+      : {
+        status: "QUEUED",
+        nextDispatchAt: new Date(now.getTime() + 5_000),
+        lockedBy: null,
+        leaseExpiresAt: null,
+        heartbeatAt: null,
+        safeErrorCode: code,
+        safeErrorMessage: message,
+        attempts: { increment: 1 },
       },
     });
-    if (!retryable && changed.count === 1 && claim.broadcast.tenantId) {
+    if (terminal && changed.count === 1 && claim.broadcast.tenantId) {
       await createWebhookOutboxEvent(tx, {
         tenantId: claim.broadcast.tenantId,
         sessionDbId: claim.broadcast.sessionDbId,
@@ -282,7 +314,7 @@ export async function failClaimedBroadcast(claim: ClaimedBroadcast, error: unkno
     }
     return changed;
   });
-  return { retrying: retryable, code, updated: updated.count === 1 };
+  return { retrying: !terminal, code, updated: updated.count === 1 };
 }
 
 export async function recoverBroadcastsForWorker(workerId: string) {

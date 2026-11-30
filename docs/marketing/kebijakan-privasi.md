@@ -6,7 +6,7 @@
 - Layanan: PesanPro, gateway WhatsApp untuk UMKM.
 - Data yang benar-benar diproses aplikasi: data akun, sesi WhatsApp, metadata pengiriman, bukti pembayaran, kunci API, dan log operasional.
 - Retensi bawaan: metadata pesan 30 hari, media privat 30 hari, audit 365 hari, kode QR 1 jam, kode OTP 1 hari.
-- Kebijakan penyimpanan konten pesan belum diputuskan pemilik.
+- Keputusan pemilik 13 November 2026: metadata pesan dan media privat disimpan maksimal 30 hari, lalu dihapus otomatis.
 - Alamat lengkap, email kontak, dan nomor kontak belum tersedia. Semua ditandai TODO.
 
 ## DRAF
@@ -68,7 +68,7 @@ Kami menyimpan data selama diperlukan untuk tujuan di atas. Retensi bawaan saat 
 | Kode QR | 1 jam |
 | Kode OTP | 1 hari |
 
-Angka ini dapat berubah mengikuti konfigurasi operator. Kebijakan retensi konten pesan belum ditetapkan dan wajib diisi sebelum kebijakan ini diterbitkan.
+Angka ini dapat berubah mengikuti konfigurasi operator. Sesuai keputusan pemilik 13 November 2026, metadata pesan dan media privat mengikuti retensi 30 hari. Isi pesan juga disimpan maksimal 30 hari untuk keperluan pengiriman dan debugging, lalu dihapus otomatis.
 
 ## 6. Berbagi data
 

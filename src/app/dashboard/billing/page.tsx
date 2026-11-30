@@ -529,6 +529,9 @@ export default function BillingPage() {
   const startRenewal = () => {
     const planId = billing?.plan.id;
     if (!planId) return;
+    // Voucher hanya untuk pembelian pertama: dibersihkan supaya perpanjangan
+    // tidak memakai kode lama dan ditolak server.
+    setVoucherCode("");
     setPaymentPlanId(planId);
     setPaymentCycle(billing?.renewal?.billingCycle === "YEARLY" ? "YEARLY" : "MONTHLY");
     window.setTimeout(() => {

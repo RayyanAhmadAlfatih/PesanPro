@@ -38,7 +38,7 @@ describe("payment email notifications", () => {
     });
 
     expect(email.subject).toBe("Bukti pembayaran baru dari Nadia <Admin>");
-    expect(email.textBody).toContain("Periksa pembayaran: https://pesanpro.example.com/dashboard/commercial");
+    expect(email.textBody).toContain("Periksa pembayaran: https://pesanpro.example.com/dashboard/superadmin/pembayaran");
     expect(email.htmlBody).toContain("Nadia &lt;Admin&gt;");
     expect(`${email.subject}${email.textBody}${email.htmlBody}`).not.toContain("—");
   });

@@ -44,6 +44,6 @@ export async function testAutoReply(sessionId: string, text: string, isGroup: bo
   return previewAutoReply(await actor(), { sessionId, text, isGroup });
 }
 
-export async function getAutoReplyLogs(sessionId: string, limit = 50) {
-  return listAutoReplyLogs(await actor(), sessionId, limit);
+export async function getAutoReplyLogs(sessionId: string, limit = 50, options: { excludeSkipped?: boolean } = {}) {
+  return listAutoReplyLogs(await actor(), sessionId, limit, options);
 }
