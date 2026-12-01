@@ -317,21 +317,40 @@ export class WhatsAppManager {
 
     async logoutSession(sessionId: string) {
         const instance = this.sessions.get(sessionId);
-        if (instance?.socket) {
+        const socket = instance?.socket;
+        if (socket?.ws?.isOpen) {
             // Owner-initiated logout is not an incident; skip the LOGGED_OUT alert.
-            instance.isLoggingOut = true;
-            await instance.socket.logout();
+            if (instance) instance.isLoggingOut = true;
+            try {
+                await socket.logout();
+            } catch (error) {
+                // A socket that dies mid-logout cannot revoke the device remotely.
+                // Clear local credentials anyway so the owner can pair again.
+                logger.warn("Manager", `Remote logout failed for session ${sessionId}; clearing local credentials`, error);
+                await instance?.shutdown();
+                await this.clearLocalCredentials(sessionId);
+            }
         } else {
-            await prisma.$transaction([
-                prisma.session.update({
-                    where: { sessionId },
-                    data: { status: "LOGGED_OUT", qr: null },
-                }),
-                prisma.authState.deleteMany({ where: { sessionId } }),
-            ]);
+            // A stopped/reconnecting session often still holds a dead socket.
+            // Baileys cannot send a logout frame through it, so drop local
+            // credentials directly — that is what makes a fresh QR possible.
+            // Shut the old instance down first: its pending reconnect timer
+            // must not resurrect a socket after the credentials are gone.
+            await instance?.shutdown();
+            await this.clearLocalCredentials(sessionId);
         }
         this.sessions.delete(sessionId);
         await this.releaseLease(sessionId);
+    }
+
+    private async clearLocalCredentials(sessionId: string) {
+        await prisma.$transaction([
+            prisma.session.update({
+                where: { sessionId },
+                data: { status: "LOGGED_OUT", qr: null },
+            }),
+            prisma.authState.deleteMany({ where: { sessionId } }),
+        ]);
     }
 
     async shutdownAll() {

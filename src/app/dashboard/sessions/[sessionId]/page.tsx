@@ -368,7 +368,7 @@ export default function SessionDetailPage() {
                                 variant="outline"
                                 className="w-full justify-start"
                                 onClick={() => performAction('logout')}
-                                disabled={session.status !== 'CONNECTED'}
+                                title="Hapus login lama agar sesi bisa scan QR ulang"
                             >
                                 <LogOut className="mr-2 h-4 w-4" /> Logout
                             </Button>
