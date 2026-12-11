@@ -216,6 +216,7 @@ model User {
   apiKeys                     ApiKey[]
   subscription                Subscription?
   subscriptionHistory         SubscriptionHistory[]
+  trialClaims                 TrialClaim[]
   usageCounters               UsageCounter[]
   usageLedger                 UsageLedger[]
   paymentVerifications        PaymentVerification[]
@@ -396,6 +397,9 @@ model Plan {
   description  String?  @db.Text
   isActive     Boolean  @default(true)
   isDefault    Boolean  @default(false)
+  // Lama trial dalam hari. Hanya berarti untuk paket trial; 0 berarti paket ini
+  // tidak pernah dipakai sebagai trial.
+  trialDays    Int      @default(0)
   priceMonthly Decimal? @db.Decimal(18, 2)
   // The yearly rate is its own stored price, never a multiple of the monthly
   // one: the marketing page used to derive it as monthly x 12, which advertised
@@ -458,6 +462,10 @@ model Subscription {
   billingCycle       BillingCycle       @default(MONTHLY)
   startsAt           DateTime           @default(now())
   trialEndsAt        DateTime?
+  // Diisi saat nomor WhatsApp yang dipasang ternyata sudah pernah memakai
+  // trial. Statusnya ikut dijadikan EXPIRED, dan kolom ini yang membedakan
+  // "trial ditolak karena nomor sudah dipakai" dari "trial habis".
+  trialDeniedAt      DateTime?
   endsAt             DateTime?
   graceEndsAt        DateTime?
   // Harga normal yang dikunci saat pembelian disetujui. Perpanjangan memakai
@@ -857,6 +865,25 @@ model OtpChallenge {
 
   @@index([userId])
   @@index([email, createdAt])
+  @@index([expiresAt])
+}
+
+// Kode OTP untuk pendaftaran, sebelum akunnya ada. Tidak punya userId karena
+// akun belum dibuat; barisnya menempel ke email pengaju. Satu baris per email
+// (upsert saat minta kode baru), dan kode sudah terverifikasi tetap dipakai
+// untuk langkah terakhir sampai masa berlakunya habis.
+model RegistrationOtp {
+  id         String    @id @default(cuid())
+  email      String    @unique @db.VarChar(320)
+  codeHash   String
+  attempts   Int       @default(0)
+  lastSentAt DateTime
+  expiresAt  DateTime
+  verifiedAt DateTime?
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
   @@index([expiresAt])
 }
 
@@ -1964,4 +1991,19 @@ model PlanPriceHistory {
 
   @@index([planId, changedAt])
   @@index([changedById, changedAt])
+}
+
+// Satu baris per nomor WhatsApp yang pernah memakai trial. Sengaja tidak
+// terikat kuat ke User: kalau akunnya dihapus, nomornya tetap tercatat supaya
+// tidak bisa dipakai trial lagi. Nomor disimpan dalam bentuk 62… tanpa tanda
+// baca, sama seperti nomor device yang dilaporkan WhatsApp.
+model TrialClaim {
+  id          String   @id @default(cuid())
+  phoneNumber String   @unique @db.VarChar(32)
+  userId      String?
+  claimedAt   DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
 }

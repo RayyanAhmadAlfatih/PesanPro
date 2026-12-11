@@ -37,7 +37,7 @@ export default function PrivacyPage() {
                         </div>
                         <div>
                             <h1 className="text-3xl md:text-5xl font-bold tracking-tight text-foreground">Privacy Policy</h1>
-                            <p className="text-muted-foreground mt-2">Effective Date: {new Date().toLocaleDateString()}</p>
+                            <p className="text-muted-foreground mt-2">Effective Date: December 11, 2026</p>
                         </div>
                     </div>
 
@@ -57,11 +57,11 @@ export default function PrivacyPage() {
 
                         <h2 className="mt-8 text-2xl border-b pb-2">2. Data We Process</h2>
                         <ul>
-                            <li><strong>Account data:</strong> your name, email address, and password — passwords are stored only as secure hashes, never in readable form.</li>
-                            <li><strong>Billing data:</strong> your plan, billing period, payment reference, and the transfer proof you upload so an administrator can verify your payment. Bank account details you provide are used solely for payment verification.</li>
-                            <li><strong>Device metadata:</strong> the name of each WhatsApp device you connect, the linked phone number, and its connection status.</li>
+                            <li><strong>Account data:</strong> your name, email address, and password — passwords are stored only as secure hashes, never in readable form. Signing up and logging in use one-time email codes: only a keyed hash of each code is stored, never the code itself, and expired codes are deleted automatically.</li>
+                            <li><strong>Billing data:</strong> your plan, billing period, payment reference, and the transfer proof you upload when purchasing or renewing a plan so an administrator can verify your payment. Registration itself requires no payment. Bank account details you provide are used solely for payment verification.</li>
+                            <li><strong>Device metadata:</strong> the name of each WhatsApp device you connect, the linked phone number, and its connection status. If you start a free trial, the WhatsApp number of the device you connect is recorded so the trial can only be used once per number; that record stays even if the account is later deleted.</li>
                             <li><strong>Delivery metadata:</strong> for each message, the recipient, delivery status (sent, delivered, read), timestamps, and error codes when something fails. <strong>PesanPro stores the content of your WhatsApp messages for up to 30 days for delivery and debugging, then deletes it automatically.</strong></li>
-                            <li><strong>Media files:</strong> images, documents, audio, or video you upload to send through the gateway. Files are stored with private access permissions and are deleted automatically after the retention period shown in your plan documentation.</li>
+                            <li><strong>Media files:</strong> images, documents, audio, or video you upload to send through the gateway. Files are stored with private access permissions and are deleted automatically 24 hours after upload — unless they belong to an auto-reply rule (kept while the rule exists, even when the rule is disabled) or to a scheduled broadcast (kept until 24 hours after its send time). Upload limits are per file type: 100 MB for images, 64 MB for videos (WhatsApp&apos;s own limit), and 500 MB for documents.</li>
                             <li><strong>Automation settings:</strong> auto-reply rules, schedules, suppression lists, API keys (stored only as hashes), and webhook endpoints you configure.</li>
                         </ul>
 

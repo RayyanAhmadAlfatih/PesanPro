@@ -29,7 +29,7 @@ function jsonResponse(body: unknown, status = 200) {
 
 function responseFor(url: string, init?: RequestInit) {
   if (url === "/api/media/upload-policy") {
-    return jsonResponse({ data: { canUpload: true, maxUploadBytes: 1048576, planName: "Bisnis" } });
+    return jsonResponse({ data: { canUpload: true, limits: { image: 1048576, video: 1048576, audio: 1048576, document: 1048576 } } });
   }
   if (url === "/api/v1/media?limit=100") return jsonResponse({ data: library });
   if (url === "/api/v1/media" && init?.method === "POST") return jsonResponse({ data: uploaded });
@@ -115,7 +115,7 @@ describe("media picker helpers", () => {
     expect(markup).toContain("aria-label=\"Media (opsional)\"");
     expect(markup).toContain("min-h-11");
     expect(markup).toContain("Pilih file");
-    expect(markup).toContain("Pilih dari pustaka");
+    expect(markup).toContain("Pilih file yang sudah diunggah");
   });
 });
 
@@ -125,7 +125,7 @@ describe("media picker library", () => {
     await renderPicker("", onChange);
     await flush();
 
-    await act(async () => { buttonWithText("Pilih dari pustaka")?.click(); });
+    await act(async () => { buttonWithText("Pilih file yang sudah diunggah")?.click(); });
     await flush();
 
     expect(fetchMock).toHaveBeenCalledWith("/api/v1/media?limit=100", { cache: "no-store" });
@@ -164,7 +164,7 @@ describe("media picker library", () => {
     expect(container.textContent).toContain("foto-awal.jpg");
 
     await act(async () => { buttonWithText("Ganti")?.click(); });
-    await act(async () => { buttonWithText("Pilih dari pustaka")?.click(); });
+    await act(async () => { buttonWithText("Pilih file yang sudah diunggah")?.click(); });
     await flush();
     await act(async () => { buttonWithLabel("Pilih dokumen.pdf dari pustaka")?.click(); });
     expect(onChange).toHaveBeenCalledWith("media-2");
@@ -193,7 +193,7 @@ describe("media picker library", () => {
     await renderPicker("upload-1", onChange);
     await flush();
     await act(async () => { buttonWithText("Ganti")?.click(); });
-    await act(async () => { buttonWithText("Pilih dari pustaka")?.click(); });
+    await act(async () => { buttonWithText("Pilih file yang sudah diunggah")?.click(); });
     await flush();
     await act(async () => { buttonWithLabel("Pilih dokumen.pdf dari pustaka")?.click(); });
 

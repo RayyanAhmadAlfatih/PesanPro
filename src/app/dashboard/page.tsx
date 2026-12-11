@@ -28,7 +28,7 @@ export default async function DashboardPage() {
   const connectedSessions = sessions.filter((item) => item.status === "CONNECTED").length;
   const disconnectedSessions = totalSessions - connectedSessions;
 
-  const planView = subscriptionStatusView(billing ? { status: billing.status, plan: billing.plan } : null);
+  const planView = subscriptionStatusView(billing ? { status: billing.status, plan: billing.plan, trialDenied: Boolean(billing.trialDeniedAt) } : null);
   const planName = billing?.plan.name ?? null;
   const planEndsAt = billing && "endsAt" in billing && billing.endsAt ? new Date(billing.endsAt) : null;
   const planTone = billing
@@ -55,10 +55,10 @@ export default async function DashboardPage() {
   ];
 
   const quickActions = [
-    { href: "/dashboard/sessions", label: "Sessions / QR", description: "Hubungkan dan kelola perangkat" },
-    { href: "/dashboard/campaigns", label: "Campaigns", description: "Siapkan pengiriman bertahap" },
-    { href: "/dashboard/message-queue", label: "Message Queue", description: "Pantau status pengiriman pesan" },
-    { href: "/dashboard/webhooks", label: "Webhook API", description: "Kelola endpoint dan kredensial" },
+    { href: "/dashboard/sessions", label: "Perangkat & QR", description: "Hubungkan dan kelola perangkat" },
+    { href: "/dashboard/broadcast", label: "Kirim Massal", description: "Kirim satu pesan ke banyak nomor" },
+    { href: "/dashboard/message-queue", label: "Antrian Pesan", description: "Pantau status pengiriman pesan" },
+    { href: "/dashboard/integrations", label: "Integrasi", description: "Form, webhook, dan kunci API" },
   ].filter((action) => canAccessDashboardPath(session.user.role, action.href));
 
   return (

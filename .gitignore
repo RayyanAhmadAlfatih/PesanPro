@@ -95,6 +95,15 @@ authstate-*
 /l13*
 /qa-pesanpro-contact-form-7.zip
 
+# Build artifacts staged for manual transfer (never source).
+/PesanPro-Workbuddy.zip
+/PesanPro.tar.gz
+/PesanPro.tar/
+
+# Local agent tool config (may contain provider keys).
+/opencode.jsonc
+.opencode/
+
 # Local notes and duplicate QA copies. Keep the repository focused on source.
 /ANALISA-FITUR-DAN-HARGA-PESANPRO-2026-10-14.md
 /JANGAN DIBACA!.md

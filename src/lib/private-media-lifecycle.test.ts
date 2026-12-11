@@ -6,7 +6,6 @@ const mocks = vi.hoisted(() => ({
   updateMany: vi.fn(),
   transaction: vi.fn(),
   deleteObject: vi.fn(),
-  releaseQuota: vi.fn(),
   messageJobCount: vi.fn(),
   scheduledMessageCount: vi.fn(),
   broadcastLogCount: vi.fn(),
@@ -21,7 +20,6 @@ vi.mock("./prisma", () => ({
   },
 }));
 vi.mock("./private-media-storage", () => ({ deletePrivateMediaObject: mocks.deleteObject }));
-vi.mock("./storage-quota", () => ({ releaseStorageQuota: mocks.releaseQuota }));
 vi.mock("./logger", () => ({ logger: { error: vi.fn() } }));
 
 import { activePrivateMediaReferenceCounts, purgeExpiredPrivateMedia } from "./private-media-lifecycle";
@@ -53,7 +51,6 @@ describe("private media lifecycle", () => {
     mocks.findFirst.mockResolvedValue(media);
     mocks.updateMany.mockResolvedValue({ count: 1 });
     mocks.deleteObject.mockResolvedValue(undefined);
-    mocks.releaseQuota.mockResolvedValue(undefined);
     mocks.messageJobCount.mockResolvedValue(0);
     mocks.scheduledMessageCount.mockResolvedValue(0);
     mocks.broadcastLogCount.mockResolvedValue(0);
@@ -62,24 +59,48 @@ describe("private media lifecycle", () => {
     mocks.transaction.mockImplementation(async (operation: (client: unknown) => unknown) => operation(tx()));
   });
 
-  it("counts only enabled auto-reply rules as active media references", async () => {
+  it("menghitung aturan auto-reply yang dimatikan sebagai pemakaian aktif", async () => {
     const counts = await activePrivateMediaReferenceCounts(
       tx() as unknown as Parameters<typeof activePrivateMediaReferenceCounts>[0],
       "media-1",
     );
 
     expect(mocks.autoReplyCount).toHaveBeenCalledWith({
-      where: { mediaId: "media-1", deletedAt: null, isEnabled: true },
+      where: { mediaId: "media-1", deletedAt: null },
     });
     expect(counts.autoReplies).toBe(0);
   });
 
-  it("purges expired media when only a disabled auto-reply rule references it", async () => {
-    const result = await purgeExpiredPrivateMedia(new Date("2026-11-29T00:00:00.000Z"));
+  it("menghitung pesan terjadwal sebagai pemakaian sampai 24 jam setelah jadwal", async () => {
+    const now = new Date("2026-12-11T00:00:00.000Z");
+    await activePrivateMediaReferenceCounts(
+      tx() as unknown as Parameters<typeof activePrivateMediaReferenceCounts>[0],
+      "media-1",
+      now,
+    );
+
+    expect(mocks.scheduledMessageCount).toHaveBeenCalledWith({
+      where: {
+        mediaId: "media-1",
+        status: { in: ["ACTIVE", "FAILED"] },
+        nextRunAt: { gte: new Date("2026-12-10T00:00:00.000Z") },
+      },
+    });
+  });
+
+  it("menghapus media kedaluwarsa yang tidak dirujuk apa pun", async () => {
+    const now = new Date("2026-12-11T00:00:00.000Z");
+    const result = await purgeExpiredPrivateMedia(now);
 
     expect(mocks.findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({
-        autoReplies: { none: { deletedAt: null, isEnabled: true } },
+        autoReplies: { none: { deletedAt: null } },
+        scheduledMessages: {
+          none: {
+            status: { in: ["ACTIVE", "FAILED"] },
+            nextRunAt: { gte: new Date("2026-12-10T00:00:00.000Z") },
+          },
+        },
       }),
     }));
     expect(result).toEqual({ deleted: 1 });
@@ -89,13 +110,22 @@ describe("private media lifecycle", () => {
     expect(mocks.deleteObject).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps expired media when an enabled auto-reply rule still references it", async () => {
+  it("menahan penghapusan saat aturan auto-reply yang dimatikan masih memakai medianya", async () => {
     mocks.autoReplyCount.mockResolvedValue(1);
 
     const result = await purgeExpiredPrivateMedia(new Date("2026-11-29T00:00:00.000Z"));
 
     expect(result).toEqual({ deleted: 0 });
     expect(mocks.updateMany).not.toHaveBeenCalled();
+    expect(mocks.deleteObject).not.toHaveBeenCalled();
+  });
+
+  it("menahan penghapusan saat pesan terjadwal masih di dalam jendela 24 jam", async () => {
+    mocks.scheduledMessageCount.mockResolvedValue(1);
+
+    const result = await purgeExpiredPrivateMedia(new Date("2026-11-29T00:00:00.000Z"));
+
+    expect(result).toEqual({ deleted: 0 });
     expect(mocks.deleteObject).not.toHaveBeenCalled();
   });
 });

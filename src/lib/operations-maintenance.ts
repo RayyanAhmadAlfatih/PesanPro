@@ -70,6 +70,7 @@ export async function runOperationalMaintenance(now = new Date()) {
       data: { qr: null },
     }),
     prisma.otpChallenge.deleteMany({ where: { expiresAt: { lt: boundaries.otpChallengeBefore } } }),
+    prisma.registrationOtp.deleteMany({ where: { expiresAt: { lt: boundaries.otpChallengeBefore } } }),
     // Webhook payloads embed the full message text. Dispatched/dead-lettered
     // events past the window are dropped unless a newer (possibly replayed)
     // delivery still references them — that guard lives in the relation filter.

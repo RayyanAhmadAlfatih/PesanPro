@@ -2,32 +2,26 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 /**
- * Fokus tes ini: route pendaftaran mengantre dua email di transaksi yang sama,
- * yaitu notifikasi admin dan konfirmasi "bukti sudah diterima" ke user. Semua
- * bagian lambat (bcrypt, storage bukti, rate limit persisten) dimock supaya
- * yang diuji adalah pemanggilannya, bukan kecepatan hashing.
+ * Fokus tes ini: langkah terakhir pendaftaran membakar kode OTP di transaksi
+ * yang sama dengan pembuatan akun, dan akun baru langsung duduk di paket
+ * trial. Semua yang lambat (bcrypt, rate limit persisten) dimock.
  */
 const mocks = vi.hoisted(() => {
-  const prisma = {
-    systemConfig: { findUnique: vi.fn() },
-    paymentAccount: { findFirst: vi.fn() },
-    user: { findUnique: vi.fn() },
-    plan: { findFirst: vi.fn() },
-    $transaction: vi.fn(),
+  const tx = {
+    user: { findUnique: vi.fn(), create: vi.fn() },
   };
   return {
-    prisma,
+    prisma: {
+      systemConfig: { findUnique: vi.fn() },
+      $transaction: vi.fn(),
+    },
+    tx,
     checkPersistentRateLimit: vi.fn(),
     getClientIp: vi.fn(() => "127.0.0.1"),
     rateLimitHeaders: vi.fn(() => ({})),
     recordAudit: vi.fn(),
     provisionDefaultSubscriptionInTransaction: vi.fn(),
-    queuePaymentSubmittedEmails: vi.fn(),
-    queuePaymentSubmittedUserEmail: vi.fn(),
-    storePaymentProof: vi.fn(),
-    deleteStoredPaymentProof: vi.fn(),
-    parseRegistrationUpload: vi.fn(),
-    getPaymentMethodsSnapshot: vi.fn(),
+    consumeVerifiedRegistrationOtp: vi.fn(),
   };
 });
 
@@ -41,117 +35,122 @@ vi.mock("@/lib/audit", () => ({ recordAudit: mocks.recordAudit }));
 vi.mock("@/lib/billing", () => ({
   provisionDefaultSubscriptionInTransaction: mocks.provisionDefaultSubscriptionInTransaction,
 }));
-vi.mock("@/lib/email-notifications", () => ({
-  queuePaymentSubmittedEmails: mocks.queuePaymentSubmittedEmails,
-  queuePaymentSubmittedUserEmail: mocks.queuePaymentSubmittedUserEmail,
-}));
-vi.mock("@/lib/payment-proof", () => ({
-  storePaymentProof: mocks.storePaymentProof,
-  deleteStoredPaymentProof: mocks.deleteStoredPaymentProof,
-}));
-vi.mock("@/lib/registration-upload", () => ({
-  parseRegistrationUpload: mocks.parseRegistrationUpload,
-}));
-vi.mock("@/lib/payment-methods", () => ({
-  getPaymentMethodsSnapshot: mocks.getPaymentMethodsSnapshot,
+vi.mock("@/lib/registration-otp", () => ({
+  consumeVerifiedRegistrationOtp: mocks.consumeVerifiedRegistrationOtp,
 }));
 vi.mock("bcryptjs", () => ({ default: { hash: vi.fn(async () => "hashed-password") } }));
 
 import { POST } from "./route";
 
-const PLAN = {
-  id: "plan-pro",
-  name: "Pro",
-  currency: "IDR",
-  priceMonthly: { toString: () => "100000" },
-  priceYearly: { toString: () => "1000000" },
+const BODY = {
+  name: "Raka Pratama",
+  email: "raka@example.com",
+  code: "123456",
+  password: "Rahasia12345",
 };
 
-function registerRequest() {
-  return new NextRequest("http://localhost/api/auth/register", { method: "POST" });
+function registerRequest(body: unknown = BODY) {
+  return new NextRequest("http://localhost/api/auth/register", {
+    method: "POST",
+    body: JSON.stringify(body),
+    headers: { "content-type": "application/json" },
+  });
 }
 
-describe("POST /api/auth/register", () => {
+const TRIAL_ENDS_AT = new Date("2026-12-25T00:00:00.000Z");
+
+describe("POST /api/auth/register (alur trial)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.checkPersistentRateLimit.mockResolvedValue({ success: true });
-    mocks.parseRegistrationUpload.mockResolvedValue({
-      fields: {
-        name: "Raka Pratama",
-        email: "raka@example.com",
-        whatsappNumber: "081234567890",
-        password: "Rahasia12345",
-        planId: PLAN.id,
-        reference: "BANK-001",
-        billingCycle: "MONTHLY",
-        bankAccountId: "bank-1",
-      },
-      declaredMimeType: "image/png",
-      buffer: Buffer.from("proof"),
-    });
-    mocks.getPaymentMethodsSnapshot.mockResolvedValue({
-      manual: { enabled: true, ready: true },
-      midtrans: { enabled: false, ready: false },
-      anyReady: true,
-    });
-    mocks.prisma.systemConfig.findUnique.mockResolvedValue({ enableRegistration: true, supportWhatsapp: "628111" });
-    mocks.prisma.paymentAccount.findFirst.mockResolvedValue({
-      id: "bank-1",
-      bankName: "BCA",
-      accountNumber: "1234567890",
-      accountHolder: "PT PesanPro",
-    });
-    mocks.prisma.user.findUnique.mockResolvedValue(null);
-    mocks.prisma.plan.findFirst.mockResolvedValue(PLAN);
-    mocks.storePaymentProof.mockResolvedValue({
-      storagePath: "private/payment-proofs/proof.png",
-      mimeType: "image/png",
-      sizeBytes: 5,
-      checksumSha256: "abc",
-    });
-    mocks.deleteStoredPaymentProof.mockResolvedValue(undefined);
-    mocks.queuePaymentSubmittedEmails.mockResolvedValue(2);
-    mocks.queuePaymentSubmittedUserEmail.mockResolvedValue(1);
-    mocks.prisma.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => fn({
-      user: {
-        create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => ({
-          id: data.id,
-          name: data.name,
-          email: data.email,
-        })),
-      },
-      paymentVerification: {
-        create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => ({
-          ...data,
-          status: "PENDING",
-          createdAt: new Date("2026-11-26T02:00:00.000Z"),
-        })),
-      },
+    mocks.prisma.systemConfig.findUnique.mockResolvedValue({ enableRegistration: true });
+    mocks.consumeVerifiedRegistrationOtp.mockResolvedValue(true);
+    mocks.tx.user.findUnique.mockResolvedValue(null);
+    mocks.tx.user.create.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({
+      id: data.id,
+      name: data.name,
+      email: data.email,
     }));
+    mocks.provisionDefaultSubscriptionInTransaction.mockResolvedValue({ trialEndsAt: TRIAL_ENDS_AT });
+    mocks.prisma.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => fn(mocks.tx));
   });
 
-  it("mengantre email admin dan email konfirmasi ke user setelah bukti tersimpan", async () => {
+  it("membuat akun dengan trial dan membakar kode di transaksi yang sama", async () => {
     const response = await POST(registerRequest());
     expect(response.status).toBe(200);
-    expect(mocks.queuePaymentSubmittedEmails).toHaveBeenCalledTimes(1);
-    expect(mocks.queuePaymentSubmittedUserEmail).toHaveBeenCalledTimes(1);
 
-    const verificationArgs = mocks.queuePaymentSubmittedUserEmail.mock.calls[0][1];
-    expect(verificationArgs).toMatchObject({
-      planName: "Pro",
-      amount: "100000",
-      currency: "IDR",
-      reference: "BANK-001",
+    const body = await response.json();
+    expect(body).toMatchObject({ success: true, trialEndsAt: TRIAL_ENDS_AT.toISOString() });
+
+    expect(mocks.consumeVerifiedRegistrationOtp).toHaveBeenCalledWith(
+      mocks.tx,
+      expect.objectContaining({ email: "raka@example.com", code: "123456" }),
+    );
+    expect(mocks.tx.user.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ name: "Raka Pratama", email: "raka@example.com" }),
     });
-    expect(typeof verificationArgs.userId).toBe("string");
-    expect(verificationArgs.verificationId).toBeTruthy();
+    expect(mocks.provisionDefaultSubscriptionInTransaction).toHaveBeenCalledWith(mocks.tx, expect.any(String));
+    expect(mocks.recordAudit).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "user.register", meta: { flow: "trial" } }),
+    );
   });
 
-  it("membatalkan email user bila pendaftaran ditolak sebelum transaksi", async () => {
-    mocks.prisma.user.findUnique.mockResolvedValue({ id: "user-lama" });
+  it("menolak kode yang tidak sesuai tanpa membuat akun", async () => {
+    mocks.consumeVerifiedRegistrationOtp.mockResolvedValue(false);
+
     const response = await POST(registerRequest());
     expect(response.status).toBe(400);
-    expect(mocks.queuePaymentSubmittedEmails).not.toHaveBeenCalled();
-    expect(mocks.queuePaymentSubmittedUserEmail).not.toHaveBeenCalled();
+
+    const body = await response.json();
+    expect(body.code).toBe("OTP_INVALID");
+    expect(mocks.tx.user.create).not.toHaveBeenCalled();
+    expect(mocks.provisionDefaultSubscriptionInTransaction).not.toHaveBeenCalled();
+  });
+
+  it("menolak email yang ternyata sudah terdaftar", async () => {
+    mocks.tx.user.findUnique.mockResolvedValue({ id: "user-lama" });
+
+    const response = await POST(registerRequest());
+    expect(response.status).toBe(409);
+
+    const body = await response.json();
+    expect(body.code).toBe("EMAIL_TAKEN");
+    expect(mocks.tx.user.create).not.toHaveBeenCalled();
+  });
+
+  it("menjawab 409 saat keunikan email dilanggar di level database", async () => {
+    const { Prisma } = await import("@prisma/client");
+    mocks.tx.user.create.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
+        code: "P2002",
+        clientVersion: "5.22.0",
+      }),
+    );
+
+    const response = await POST(registerRequest());
+    expect(response.status).toBe(409);
+    expect((await response.json()).code).toBe("EMAIL_TAKEN");
+  });
+
+  it("menolak saat pendaftaran ditutup admin", async () => {
+    mocks.prisma.systemConfig.findUnique.mockResolvedValue({ enableRegistration: false });
+
+    const response = await POST(registerRequest());
+    expect(response.status).toBe(403);
+    expect(mocks.consumeVerifiedRegistrationOtp).not.toHaveBeenCalled();
+  });
+
+  it("membatasi percobaan per IP", async () => {
+    mocks.checkPersistentRateLimit.mockResolvedValue({ success: false, retryAfterMs: 60_000 });
+
+    const response = await POST(registerRequest());
+    expect(response.status).toBe(429);
+    expect(mocks.consumeVerifiedRegistrationOtp).not.toHaveBeenCalled();
+  });
+
+  it("menolak isi formulir yang tidak lengkap", async () => {
+    const response = await POST(registerRequest({ name: "R", email: "raka@example.com", code: "123456", password: "Rahasia12345" }));
+    expect(response.status).toBe(400);
+    expect(mocks.consumeVerifiedRegistrationOtp).not.toHaveBeenCalled();
   });
 });

@@ -137,15 +137,15 @@ const fiturPendukung = [
   },
   {
     icon: ImageDown,
-    title: "Gambar dikompres otomatis",
-    body: "Media diperkecil sebelum dikirim, jadi kuota dan waktu unggah lebih hemat.",
+    title: "Unggah besar, kirim tenang",
+    body: "Gambar sampai 100 MB dan dokumen sampai 500 MB, sama untuk semua paket. Video 64 MB, mengikuti batas milik WhatsApp.",
   },
 ];
 
 const langkahMulai = [
   {
-    title: "Daftar, pilih paket, bayar",
-    body: "Isi data akun di halaman daftar, pilih paket dan periode, transfer ke rekening yang tampil di halaman itu, lalu unggah bukti transfer. Akun berstatus menunggu sampai admin memeriksa dan menyetujui pembayaran Anda.",
+    title: "Daftar, verifikasi email, langsung coba",
+    body: "Pilih paket yang ingin dipakai nanti, masukkan email, lalu masukkan kode enam angka yang dikirim ke email Anda. Buat kata sandi, dan masa coba 14 hari langsung aktif tanpa transfer.",
   },
   {
     title: "Hubungkan WhatsApp lewat QR",
@@ -192,8 +192,8 @@ const privacyCommitments = [
     body: "Teks dan caption disimpan untuk antrean pengiriman dan debugging, lalu dihapus otomatis setelah 30 hari.",
   },
   {
-    title: "Media tidak diunduh",
-    body: "Foto, video, dan dokumen tidak ditarik ke server kami. File tetap berada di server WhatsApp.",
+    title: "Media ikut terhapus otomatis",
+    body: "File yang diunggah untuk dikirim disimpan dengan akses privat dan dihapus 24 jam setelah unggah. File milik aturan balasan otomatis bertahan selama aturannya ada; file broadcast terjadwal bertahan sampai jadwal kirimnya lewat 24 jam.",
   },
   {
     title: "Metadata dibatasi 30 hari",
@@ -226,7 +226,7 @@ const faq = [
   {
     question: "Apakah ada paket gratis atau trial?",
     answer:
-      "Tidak. PesanPro berbayar sejak awal, dan akun baru aktif setelah pembayaran disetujui admin.",
+      "Ada trial gratis 14 hari tanpa transfer: 500 pesan, 1 nomor WhatsApp, 10 aturan balasan otomatis, dan 4 broadcast maksimal 50 penerima. Satu nomor WhatsApp hanya bisa memakai trial sekali. Setelah itu pilih paket berbayar untuk melanjutkan.",
   },
   {
     question: "Saya tidak bisa coding. Apakah tetap bisa memakai PesanPro?",
@@ -234,9 +234,9 @@ const faq = [
       "Bisa. Dashboard dipakai lewat klik, tanpa menulis kode. API hanya diperlukan kalau Anda ingin menghubungkan sistem lain.",
   },
   {
-    question: "Berapa lama akun aktif setelah transfer?",
+    question: "Kapan paket saya aktif setelah transfer?",
     answer:
-      "Akun berstatus menunggu sampai admin memeriksa bukti transfer. Setelah disetujui, paket langsung aktif dan Anda bisa menghubungkan WhatsApp.",
+      "Masa coba aktif seketika saat mendaftar, tanpa transfer. Untuk membeli paket, transfer ke rekening yang tampil di halaman Tagihan dan unggah buktinya; admin memeriksa lalu menyetujui, dan paket langsung aktif setelah itu.",
   },
   {
     question: "Apakah PesanPro membaca isi pesan saya?",
@@ -266,7 +266,7 @@ const faq = [
   {
     question: "Berapa lama data pengiriman disimpan?",
     answer:
-      "Metadata pengiriman dan isi pesan disimpan maksimal 30 hari, lalu dihapus otomatis. Media yang Anda unggah untuk dikirim ikut terhapus setelah 30 hari. Media yang masuk ke nomor Anda tidak diunduh ke server kami.",
+      "Metadata pengiriman dan isi pesan disimpan maksimal 30 hari, lalu dihapus otomatis. Media yang Anda unggah untuk dikirim dihapus 24 jam setelah unggah, kecuali masih dipakai aturan balasan otomatis atau broadcast terjadwal. Media yang masuk ke nomor Anda tidak diunduh ke server kami.",
   },
 ];
 
@@ -302,8 +302,6 @@ const FEATURE_ROWS: Array<{ feature: string; label: string; kind: LimitKind }> =
   { feature: "API_KEYS", label: "Kunci API", kind: "count" },
   { feature: "API_REQUESTS_PER_MINUTE", label: "Permintaan API per menit", kind: "count" },
   { feature: "API_REQUESTS_MONTHLY", label: "Permintaan API per bulan", kind: "count" },
-  { feature: "MEDIA_MAX_UPLOAD_BYTES", label: "Ukuran maksimal per file", kind: "bytes" },
-  { feature: "MEDIA_STORAGE_BYTES", label: "Penyimpanan media", kind: "bytes" },
 ];
 
 type PlanEntitlements = Array<{ feature: string; enabled: boolean; limitValue: string | bigint | null }>;
@@ -796,7 +794,6 @@ export default async function Home() {
                           { label: "Perangkat WhatsApp", value: formatLimit("count", entitlementLimit(plan.entitlements, "DEVICES")) },
                           { label: "Pesan per bulan", value: formatLimit("count", entitlementLimit(plan.entitlements, "MESSAGES_MONTHLY")) },
                           { label: "API + Webhook + Auto-reply", value: null },
-                          { label: "Penyimpanan media", value: formatLimit("bytes", entitlementLimit(plan.entitlements, "MEDIA_STORAGE_BYTES")) },
                         ].map((row) => (
                           <li key={row.label} className="flex gap-2.5">
                             <Check aria-hidden="true" className="mt-0.5 h-4 w-4 flex-none" />
@@ -889,7 +886,7 @@ export default async function Home() {
               <div className="mt-8 flex flex-wrap justify-center gap-4">
                 <Link href="/auth/register">
                   <Button size="lg" className="pp-accent-yellow rounded-lg px-8 text-base text-[var(--pp-ink)]">
-                    Daftar sekarang dan aktifkan paket Anda
+                    Coba 14 hari, tanpa transfer
                   </Button>
                 </Link>
                 <Link href="/docs">
@@ -899,7 +896,7 @@ export default async function Home() {
                 </Link>
               </div>
               <p className="mt-6 text-xs text-[#c9d6bc]">
-                Isi data, transfer, unggah bukti. Akun aktif setelah pembayaran disetujui admin.
+                Pilih paket, verifikasi email dengan kode OTP, buat kata sandi. Masa coba langsung aktif; pembayaran hanya saat membeli paket.
               </p>
             </div>
           </div>

@@ -149,6 +149,8 @@ export async function requireEntitlement(
   return entitlement;
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 export async function provisionDefaultSubscriptionInTransaction(tx: BillingClient, userId: string) {
   const user = await tx.user.findUnique({ where: { id: userId }, select: { role: true } });
   if (!user || user.role !== "USER") return null;
@@ -156,17 +158,47 @@ export async function provisionDefaultSubscriptionInTransaction(tx: BillingClien
   const existing = await tx.subscription.findUnique({ where: { userId } });
   if (existing) return existing;
 
+  const startsAt = new Date();
+
+  // Trial adalah pintu masuk utama. Selama admin membiarkan paket TRIAL aktif,
+  // setiap akun baru langsung bisa mencoba tanpa membayar.
+  const trialPlan = await tx.plan.findFirst({
+    where: { code: "TRIAL", isActive: true, trialDays: { gt: 0 } },
+    select: { id: true, trialDays: true },
+  });
+  if (trialPlan) {
+    const trialEndsAt = new Date(startsAt.getTime() + trialPlan.trialDays * DAY_MS);
+    const trial = await tx.subscription.create({
+      data: {
+        userId,
+        planId: trialPlan.id,
+        status: "TRIAL",
+        startsAt,
+        trialEndsAt,
+        endsAt: null,
+      },
+    });
+    await tx.subscriptionHistory.create({
+      data: {
+        userId,
+        planId: trialPlan.id,
+        status: "TRIAL",
+        reason: "trial_started",
+        startsAt,
+        endsAt: trialEndsAt,
+      },
+    });
+    return trial;
+  }
+
+  // Trial dimatikan admin. Akun baru duduk di paket default tanpa akses sampai
+  // pembayaran disetujui, seperti sebelum trial dihidupkan lagi.
   const plan = await tx.plan.findFirst({
     where: { isDefault: true, isActive: true },
     orderBy: { createdAt: "asc" },
   });
   if (!plan) throw new Error("No active default plan is configured");
 
-  // PesanPro sells no free tier. A new account is provisioned onto the
-  // inactive default plan so it has a real subscription row, a readable plan
-  // name, and a complete set of denied entitlements. Nothing becomes usable
-  // until a payment is approved and replaces this plan.
-  const startsAt = new Date();
   const subscription = await tx.subscription.create({
     data: {
       userId,
@@ -229,6 +261,7 @@ export async function getBillingSnapshot(userId: string) {
     status: deriveSubscriptionStatus(subscription),
     startsAt: subscription.startsAt,
     trialEndsAt: subscription.trialEndsAt,
+    trialDeniedAt: subscription.trialDeniedAt,
     endsAt: subscription.endsAt,
     graceEndsAt: subscription.graceEndsAt,
     plan: {

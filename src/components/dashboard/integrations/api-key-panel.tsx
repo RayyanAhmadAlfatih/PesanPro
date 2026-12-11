@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { BookOpen, Code2, KeyRound, Loader2, Puzzle, RefreshCw, Trash2, Webhook } from "lucide-react";
+import { Code2, KeyRound, Loader2, Puzzle, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -34,7 +34,7 @@ interface ApiKeyItem {
   createdAt: string;
 }
 
-export default function DeveloperPage() {
+export function ApiKeyPanel() {
   const [keys, setKeys] = useState<ApiKeyItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -109,11 +109,10 @@ export default function DeveloperPage() {
   if (loading) return <div className="flex min-h-[50vh] items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>;
 
   return (
-    <div className="space-y-6 p-4 md:p-8">
-      <header className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between"><div><p className="text-sm font-semibold text-[var(--pp-ink)]">Integration control</p><h1 className="text-3xl font-bold tracking-tight">Developer</h1><p className="text-muted-foreground">API keys, webhook configuration, and the minimum contract needed to integrate safely.</p></div><Button variant="outline" onClick={() => void load()}><RefreshCw className="mr-2 h-4 w-4" />Refresh</Button></header>
+    <div className="space-y-6">
+      <header className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between"><p className="max-w-2xl text-sm text-muted-foreground">Kunci API dipakai aplikasi lain untuk mengirim pesan lewat PesanPro. Beri izin seperlunya saja.</p><Button variant="outline" onClick={() => void load()}><RefreshCw className="mr-2 h-4 w-4" />Muat ulang</Button></header>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card><CardHeader><CardTitle className="flex items-center gap-2"><Webhook className="h-5 w-5 text-[var(--pp-ink)]" />Webhooks</CardTitle><CardDescription>Configure signed outbound events, subscriptions, retries, and delivery history.</CardDescription></CardHeader><CardContent><Button asChild variant="outline"><Link href="/dashboard/webhooks">Open webhook settings</Link></Button></CardContent></Card>
+      <div className="grid gap-4">
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2"><Puzzle className="h-5 w-5 text-[var(--pp-ink)]" />Plugin WordPress</CardTitle>
@@ -127,10 +126,9 @@ export default function DeveloperPage() {
               <Button asChild variant="ghost"><Link href="/docs/07-integrasi-tanpa-kode">Buka panduan integrasi</Link></Button>
             </div>
             <p className="text-xs text-muted-foreground">Unggah ZIP di WordPress lewat Plugins, Add New, lalu Upload Plugin.</p>
-            <p className="text-xs text-muted-foreground">Plugin memakai integration token <code>ppint_...</code>, bukan API key. Buat token di <Link className="underline font-medium" href="/dashboard/integrations">Token Integrasi</Link>.</p>
+            <p className="text-xs text-muted-foreground">Plugin memakai integration token <code>ppint_...</code>, bukan API key. Buat token di tab Form &amp; Toko.</p>
           </CardContent>
         </Card>
-        <Card><CardHeader><CardTitle className="flex items-center gap-2"><BookOpen className="h-5 w-5 text-[var(--pp-ink)]" />Quick API contract</CardTitle><CardDescription>Use the v1 endpoints with least-privilege credentials and idempotent writes.</CardDescription></CardHeader><CardContent className="space-y-3 text-sm"><div><p className="font-semibold">Authentication</p><code className="mt-1 block overflow-x-auto rounded-md bg-muted px-3 py-2 text-xs">x-api-key: wag_••••</code></div><div><p className="font-semibold">Safe retries</p><code className="mt-1 block overflow-x-auto rounded-md bg-muted px-3 py-2 text-xs">Idempotency-Key: your-unique-operation-id</code></div><p className="text-muted-foreground">Start with <code>/api/v1/messages</code>, <code>/api/v1/media</code>, and only the scopes your integration needs.</p></CardContent></Card>
       </div>
 
       {newSecret && <Card className="border-amber-500/40 bg-amber-500/10"><CardHeader><CardTitle>Store this secret now</CardTitle><CardDescription>It will not be displayed again after this page is closed.</CardDescription></CardHeader><CardContent className="flex flex-col gap-3 sm:flex-row"><Input value={newSecret} readOnly className="font-mono" /><Button onClick={() => void navigator.clipboard.writeText(newSecret).then(() => toast.success("Secret copied")).catch(() => toast.error("Unable to copy secret"))}>Copy secret</Button><Button variant="ghost" onClick={() => setNewSecret(null)}>Hide</Button></CardContent></Card>}

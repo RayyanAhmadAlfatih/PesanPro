@@ -1,15 +1,18 @@
+import { MessageJobType } from "@prisma/client";
 import { requireEntitlement } from "./billing";
 import { getEnv } from "./env";
 import { MessageJobError } from "./message-job-errors";
 
 const BYTES_PER_MB = 1024 * 1024;
 
-export type MediaUploadPolicy = {
-  /** Effective ceiling after combining the plan with the platform ceiling. */
-  maxUploadBytes: number;
-  /** The plan's own ceiling, or null when the plan sets no limit. */
-  planLimitBytes: number | null;
-  /** Hard ceiling from MAX_UPLOAD_SIZE_MB, applied to every plan. */
+export type MediaKind = Exclude<MessageJobType, "TEXT">;
+
+export type MediaUploadLimits = {
+  imageBytes: number;
+  videoBytes: number;
+  audioBytes: number;
+  documentBytes: number;
+  /** Operator kill-switch from MAX_UPLOAD_SIZE_MB, applied to every kind. */
   platformLimitBytes: number;
 };
 
@@ -22,30 +25,70 @@ export function formatMegabytes(bytes: number) {
   return `${Number.isInteger(mb) ? mb : mb.toFixed(1)} MB`;
 }
 
-export function mediaTooLargeError(maxUploadBytes: number) {
+/**
+ * Batas per jenis file, sama untuk semua paket (keputusan pemilik Des 2026).
+ * Video mengikuti batas milik WhatsApp sendiri, bukan batas server: WhatsApp
+ * menolak video di atas 64 MB, jadi server menolaknya lebih dulu dengan
+ * penjelasan yang menyebut WhatsApp.
+ */
+export function getMediaUploadCaps(): MediaUploadLimits {
+  const platformLimitBytes = getEnv().MAX_UPLOAD_SIZE_MB * BYTES_PER_MB;
+  const cap = (mb: number) => Math.min(mb * BYTES_PER_MB, platformLimitBytes);
+  return {
+    imageBytes: cap(100),
+    videoBytes: cap(64),
+    audioBytes: cap(100),
+    documentBytes: cap(500),
+    platformLimitBytes,
+  };
+}
+
+export function capForMediaKind(limits: MediaUploadLimits, kind: MediaKind): number {
+  switch (kind) {
+    case "IMAGE": return limits.imageBytes;
+    case "VIDEO": return limits.videoBytes;
+    case "AUDIO": return limits.audioBytes;
+    case "DOCUMENT": return limits.documentBytes;
+  }
+}
+
+export function mediaTooLargeError(kind: MediaKind, capBytes: number) {
+  if (kind === "VIDEO") {
+    return new MessageJobError(
+      "MEDIA_VIDEO_TOO_LARGE",
+      `Video melebihi ${formatMegabytes(capBytes)}. WhatsApp hanya mengizinkan video sampai ${formatMegabytes(capBytes)}, jadi perkecil videonya dulu sebelum dikirim.`,
+      413,
+      false,
+    );
+  }
+  const label = kind === "IMAGE" ? "Gambar" : kind === "AUDIO" ? "Audio" : "Dokumen";
   return new MessageJobError(
     "MEDIA_TOO_LARGE",
-    `Media exceeds your plan's ${formatMegabytes(maxUploadBytes)} upload limit`,
+    `${label} melebihi batas ${formatMegabytes(capBytes)} per file.`,
     413,
     false,
   );
 }
 
 /**
- * Resolves the per-file upload ceiling for a tenant.
- *
- * The plan is authoritative, but the platform ceiling still wins: an operator
- * can lower MAX_UPLOAD_SIZE_MB to protect the server without editing every
- * plan. A denied entitlement (for example an account that has not paid yet)
- * throws instead of silently falling back to the platform ceiling.
+ * Jenis sementara dari MIME yang diumumkan, sebelum isi file diperiksa. Dipakai
+ * untuk memilih batas ukuran saat file masih mengalir; pemeriksaan tanda tangan
+ * tetap dilakukan nanti dan bisa menolak file yang tipenya bohong.
  */
-export async function getMediaUploadPolicy(userId: string): Promise<MediaUploadPolicy> {
-  const platformLimitBytes = getEnv().MAX_UPLOAD_SIZE_MB * BYTES_PER_MB;
-  const entitlement = await requireEntitlement(userId, "MEDIA_MAX_UPLOAD_BYTES");
-  const planLimitBytes = entitlement.limit === null ? null : Number(entitlement.limit);
-  if (planLimitBytes !== null && (!Number.isSafeInteger(planLimitBytes) || planLimitBytes < 0)) {
-    throw new MessageJobError("MEDIA_POLICY_INVALID", "The upload limit for this plan is invalid", 500, false);
-  }
-  const effective = planLimitBytes === null ? platformLimitBytes : Math.min(planLimitBytes, platformLimitBytes);
-  return { maxUploadBytes: effective, planLimitBytes, platformLimitBytes };
+export function tentativeMediaKind(declaredMimeType: string): MediaKind {
+  const normalized = declaredMimeType.toLowerCase().split(";")[0]?.trim() ?? "";
+  if (normalized.startsWith("image/")) return "IMAGE";
+  if (normalized.startsWith("video/")) return "VIDEO";
+  if (normalized.startsWith("audio/")) return "AUDIO";
+  return "DOCUMENT";
+}
+
+/**
+ * Izin mengunggah dan batas ukurannya. Ukuran tidak lagi berbeda antar paket,
+ * tapi aksesnya tetap ditutup untuk akun yang belum aktif atau sudah lewat
+ * masa berlaku lewat entitlement API_ACCESS.
+ */
+export async function getMediaUploadLimits(userId: string): Promise<MediaUploadLimits> {
+  await requireEntitlement(userId, "API_ACCESS");
+  return getMediaUploadCaps();
 }

@@ -4,6 +4,7 @@ import {
   BadgeDollarSign,
   ChevronRight,
   CreditCard,
+  FlaskConical,
   Loader2,
   Megaphone,
   RefreshCw,
@@ -23,6 +24,7 @@ import { formatRupiah } from "@/lib/promo-pricing";
 import type { Preset } from "@/components/dashboard/superadmin/types";
 
 const QUICK_LINKS = [
+  { href: "/dashboard/superadmin/trial", label: "Trial", icon: FlaskConical, description: "Saklar trial, lama masa coba, dan batas fiturnya." },
   { href: "/dashboard/superadmin/pemasukan", label: "Pemasukan", icon: Wallet, description: "Laporan pemasukan per periode, per paket, dan grafiknya." },
   { href: "/dashboard/superadmin/promo", label: "Promo & Voucher", icon: Megaphone, description: "Buat, ubah, nyalakan, dan hapus promo atau voucher." },
   { href: "/dashboard/superadmin/vps", label: "VPS & Kapasitas", icon: Server, description: "Kesehatan server, kapasitas tersisa, dan batas sumber daya." },

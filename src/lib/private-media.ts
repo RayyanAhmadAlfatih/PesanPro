@@ -1,19 +1,20 @@
 import crypto from "node:crypto";
 import path from "node:path";
+import { mkdir, link, readFile, unlink } from "node:fs/promises";
 import { MessageJobType, Prisma, type Role } from "@prisma/client";
 import { canAccessSession } from "./api-auth";
 import { resolveTenantId } from "./billing";
 import { getEnv } from "./env";
 import { logger } from "./logger";
 import { MessageJobError } from "./message-job-errors";
-import { prepareMediaForStorage } from "./media-optimization";
-import { getMediaUploadPolicy, mediaTooLargeError } from "./media-upload-policy";
+import { capForMediaKind, getMediaUploadLimits, mediaTooLargeError } from "./media-upload-policy";
+import { inspectPrivateMedia } from "./private-media-validation";
 import { prisma } from "./prisma";
-import { releaseStorageQuota, runWithStorageQuota } from "./storage-quota";
 import { activePrivateMediaReferenceCounts, hasActivePrivateMediaReferences } from "./private-media-lifecycle";
 import {
   deletePrivateMediaObject,
   loadPrivateMediaObject,
+  resolvePrivateMediaPath,
   storePrivateMediaObject,
 } from "./private-media-storage";
 
@@ -43,14 +44,18 @@ export async function storePrivateMedia(input: {
   sessionPublicId?: string;
   originalName: string;
   declaredMimeType: string;
-  buffer: Buffer;
+  /** File sementara hasil pengunggahan; dipindah atau diunggah lalu dihapus. */
+  tempPath: string;
+  /** 64 KB pertama file untuk membaca tanda tangan isinya. */
+  head: Buffer;
+  sizeBytes: number;
+  checksumSha256: string;
 }) {
   const env = getEnv();
-  const policy = await getMediaUploadPolicy(input.actor.id);
-  if (input.buffer.length > policy.maxUploadBytes) throw mediaTooLargeError(policy.maxUploadBytes);
-  const prepared = await prepareMediaForStorage(input.buffer, input.declaredMimeType);
-  if (prepared.buffer.length > policy.maxUploadBytes) throw mediaTooLargeError(policy.maxUploadBytes);
-  const { inspection } = prepared;
+  const limits = await getMediaUploadLimits(input.actor.id);
+  const inspection = inspectPrivateMedia(input.head, input.declaredMimeType);
+  const cap = capForMediaKind(limits, inspection.mediaType);
+  if (input.sizeBytes > cap) throw mediaTooLargeError(inspection.mediaType, cap);
   const tenantId = await resolveTenantId(input.actor.id);
   if (!tenantId) throw new MessageJobError("TENANT_NOT_FOUND", "Billing tenant was not found", 403, false);
 
@@ -65,40 +70,54 @@ export async function storePrivateMedia(input: {
   const id = crypto.randomUUID();
   const storedName = `${id}.${inspection.extension}`;
   const relativePath = `${tenantId}/${storedName}`;
-  const checksumSha256 = crypto.createHash("sha256").update(prepared.buffer).digest("hex");
+  const finalPath = resolvePrivateMediaPath(relativePath);
   const originalName = path.basename(input.originalName || storedName).slice(0, 191);
-  const expiresAt = new Date(Date.now() + env.PRIVATE_MEDIA_RETENTION_DAYS * 24 * 60 * 60 * 1000);
+  const expiresAt = new Date(Date.now() + env.PRIVATE_MEDIA_RETENTION_HOURS * 60 * 60 * 1000);
 
-  const media = await runWithStorageQuota({
-    userId: input.actor.id,
-    bytes: prepared.buffer.length,
-    sessionId: session?.sessionId ?? "tenant-media",
-    filename: storedName,
-  }, async () => {
-    await storePrivateMediaObject({ storagePath: relativePath, buffer: prepared.buffer, mimeType: inspection.mimeType });
-    try {
-      return await prisma.privateMedia.create({
-        data: {
-          id,
-          tenantId,
-          uploaderId: input.actor.id,
-          sessionId: session?.id,
-          originalName,
-          storedName,
-          storagePath: relativePath,
-          mimeType: inspection.mimeType,
-          mediaType: inspection.mediaType,
-          extension: inspection.extension,
-          sizeBytes: BigInt(prepared.buffer.length),
-          checksumSha256,
-          expiresAt,
-        },
-      });
-    } catch (error) {
-      await deletePrivateMediaObject({ cacheKey: id, storagePath: relativePath }).catch(() => undefined);
-      throw error;
+  // File sementara dan tujuan akhir sama-sama berada di bawah PRIVATE_MEDIA_PATH,
+  // jadi hard link + unlink memberi jaminan "buat kalau belum ada" tanpa menyalin
+  // isi file lewat memori. Driver B2 tetap perlu membaca file ke memori sekali.
+  await mkdir(path.dirname(finalPath), { recursive: true });
+  try {
+    if (env.MEDIA_STORAGE_DRIVER === "b2") {
+      const buffer = await readFile(input.tempPath);
+      await storePrivateMediaObject({ storagePath: relativePath, buffer, mimeType: inspection.mimeType });
+      await unlink(input.tempPath).catch(() => undefined);
+    } else {
+      await link(input.tempPath, finalPath);
+      await unlink(input.tempPath).catch(() => undefined);
     }
-  });
+  } catch (error) {
+    await unlink(input.tempPath).catch(() => undefined);
+    if ((error as { code?: string })?.code === "EEXIST") {
+      throw new MessageJobError("MEDIA_STORAGE_CONFLICT", "Media storage path already exists", 409, true);
+    }
+    throw error;
+  }
+
+  let media;
+  try {
+    media = await prisma.privateMedia.create({
+      data: {
+        id,
+        tenantId,
+        uploaderId: input.actor.id,
+        sessionId: session?.id,
+        originalName,
+        storedName,
+        storagePath: relativePath,
+        mimeType: inspection.mimeType,
+        mediaType: inspection.mediaType,
+        extension: inspection.extension,
+        sizeBytes: BigInt(input.sizeBytes),
+        checksumSha256: input.checksumSha256,
+        expiresAt,
+      },
+    });
+  } catch (error) {
+    await deletePrivateMediaObject({ cacheKey: id, storagePath: relativePath }).catch(() => undefined);
+    throw error;
+  }
   return mediaDto(media);
 }
 
@@ -153,18 +172,11 @@ export async function deletePrivateMedia(actor: PrivateMediaActor, mediaId: stri
     return current;
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   // The row is already DELETED, so a storage-delete failure must not block the
-  // quota release: leaving `consumed` untouched would permanently deny the
-  // tenant storage quota with no reconciliation path. Log the orphan instead.
+  // rest of the cleanup. Log the orphan instead of throwing.
   try {
     await deletePrivateMediaObject({ cacheKey: media.id, storagePath: media.storagePath });
   } catch (error) {
     logger.error("Media", `Failed to delete private media object ${media.id}; an orphan object may remain`, error);
   }
-  await releaseStorageQuota({
-    userId: media.uploaderId,
-    bytes: Number(media.sizeBytes),
-    sessionId: media.sessionId ?? "tenant-media",
-    filename: media.storedName,
-  });
   return mediaDto({ ...media, status: "DELETED" });
 }

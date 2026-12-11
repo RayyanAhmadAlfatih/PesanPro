@@ -41,13 +41,15 @@ const envSchema = z.object({
   // absolute cap does not, so a session can never be renewed without end.
   SESSION_TIMEOUT_HOURS: z.coerce.number().int().min(SESSION_TIMEOUT_HOURS_MIN).max(SESSION_TIMEOUT_HOURS_MAX).default(DEFAULT_SESSION_TIMEOUT_HOURS),
   SESSION_ABSOLUTE_MAX_HOURS: z.coerce.number().int().min(SESSION_ABSOLUTE_MAX_HOURS_MIN).max(SESSION_ABSOLUTE_MAX_HOURS_MAX).default(DEFAULT_SESSION_ABSOLUTE_MAX_HOURS),
-  // Platform ceiling. Each plan sets its own smaller MEDIA_MAX_UPLOAD_BYTES;
-  // this value only protects the server. Keep it at or above the largest plan.
-  MAX_UPLOAD_SIZE_MB: z.coerce.number().int().positive().default(100),
+  // Operator kill-switch di atas batas per jenis file. Nilai default mengikuti
+  // batas dokumen terbesar (500 MB); menurunkannya memperketat semua jenis.
+  MAX_UPLOAD_SIZE_MB: z.coerce.number().int().positive().default(500),
   MAX_CONCURRENT_MEDIA_UPLOADS: z.coerce.number().int().min(1).max(16).default(2),
   MEDIA_STORAGE_DRIVER: z.enum(["local", "b2"]).default("local"),
   PRIVATE_MEDIA_PATH: z.string().min(1).default("data/private-media"),
-  PRIVATE_MEDIA_RETENTION_DAYS: z.coerce.number().int().positive().max(3650).default(30),
+  // Media dihapus setelah masa hidupnya habis, kecuali masih dirujuk aturan
+  // auto-reply atau pesan terjadwal (keputusan pemilik Des 2026).
+  PRIVATE_MEDIA_RETENTION_HOURS: z.coerce.number().int().positive().max(24 * 365).default(24),
   MEDIA_CACHE_MAX_ENTRIES: z.coerce.number().int().min(1).max(100).default(100),
   MEDIA_CACHE_MAX_BYTES_MB: z.coerce.number().int().min(1).max(2048).default(256),
   MEDIA_IMAGE_WEBP_ENABLED: z.enum(["true", "false"]).default("true").transform((value) => value === "true"),

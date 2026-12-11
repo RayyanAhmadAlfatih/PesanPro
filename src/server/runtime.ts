@@ -232,6 +232,24 @@ app.prepare().then(async () => {
   }, 15 * 60_000);
   subscriptionReminders.unref?.();
 
+  // Trial yang lewat waktu harus benar-benar berhenti, bukan cuma ditolak saat
+  // dipakai. Hanya proses ini yang memegang koneksi WhatsApp, jadi pemutusan
+  // device dilakukan di sini dan bukan di proses scheduler.
+  const trialSweep = setInterval(() => {
+    void import("../lib/trial")
+      .then(async ({ sweepExpiredTrials }) => {
+        const result = await sweepExpiredTrials();
+        if (result.expired === 0) return;
+        for (const sessionId of result.sessionIds) {
+          await waManager.logoutSession(sessionId).catch((error) =>
+            logger.error("Billing", `Failed to disconnect ${sessionId} after trial expiry`, error));
+        }
+        logger.info("Billing", `Locked ${result.expired} expired trial(s); disconnected ${result.sessionIds.length} device(s)`);
+      })
+      .catch((error) => logger.error("Billing", "Trial expiry sweep failed", error));
+  }, 60_000);
+  trialSweep.unref?.();
+
   // Graceful shutdown (Gate 0)
   let memoryWatchdog: MemoryWatchdog | null = null;
   const shutdown = async (signal: string) => {
@@ -242,6 +260,7 @@ app.prepare().then(async () => {
       clearTimeout(initialMaintenance);
       clearInterval(dailyMaintenance);
       clearInterval(subscriptionReminders);
+      clearInterval(trialSweep);
       await emailWorker?.stop();
       await webhookWorker?.stop();
       await autoReplyWorker?.stop();

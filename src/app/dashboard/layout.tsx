@@ -9,6 +9,7 @@ import { getActiveAnnouncementForUser, type ActiveAnnouncement } from "@/lib/ann
 import { getBillingSnapshot } from "@/lib/billing";
 import { activationCycleLabel, formatActivationAmount, shouldShowActivationWait } from "@/lib/pending-activation";
 import { ActivationWaitView } from "@/components/dashboard/activation-wait-view";
+import { TrialLockedGate } from "@/components/dashboard/trial-locked-gate";
 import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { Toaster } from "sonner";
@@ -28,9 +29,18 @@ export default async function DashboardLayout({
     // masih diperiksa berhenti di halaman tunggu, bukan dashboard kerja.
     // Dijalankan di layout supaya gate-nya berlaku untuk semua rute /dashboard.
     let activationWait: React.ReactNode = null;
+    // Trial yang habis atau ditolak mengunci dashboard juga, tapi tiga halaman
+    // (Tagihan, Pengaturan, Bantuan) tetap terbuka supaya akun bisa dipulihkan
+    // tanpa bantuan admin.
+    let trialLocked = false;
+    let trialDenied = false;
     const userId = session?.user?.id;
     if (userId) {
         const billing = await getBillingSnapshot(userId).catch(() => null);
+        if (billing?.plan.code === "TRIAL" && billing.status === "EXPIRED") {
+            trialLocked = true;
+            trialDenied = Boolean(billing.trialDeniedAt);
+        }
         const pendingVerification =
             billing?.plan.code === "PENDING"
                 ? await prisma.paymentVerification
@@ -80,7 +90,11 @@ export default async function DashboardLayout({
                         <Navbar appName={appName} />
                         <main className="styled-scrollbar flex-1 overflow-auto">
                             <div className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-9 lg:py-8">
-                                {activationWait ?? children}
+                                {activationWait ?? (
+                                    <TrialLockedGate locked={trialLocked} denied={trialDenied}>
+                                        {children}
+                                    </TrialLockedGate>
+                                )}
                             </div>
                         </main>
                     </div>

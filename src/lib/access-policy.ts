@@ -18,12 +18,10 @@ const TENANT_DASHBOARD_PREFIXES = [
   "/dashboard/broadcast",
   "/dashboard/autoreply",
   "/dashboard/scheduler",
-  "/dashboard/developer",
   "/dashboard/integrations",
-  "/dashboard/webhooks",
   "/dashboard/billing",
   "/dashboard/inbox",
-  "/dashboard/media",
+  "/dashboard/security",
 ] as const;
 
 const REMOVED_DASHBOARD_FEATURE_PREFIXES = [
@@ -37,7 +35,12 @@ const REMOVED_DASHBOARD_FEATURE_PREFIXES = [
   "/dashboard/labels",
 ] as const;
 
-const LEGACY_COMMERCIAL_FEATURES = new Set(["STAFF"]);
+// Features kept in the database for compatibility but no longer sold or shown.
+// MEDIA_STORAGE_BYTES is retired: PesanPro deletes media after it is delivered
+// instead of renting storage. MEDIA_MAX_UPLOAD_BYTES is retired too: upload
+// limits are per file type (100 MB image, 64 MB video, 500 MB document) and no
+// longer vary per plan.
+const LEGACY_COMMERCIAL_FEATURES = new Set(["STAFF", "MEDIA_STORAGE_BYTES", "MEDIA_MAX_UPLOAD_BYTES"]);
 
 export function isSuperadmin(role: unknown): role is "SUPERADMIN" {
   return role === "SUPERADMIN";

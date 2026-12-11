@@ -58,9 +58,9 @@ describe("access policy", () => {
   it("keeps normal tenant pages available to authenticated users", () => {
     expect(canAccessDashboardPath("USER", "/dashboard")).toBe(true);
     expect(canAccessDashboardPath("USER", "/dashboard/billing")).toBe(true);
-    expect(canAccessDashboardPath("USER", "/dashboard/developer")).toBe(true);
+    expect(canAccessDashboardPath("USER", "/dashboard/integrations")).toBe(true);
     expect(canAccessDashboardPath("USER", "/dashboard/inbox")).toBe(true);
-    expect(canAccessDashboardPath("USER", "/dashboard/media")).toBe(true);
+    expect(canAccessDashboardPath("USER", "/dashboard/security")).toBe(true);
     expect(isSuperadmin("USER")).toBe(false);
   });
 
@@ -68,10 +68,10 @@ describe("access policy", () => {
     const tenantPaths = [
       "/dashboard/sessions",
       "/dashboard/autoreply",
-      "/dashboard/developer",
+      "/dashboard/integrations",
       "/dashboard/billing",
       "/dashboard/inbox",
-      "/dashboard/media",
+      "/dashboard/security",
     ];
     for (const path of tenantPaths) {
       expect(isTenantDashboardPath(path)).toBe(true);

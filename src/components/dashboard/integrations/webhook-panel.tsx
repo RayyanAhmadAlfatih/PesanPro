@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
-import { Trash2, Plus, Copy, RefreshCw, Webhook, Key, Eye, EyeOff, Play, History, Loader2 } from "lucide-react";
+import { Trash2, Plus, Copy, Webhook, Key, Play, History, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import {
     AlertDialog,
@@ -44,13 +44,6 @@ interface WebhookConfig {
     createdAt: string;
 }
 
-interface ApiKeyState {
-    createdAt: string | null;
-    hasApiKey: boolean;
-    preview: string | null;
-    secret: string | null;
-}
-
 interface WebhookMutationPayload {
     events: string[];
     name: string;
@@ -66,15 +59,6 @@ interface WebhookMutationResponseBody {
     data?: WebhookConfig;
     message?: string;
     secret?: string;
-}
-
-interface ApiKeyResponseBody {
-    data?: {
-        apiKey?: string | null;
-        createdAt?: string | null;
-        hasApiKey?: boolean;
-        preview?: string | null;
-    };
 }
 
 interface WebhookTestResult {
@@ -106,18 +90,10 @@ const AVAILABLE_EVENTS = [
 
 import { useSession } from "@/components/dashboard/session-provider";
 
-export default function WebhooksPage() {
+export function WebhookPanel() {
     const { sessionId, sessions } = useSession();
     const [webhooks, setWebhooks] = useState<WebhookConfig[]>([]);
-    const [apiKeyState, setApiKeyState] = useState<ApiKeyState>({
-        createdAt: null,
-        hasApiKey: false,
-        preview: null,
-        secret: null,
-    });
-    const [showApiKey, setShowApiKey] = useState(false);
     const [loading, setLoading] = useState(true);
-    const [showRegenConfirm, setShowRegenConfirm] = useState(false);
     const [oneTimeSecret, setOneTimeSecret] = useState<{ name: string; secret: string } | null>(null);
 
     // New webhook form
@@ -160,49 +136,11 @@ export default function WebhooksPage() {
         }
     }, [sessionId, sessions]);
 
-    const fetchApiKey = useCallback(async () => {
-        try {
-            const res = await fetch("/api/user/api-key");
-            if (res.ok) {
-                const data = await res.json() as ApiKeyResponseBody;
-                setApiKeyState({
-                    createdAt: data?.data?.createdAt ?? null,
-                    hasApiKey: !!data?.data?.hasApiKey,
-                    preview: data?.data?.preview ?? null,
-                    secret: null,
-                });
-                setShowApiKey(false);
-            }
-        } catch (error) {
-            console.error("Failed to fetch API key", error);
-        }
-    }, []);
-
     useEffect(() => {
         if (sessions.length > 0) {
             void fetchWebhooks();
         }
-        void fetchApiKey();
-    }, [fetchApiKey, fetchWebhooks, sessionId, sessions]);
-
-    const generateNewApiKey = async () => {
-        try {
-            const res = await fetch("/api/user/api-key", { method: "POST" });
-            if (res.ok) {
-                const data = await res.json() as ApiKeyResponseBody;
-                setApiKeyState({
-                    createdAt: data?.data?.createdAt ?? null,
-                    hasApiKey: true,
-                    preview: data?.data?.preview ?? null,
-                    secret: data?.data?.apiKey ?? null,
-                });
-                setShowApiKey(true);
-                toast.success("New API key generated!");
-            }
-        } catch {
-            toast.error("Failed to generate API key");
-        }
-    };
+    }, [fetchWebhooks, sessionId, sessions]);
 
     const handleTestWebhook = async (webhook: WebhookConfig) => {
         setTestingId(webhook.id);
@@ -413,97 +351,8 @@ export default function WebhooksPage() {
         toast.success("Copied to clipboard!");
     };
 
-    const apiKeyDisplayValue = apiKeyState.secret
-        ? (showApiKey ? apiKeyState.secret : "••••••••••••••••••••••••••••••••")
-        : apiKeyState.hasApiKey
-            ? (apiKeyState.preview ?? "Existing API key stored securely")
-            : null;
-    const apiKeyExample = `curl -H "X-API-Key: ${apiKeyState.secret ? `${apiKeyState.secret.slice(0, 10)}...` : (apiKeyState.preview ?? "wag_xxxx...yyyy")}" http://your-server/api/sessions`;
-
     return (
         <div className="space-y-6">
-            <div>
-                <h1 className="text-xl sm:text-2xl font-bold">Webhooks & API</h1>
-            </div>
-
-            {/* API Key Section */}
-            <Card>
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                        <Key className="h-5 w-5" /> API Key
-                    </CardTitle>
-                    <CardDescription>
-                        Use this key to authenticate API requests. The full secret is only shown once when you generate or regenerate it.
-                    </CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3">
-                        <div className="flex-1 bg-slate-100 rounded-md p-2 sm:p-3 font-mono text-xs sm:text-sm overflow-x-auto">
-                            {apiKeyDisplayValue ? (
-                                apiKeyDisplayValue
-                            ) : (
-                                <span className="text-muted-foreground">No API key generated</span>
-                            )}
-                        </div>
-                        {apiKeyState.secret && (
-                            <>
-                                <Button variant="ghost" size="icon" onClick={() => setShowApiKey(!showApiKey)}>
-                                    {showApiKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                                </Button>
-                                <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    onClick={() => {
-                                        if (apiKeyState.secret) {
-                                            copyToClipboard(apiKeyState.secret);
-                                        }
-                                    }}
-                                >
-                                    <Copy className="h-4 w-4" />
-                                </Button>
-                            </>
-                        )}
-                        <Button onClick={() => {
-                            if (apiKeyState.hasApiKey) setShowRegenConfirm(true);
-                            else generateNewApiKey();
-                        }}>
-                            <RefreshCw className="h-4 w-4 mr-2" />
-                            {apiKeyState.hasApiKey ? "Regenerate" : "Generate"}
-                        </Button>
-                    </div>
-                    {apiKeyState.hasApiKey && (
-                        <p className="text-xs text-muted-foreground mt-2">
-                            Example: <code className="bg-slate-100 px-1 py-0.5 rounded">{apiKeyExample}</code>
-                        </p>
-                    )}
-                    {apiKeyState.hasApiKey && !apiKeyState.secret && (
-                        <p className="text-xs text-amber-700 mt-2">
-                            Existing secrets cannot be revealed again. Regenerate the key if you need a new full secret.
-                        </p>
-                    )}
-                    {apiKeyState.createdAt && (
-                        <p className="text-xs text-muted-foreground mt-2">
-                            Last generated: {new Date(apiKeyState.createdAt).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })}
-                        </p>
-                    )}
-                </CardContent>
-
-                <AlertDialog open={showRegenConfirm} onOpenChange={setShowRegenConfirm}>
-                    <AlertDialogContent>
-                        <AlertDialogHeader>
-                            <AlertDialogTitle>Regenerate API Key?</AlertDialogTitle>
-                            <AlertDialogDescription>
-                                This will invalidate your current API key. All existing integrations using the old key will stop working immediately. This action cannot be undone.
-                            </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                            <AlertDialogCancel>Cancel</AlertDialogCancel>
-                            <AlertDialogAction onClick={() => { setShowRegenConfirm(false); generateNewApiKey(); }} className="bg-red-600 hover:bg-red-700">Regenerate</AlertDialogAction>
-                        </AlertDialogFooter>
-                    </AlertDialogContent>
-                </AlertDialog>
-            </Card>
-
             {/* Webhooks Section */}
             <SessionGuard>
                 <Card>

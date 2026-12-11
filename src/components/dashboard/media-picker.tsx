@@ -21,9 +21,25 @@ type LibraryState = "idle" | "loading" | "ready" | "error";
 
 type UploadPolicy = {
   canUpload: boolean;
-  maxUploadBytes: number;
-  planName: string | null;
+  limits: { image: number; video: number; audio: number; document: number };
 };
+
+function capForFile(policy: UploadPolicy, file: File) {
+  const mime = file.type.toLowerCase();
+  if (mime.startsWith("image/")) return policy.limits.image;
+  if (mime.startsWith("video/")) return policy.limits.video;
+  if (mime.startsWith("audio/")) return policy.limits.audio;
+  return policy.limits.document;
+}
+
+function overLimitMessage(file: File, cap: number) {
+  const size = formatBytes(String(file.size));
+  const limit = formatBytes(String(cap));
+  if (file.type.toLowerCase().startsWith("video/")) {
+    return `Video ${size} melebihi ${limit}. WhatsApp hanya mengizinkan video sampai ${limit}, jadi perkecil videonya dulu sebelum dikirim.`;
+  }
+  return `Ukuran file ${size} melebihi batas ${limit} per file.`;
+}
 
 // One request per page load, shared by every picker on the page.
 let uploadPolicyPromise: Promise<UploadPolicy | null> | null = null;
@@ -159,9 +175,12 @@ export function MediaPicker({ value, onChange, label = "Media (opsional)", disab
       setError("Paket Anda belum aktif. Pilih paket di halaman Billing untuk mengunggah media.");
       return;
     }
-    if (policy && file.size > policy.maxUploadBytes) {
-      setError(`Ukuran file ${formatBytes(String(file.size))} melebihi batas paket ${formatBytes(String(policy.maxUploadBytes))}.`);
-      return;
+    if (policy) {
+      const cap = capForFile(policy, file);
+      if (file.size > cap) {
+        setError(overLimitMessage(file, cap));
+        return;
+      }
     }
     setState("uploading");
     setError(null);
@@ -291,13 +310,13 @@ export function MediaPicker({ value, onChange, label = "Media (opsional)", disab
           {state === "uploading" ? "Mengunggah..." : "Pilih file"}
         </Button>
         <Button type="button" variant="outline" className="min-h-11" disabled={disabled || busy} onClick={openLibrary}>
-          <Images className="mr-1.5 size-4" aria-hidden="true" /> Pilih dari pustaka
+          <Images className="mr-1.5 size-4" aria-hidden="true" /> Pilih file yang sudah diunggah
         </Button>
         <p className="min-w-0 flex-1 text-xs text-[var(--pp-muted)]">
           {uploadBlocked
             ? "Paket Anda belum aktif. Pilih paket di halaman Billing untuk mengunggah media."
             : policy
-              ? `Gambar, video MP4, audio, atau dokumen. Maksimal ${formatBytes(String(policy.maxUploadBytes))} per file${policy.planName ? ` (paket ${policy.planName})` : ""}. Video WhatsApp maksimal 16 MB.`
+              ? `Gambar, video MP4, audio, atau dokumen. Maksimal ${formatBytes(String(policy.limits.image))} gambar, ${formatBytes(String(policy.limits.video))} video, ${formatBytes(String(policy.limits.audio))} audio, dan ${formatBytes(String(policy.limits.document))} dokumen.`
               : "Gambar (JPEG, PNG, WebP), video MP4, audio, atau dokumen PDF dan Office."}
         </p>
       </div>

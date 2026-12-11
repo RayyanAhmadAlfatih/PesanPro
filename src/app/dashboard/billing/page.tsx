@@ -30,6 +30,8 @@ interface BillingSummary {
   startsAt?: string;
   endsAt?: string | null;
   graceEndsAt?: string | null;
+  trialEndsAt?: string | null;
+  trialDeniedAt?: string | null;
   // Nomor WA kontak user sendiri (F1.1). Null/empty berarti belum tersimpan,
   // maka checkout memintanya dengan validasi yang sama seperti pendaftaran.
   whatsappNumber?: string | null;
@@ -121,14 +123,11 @@ const FEATURE_LABELS: Record<string, string> = {
   AUTOREPLY_RULES: "Balasan otomatis",
   WEBHOOKS: "Webhook, notifikasi ke sistem lain",
   API_REQUESTS_PER_MINUTE: "Permintaan API per menit",
-  MEDIA_STORAGE_BYTES: "Penyimpanan media",
-  MEDIA_MAX_UPLOAD_BYTES: "Ukuran maksimal per file",
 };
 
 const USAGE_ROWS = [
   { feature: "MESSAGES_MONTHLY", label: "Pesan terkirim" },
   { feature: "BROADCASTS_MONTHLY", label: "Broadcast" },
-  { feature: "MEDIA_STORAGE_BYTES", label: "Penyimpanan media" },
 ] as const;
 
 const PLAN_TAGLINES: Record<string, string> = {
@@ -212,15 +211,11 @@ function formatFeatureValue(feature: string, value: string | null) {
   if (value === null) return "Tanpa batas";
   const amount = Number(value);
   if (!Number.isFinite(amount) || amount <= 0) return "Tidak termasuk";
-  if (feature === "MEDIA_STORAGE_BYTES" || feature === "MEDIA_MAX_UPLOAD_BYTES") {
-    return formatBytes(amount);
-  }
   if (feature === "BROADCAST_MIN_DELAY_MS") return `${Math.round(amount / 1000)} detik`;
   return formatNumber(amount);
 }
 
-function formatUsageValue(feature: string, value: number) {
-  if (feature === "MEDIA_STORAGE_BYTES") return formatBytes(value);
+function formatUsageValue(_feature: string, value: number) {
   return formatNumber(value);
 }
 
@@ -252,9 +247,6 @@ function planHighlights(plan: AvailablePlan) {
       : `${formatNumber(autoReply.limitValue)} balasan otomatis`);
   }
 
-  const upload = get("MEDIA_MAX_UPLOAD_BYTES");
-  if (upload?.limitValue) highlights.push(`File maksimal ${formatBytes(upload.limitValue)}`);
-
   return highlights.length > 0 ? highlights : ["Semua fitur utama tersedia."];
 }
 
@@ -270,7 +262,11 @@ function yearlySaving(plan: AvailablePlan) {
 function subscriptionStatus(billing: BillingSummary | null) {
   // Delegates to the shared status mapping so the dashboard Ringkasan and this
   // page always show the same label for the same billing state.
-  return subscriptionStatusView(billing);
+  return subscriptionStatusView(
+    billing
+      ? { status: billing.status, plan: billing.plan, trialDenied: Boolean(billing.trialDeniedAt) }
+      : null,
+  );
 }
 
 function paymentStatus(status: string) {

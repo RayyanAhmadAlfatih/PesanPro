@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { getAuthenticatedUser } from "@/lib/api-auth";
 import { apiV1Error, apiV1Exception, apiV1Success, getRequestId } from "@/lib/api-v1";
-import { getMediaUploadPolicy } from "@/lib/media-upload-policy";
+import { getMediaUploadLimits } from "@/lib/media-upload-policy";
 import { listPrivateMedia, storePrivateMedia } from "@/lib/private-media";
 import { parsePrivateMediaUpload } from "@/lib/private-media-upload";
 
@@ -22,11 +22,17 @@ export async function POST(request: NextRequest) {
   try {
     const user = await getAuthenticatedUser(request);
     if (!user) return apiV1Error(requestId, "UNAUTHORIZED", "Authentication is required", 401);
-    const policy = await getMediaUploadPolicy(user.id);
-    const upload = await parsePrivateMediaUpload(request, { maxBytes: policy.maxUploadBytes });
+    const limits = await getMediaUploadLimits(user.id);
+    const upload = await parsePrivateMediaUpload(request, { limits });
     const data = await storePrivateMedia({
       actor: { id: user.id, role: user.role, ownerId: user.ownerId },
-      ...upload,
+      sessionPublicId: upload.sessionPublicId,
+      originalName: upload.originalName,
+      declaredMimeType: upload.declaredMimeType,
+      tempPath: upload.tempPath,
+      head: upload.head,
+      sizeBytes: upload.sizeBytes,
+      checksumSha256: upload.checksumSha256,
     });
     return apiV1Success(requestId, data, 201);
   } catch (error) {

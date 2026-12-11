@@ -5,6 +5,13 @@ import nextTs from "eslint-config-next/typescript";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
+  // Pin the React version instead of letting eslint-plugin-react resolve it
+  // from disk. That lookup walks up to the workspace root, which fails on
+  // machines where the project sits inside a OneDrive reparse point.
+  // Keep this in step with `dependencies.react` in package.json.
+  {
+    settings: { react: { version: "19.2.3" } },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

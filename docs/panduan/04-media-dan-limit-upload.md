@@ -1,25 +1,26 @@
 # 04 — Media dan batas upload
 
-PesanPro bisa mengirim gambar, video, audio, dan dokumen sebagai lampiran pesan atau balasan auto-reply. Setiap paket punya batas ukuran file dan ruang penyimpanan sendiri.
+PesanPro bisa mengirim gambar, video, audio, dan dokumen sebagai lampiran pesan atau balasan auto-reply. Batas ukuran file ditentukan **jenis filenya** dan berlaku sama untuk semua paket.
 
 > **Dua "upload" yang berbeda — jangan tertukar.**
 >
-> 1. **Upload bukti transfer** — satu gambar kecil (maksimal 5 MB) yang Anda lampirkan saat memilih paket di halaman pendaftaran atau halaman **Tagihan**, supaya admin memverifikasi pembayaran. Ini bukan media pesan dan tidak memakai kuota penyimpanan media.
-> 2. **Upload media** — file (gambar/video/audio/dokumen) yang diunggah di dashboard untuk dikirim sebagai lampiran pesan atau balasan otomatis. Inilah yang dibahas di panduan ini: mengikuti batas ukuran per paket, dikompres otomatis, dan memakai kuota penyimpanan media.
+> 1. **Upload bukti transfer** — satu gambar kecil (maksimal 5 MB) yang Anda lampirkan di halaman **Tagihan** saat membeli atau memperpanjang paket, supaya admin memverifikasi pembayaran. Pendaftaran akun tidak menagih apa pun, jadi bukti transfer hanya muncul saat membeli. Ini bukan media pesan.
+> 2. **Upload media** — file (gambar/video/audio/dokumen) yang diunggah di dashboard untuk dikirim sebagai lampiran pesan atau balasan otomatis. Inilah yang dibahas di panduan ini: batas ukurannya per jenis file, dan filenya langsung ditulis ke disk selagi diunggah.
 
-## Ringkasan batas per paket
+## Ringkasan batas upload
 
-| Paket | Ukuran maksimal per file | Penyimpanan media | Retensi |
-| --- | --- | --- | --- |
-| Starter | **50 MB** | **1 GB** | 30 hari |
-| Bisnis | **75 MB** | **5 GB** | 30 hari |
-| Pro | **100 MB** | **20 GB** | 30 hari |
+| Jenis file | Ukuran maksimal | Catatan |
+| --- | --- | --- |
+| Gambar (JPEG, PNG, WebP) | **100 MB** | |
+| Video MP4 | **64 MB** | Batas milik WhatsApp, bukan batas PesanPro |
+| Audio | **100 MB** | |
+| Dokumen | **500 MB** | |
 
-Batas per file naik mengikuti paket: 50 MB di Starter, 75 MB di Bisnis, dan 100 MB di Pro. Angka 100 MB adalah plafon karena itu batas dokumen yang masih bisa dikirim WhatsApp; file di atas 100 MB tetap akan ditolak WhatsApp. Yang juga membedakan paket adalah ruang penyimpanan, jumlah pesan, jumlah perangkat, dan kuota fitur lain.
+Batas ini berlaku sama untuk semua paket. Yang membedakan antar paket adalah jumlah pesan, jumlah perangkat, kuota broadcast, dan kuota fitur lain.
 
-Angka di atas adalah batas yang ditegakkan server. Kalau file lebih besar, upload ditolak dengan kode `MEDIA_TOO_LARGE` dan pesan yang menyebut batas paket Anda.
+Angka di atas adalah batas yang ditegakkan server selagi file diunggah. File lebih besar ditolak lebih awal dengan kode `MEDIA_TOO_LARGE`; khusus video, ditolak dengan `MEDIA_VIDEO_TOO_LARGE` dan pesan yang menyebut batas WhatsApp.
 
-> **Batas platform.** Operator juga bisa menurunkan batas global lewat `MAX_UPLOAD_SIZE_MB`. Nilai efektif adalah yang **paling kecil** antara batas paket dan batas platform. Default platform 100 MB.
+> **Batas platform.** Operator bisa menurunkan semua batas lewat `MAX_UPLOAD_SIZE_MB` (default 500 MB). Nilai efektif per jenis adalah yang **paling kecil** antara batas jenis dan batas platform.
 
 ## Format yang didukung
 
@@ -32,36 +33,18 @@ Angka di atas adalah batas yang ditegakkan server. Kalau file lebih besar, uploa
 
 File divalidasi dari **isi file**, bukan hanya nama atau MIME yang dikirim browser. File yang isinya tidak cocok dengan tipe yang diklaim ditolak dengan `MEDIA_SIGNATURE_MISMATCH`.
 
-## Kompresi gambar
+## Penyimpanan saat upload
 
-Gambar JPEG, PNG, dan WebP otomatis dikonversi ke WebP dengan kualitas 82 sebelum disimpan. Tujuannya:
-
-1. Menghemat penyimpanan.
-2. Mempercepat upload dan pengiriman.
-3. Mengurangi risiko gagal kirim karena file terlalu besar.
-
-Konversi ini tidak mengubah rasio atau memotong gambar. Kalau konversi gagal, file asli tetap disimpan selama masih di bawah batas.
-
-> Kompresi hanya berlaku untuk gambar. Video dan dokumen dikirim apa adanya.
+File langsung ditulis ke disk selagi diunggah, jadi memori server tetap stabil walau filenya besar. File disimpan apa adanya — tidak ada konversi atau kompresi otomatis pada media pesan. WhatsApp sendiri mengompres gambar dan video saat mengirim.
 
 ## Batas WhatsApp yang perlu Anda tahu
 
-PesanPro menerima file sampai 50 MB (Starter), 75 MB (Bisnis), atau 100 MB (Pro). Di atas itu, **WhatsApp punya batas sendiri**:
+Server menolak video di atas 64 MB sejak awal karena WhatsApp sendiri menolaknya; pesan errornya menyebut WhatsApp, bukan batas PesanPro. Untuk jenis lain, WhatsApp juga punya batas internalnya sendiri — file yang diterima server tetap bisa gagal dikirim kalau WhatsApp menolaknya.
 
-| Jenis media | Batas WhatsApp |
-| --- | --- |
-| Gambar | 16 MB |
-| Video | 16 MB |
-| Audio | 16 MB |
-| Dokumen | 100 MB |
+- Video besar: kompres dulu ke bawah 64 MB sebelum upload.
+- Dokumen besar sampai 500 MB diterima server; kirim sebagai dokumen, bukan video.
 
-Artinya:
-
-- Video 40 MB akan **diterima** oleh PesanPro, tetapi kemungkinan **gagal dikirim** oleh WhatsApp karena melebihi 16 MB.
-- Dokumen 80 MB masih bisa dikirim, selama WhatsApp menerima ukuran tersebut.
-- Untuk video besar, kompres dulu ke bawah 16 MB sebelum upload.
-
-Kalau Anda butuh video lebih besar, kompres dengan aplikasi video editor atau `ffmpeg`:
+Kalau Anda butuh video lebih kecil, kompres dengan aplikasi video editor atau `ffmpeg`:
 
 ```bash
 ffmpeg -i input.mp4 -vf "scale=-2:720" -c:v libx264 -crf 28 -preset medium -c:a aac -b:a 96k output.mp4
@@ -73,11 +56,11 @@ Perintah di atas menurunkan resolusi ke 720p dan mengompres audio. Ukuran biasan
 
 1. Buka halaman yang memakai lampiran: **Kirim Massal**, **Jadwal Kirim**, atau **Balasan Otomatis**.
 2. Cari bagian **Media (opsional)** di formulir.
-3. Klik **Pilih file**, lalu pilih file. Petunjuk di sebelah tombol menampilkan batas paket Anda.
+3. Klik **Pilih file**, lalu pilih file. Petunjuk di sebelah tombol menampilkan batas per jenis file.
 4. Tunggu sampai nama file muncul; tombolnya berubah menjadi **Ganti**.
 5. Kalau file terlalu besar, pesan error muncul sebelum upload dikirim ke server.
 
-Kalau paket belum aktif, tombol **upload media** di dashboard dinonaktifkan dan muncul pesan "Paket Anda belum aktif. Pilih paket di halaman Billing untuk mengunggah media." Upload **bukti transfer** di halaman pendaftaran/Tagihan tetap berjalan normal — itu bagian dari proses aktivasi, bukan media pesan.
+Kalau paket belum aktif, tombol **upload media** di dashboard dinonaktifkan dan muncul pesan "Paket Anda belum aktif. Pilih paket di halaman Billing untuk mengunggah media."
 
 ## Upload lewat API
 
@@ -153,9 +136,9 @@ Aturan URL:
 
 > Untuk file yang ukurannya harus dijamin, gunakan `mediaId` (upload dulu). URL publik diunduh oleh klien WhatsApp, sehingga batas ukuran mengikuti WhatsApp, bukan paket Anda.
 
-### 4. Impor media dari URL ke library
+### 4. Impor media dari URL
 
-Kalau ingin file dari URL disimpan ke media library (sehingga terkena batas paket dan retensi):
+Kalau ingin file dari URL diunduh dan disimpan sebagai media tenant (terkena batas jenis file dan retensi yang sama):
 
 ```bash
 curl -X POST "https://pesanpro.kingofcoding.my.id/api/v1/media/import" \
@@ -184,21 +167,17 @@ curl -X DELETE "https://pesanpro.kingofcoding.my.id/api/v1/media/MEDIA_ID" \
   -H "x-api-key: wag_xxxxxxxxxxxxxxxx"
 ```
 
-Media yang masih dipakai workflow aktif (broadcast berjalan, jadwal aktif, aturan auto-reply aktif) tidak bisa dihapus. Anda akan menerima `MEDIA_IN_USE`.
+Media yang masih dipakai workflow aktif (broadcast berjalan, jadwal aktif, aturan auto-reply) tidak bisa dihapus. Anda akan menerima `MEDIA_IN_USE`.
 
-## Penyimpanan dan retensi
+## Retensi media
 
 - Media disimpan privat, bukan di folder publik.
 - Setiap file milik tenant tertentu; tenant lain tidak bisa mengaksesnya.
-- Retensi default **30 hari** sejak upload.
-- Media yang masih direferensikan workflow aktif dilindungi sampai workflow selesai.
-- Menghapus media mengembalikan kuota penyimpanan.
-
-Kalau kuota penyimpanan habis, upload baru ditolak. Solusi:
-
-1. Hapus media lama yang tidak dipakai.
-2. Tunggu retensi 30 hari berjalan.
-3. Naik paket.
+- Retensi default **24 jam** sejak upload, lalu dihapus otomatis.
+- Media milik aturan balasan otomatis bertahan **selama aturannya ada** — termasuk saat aturannya dimatikan.
+- Media milik pesan terjadwal bertahan **sampai jadwal kirinya lewat 24 jam**.
+- Media yang dipakai workflow aktif (pesan dalam antrean, broadcast berjalan, kampanye) dilindungi sampai workflow selesai.
+- Tidak ada kuota penyimpanan yang perlu dipantau; penghapusan berjalan otomatis.
 
 ## Ukuran praktis untuk UMKM
 
@@ -214,11 +193,11 @@ Kalau kuota penyimpanan habis, upload baru ditolak. Solusi:
 
 | Kode | Arti | Perbaikan |
 | --- | --- | --- |
-| `MEDIA_TOO_LARGE` | Melebihi batas paket | Kecilkan file atau naik paket |
+| `MEDIA_TOO_LARGE` | Melebihi batas jenis file | Kecilkan file |
+| `MEDIA_VIDEO_TOO_LARGE` | Video melebihi 64 MB | Kompres video; batasnya milik WhatsApp |
 | `UNSUPPORTED_MEDIA_TYPE` | Format tidak didukung | Konversi ke format yang didukung |
 | `MEDIA_SIGNATURE_MISMATCH` | Isi file tidak cocok dengan tipe | Simpan ulang dengan format yang benar |
 | `EMPTY_MEDIA` | File kosong | Pilih file lain |
 | `MEDIA_UPLOAD_BUSY` | Terlalu banyak upload bersamaan | Coba lagi beberapa detik |
 | `MEDIA_IN_USE` | Media dipakai workflow aktif | Hentikan workflow dulu |
 | `MEDIA_NOT_FOUND` | Media tidak ada atau milik tenant lain | Periksa ID dan kepemilikan |
-| `QUOTA_EXCEEDED` | Penyimpanan penuh | Hapus media lama atau naik paket |

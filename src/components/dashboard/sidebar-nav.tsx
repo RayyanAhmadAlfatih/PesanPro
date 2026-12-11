@@ -10,22 +10,14 @@ import {
     Users,
     Settings,
     QrCode,
-    Webhook,
     CalendarClock,
     Bell,
     BellRing,
-    Inbox,
     Megaphone,
     MessageCircleReply,
-    Images,
     CreditCard,
     BadgeDollarSign,
-    ListRestart,
-    Code2,
-    Puzzle,
-    BookOpen,
     LifeBuoy,
-    ShieldCheck,
 } from "lucide-react";
 import { useSidebar } from "./sidebar-context";
 import {
@@ -59,30 +51,17 @@ const navGroups: NavGroup[] = [
     {
         label: "Pengiriman",
         items: [
-            { href: "/dashboard/message-queue", label: "Antrian Pesan", icon: ListRestart },
-            { href: "/dashboard/media", label: "Pustaka Media", icon: Images },
             { href: "/dashboard/broadcast", label: "Kirim Massal", icon: Megaphone },
-            { href: "/dashboard/scheduler", label: "Jadwal Kirim", icon: CalendarClock },
             { href: "/dashboard/autoreply", label: "Balasan Otomatis", icon: MessageCircleReply },
-        ],
-    },
-    {
-        label: "Integrasi",
-        items: [
-            { href: "/dashboard/integrations", label: "Token Integrasi", icon: Puzzle },
-            { href: "/dashboard/developer", label: "Kunci API", icon: Code2 },
-            { href: "/dashboard/webhooks", label: "Webhook", icon: Webhook },
+            { href: "/dashboard/scheduler", label: "Jadwal Kirim", icon: CalendarClock },
         ],
     },
     {
         label: "Akun",
         items: [
             { href: "/dashboard/billing", label: "Tagihan", icon: CreditCard },
-            { href: "/dashboard/security", label: "Keamanan akun", icon: ShieldCheck },
-            { href: "/dashboard/settings", label: "Pengaturan", icon: Settings },
-            { href: "/dashboard/inbox", label: "Notifikasi", icon: Inbox },
-            { href: "/docs", label: "Dokumentasi", icon: BookOpen },
             { href: "/dashboard/support", label: "Bantuan", icon: LifeBuoy },
+            { href: "/dashboard/security", label: "Pengaturan", icon: Settings },
         ],
     },
     {
@@ -90,6 +69,7 @@ const navGroups: NavGroup[] = [
         items: [
             { href: "/dashboard/users", label: "Pengguna", icon: Users },
             { href: "/dashboard/superadmin", label: "SuperAdmin", icon: BadgeDollarSign },
+            { href: "/dashboard/settings", label: "Pengaturan aplikasi", icon: Settings },
             { href: "/dashboard/notifications", label: "Kirim Pengumuman", icon: Bell },
             { href: "/dashboard/announcements", label: "Pengumuman Pop-up", icon: BellRing },
         ],

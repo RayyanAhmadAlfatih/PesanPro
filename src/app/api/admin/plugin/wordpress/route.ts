@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { readFile, unlink } from "node:fs/promises";
 import { getAuthenticatedUser, isAdmin } from "@/lib/api-auth";
 import { parsePrivateMediaUpload } from "@/lib/private-media-upload";
 import { recordAudit } from "@/lib/audit";
@@ -44,9 +45,11 @@ export async function POST(request: NextRequest) {
   const user = await getAuthenticatedUser(request);
   if (!user || !isAdmin(user.role)) return unauthorized();
 
+  // Unggahan plugin mengalir ke disk seperti media lain; batas ukurannya
+  // ditegakkan setelah parse karena jenisnya selalu dokumen.
   let upload: Awaited<ReturnType<typeof parsePrivateMediaUpload>>;
   try {
-    upload = await parsePrivateMediaUpload(request, { maxBytes: PLUGIN_ZIP_MAX_BYTES });
+    upload = await parsePrivateMediaUpload(request);
   } catch {
     return NextResponse.json(
       { status: false, error: "INVALID_PLUGIN_UPLOAD", message: "Unggahan harus berupa file ZIP melalui form multipart." },
@@ -54,36 +57,47 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  if (!ACCEPTED_MIME_TYPES.has(upload.declaredMimeType.toLowerCase())) {
-    return NextResponse.json(
-      { status: false, error: "UNSUPPORTED_PLUGIN_FILE", message: "File harus berformat ZIP." },
-      { status: 415 },
-    );
-  }
-  if (!looksLikeZip(upload.buffer)) {
-    return NextResponse.json(
-      { status: false, error: "INVALID_PLUGIN_ZIP", message: "Berkas ini bukan ZIP yang sah. Periksa file, lalu unggah ulang." },
-      { status: 422 },
-    );
-  }
+  try {
+    if (upload.sizeBytes > PLUGIN_ZIP_MAX_BYTES) {
+      return NextResponse.json(
+        { status: false, error: "MEDIA_TOO_LARGE", message: "Ukuran berkas ZIP melebihi batas." },
+        { status: 413 },
+      );
+    }
+    if (!ACCEPTED_MIME_TYPES.has(upload.declaredMimeType.toLowerCase())) {
+      return NextResponse.json(
+        { status: false, error: "UNSUPPORTED_PLUGIN_FILE", message: "File harus berformat ZIP." },
+        { status: 415 },
+      );
+    }
+    const buffer = await readFile(upload.tempPath);
+    if (!looksLikeZip(buffer)) {
+      return NextResponse.json(
+        { status: false, error: "INVALID_PLUGIN_ZIP", message: "Berkas ini bukan ZIP yang sah. Periksa file, lalu unggah ulang." },
+        { status: 422 },
+      );
+    }
 
-  await saveCustomPluginZip(upload.buffer);
-  await recordAudit({
-    userId: user.id,
-    userEmail: user.email,
-    action: "admin.plugin_zip_upload",
-    resource: "wordpress_plugin",
-    resourceId: PLUGIN_ZIP_FILENAME,
-    ip: getClientIp(request.headers),
-    userAgent: request.headers.get("user-agent"),
-    meta: { sizeBytes: upload.buffer.length, originalName: upload.originalName },
-  });
+    await saveCustomPluginZip(buffer);
+    await recordAudit({
+      userId: user.id,
+      userEmail: user.email,
+      action: "admin.plugin_zip_upload",
+      resource: "wordpress_plugin",
+      resourceId: PLUGIN_ZIP_FILENAME,
+      ip: getClientIp(request.headers),
+      userAgent: request.headers.get("user-agent"),
+      meta: { sizeBytes: upload.sizeBytes, originalName: upload.originalName },
+    });
 
-  return NextResponse.json({
-    status: true,
-    message: "Paket plugin baru aktif. Unduhan di dashboard user langsung memakai berkas ini.",
-    data: { customUploaded: true, sizeBytes: upload.buffer.length, filename: PLUGIN_ZIP_FILENAME },
-  });
+    return NextResponse.json({
+      status: true,
+      message: "Paket plugin baru aktif. Unduhan di dashboard user langsung memakai berkas ini.",
+      data: { customUploaded: true, sizeBytes: upload.sizeBytes, filename: PLUGIN_ZIP_FILENAME },
+    });
+  } finally {
+    await unlink(upload.tempPath).catch(() => undefined);
+  }
 }
 
 export async function DELETE(request: NextRequest) {

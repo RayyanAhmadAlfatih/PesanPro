@@ -4,6 +4,87 @@ Semua perubahan penting pada PesanPro dicatat di file ini.
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/), dan versi mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
+## [Belum dirilis]
+
+Merapikan menu, mencabut penyimpanan media, menghidupkan kembali trial,
+mengganti alur pendaftaran, dan memperbarui aturan media. Belum dirilis ke
+produksi.
+
+### Diubah
+
+- **Unggahan media mengalir ke disk, bukan ke memori.** File ditulis langsung
+  ke disk selagi diunggah, jadi file besar tidak lagi menghabiskan memori
+  server. Batas ukuran kini per jenis file dan sama untuk semua paket: gambar
+  100 MB, video 64 MB, audio 100 MB, dokumen 500 MB. Video di atas 64 MB
+  ditolak dengan penjelasan bahwa batas itu milik WhatsApp, bukan milik
+  PesanPro.
+- **Media hidup 24 jam, atau selama masih dipakai.** Masa hidup default kini
+  24 jam (sebelumnya 30 hari). Aturan balasan otomatis terus melindungi
+  medianya walaupun aturannya dimatikan, dan broadcast terjadwal melindungi
+  medianya sampai jadwal kirim lewat 24 jam.
+- **Mendaftar jadi tiga layar tanpa transfer.** Pilih paket, email dan kode OTP,
+  kata sandi, langsung masuk dashboard dengan masa coba aktif. Tidak ada lagi
+  unggah bukti transfer saat mendaftar, dan pendaftaran tidak menagih apa pun.
+- **Menu dashboard jadi delapan.** Ringkasan, Perangkat & QR, Kirim Massal,
+  Balasan Otomatis, Jadwal Kirim, Tagihan, Bantuan, dan Pengaturan. Halaman lain
+  tetap bisa dibuka: Antrian Pesan lewat Pengaturan, sedangkan pengaturan
+  platform ada di grup Operasi untuk superadmin.
+- **Integrasi, Webhook, dan Developer digabung jadi satu halaman.** Isinya
+  sekarang empat tab: Form & Toko, Webhook, Kunci API, dan Panduan. Kunci API
+  tidak lagi muncul di dua halaman sekaligus.
+- **Trial kembali untuk akun baru.** 14 hari, 500 pesan, 1 perangkat, 10 aturan
+  balasan otomatis, 4 broadcast maksimal 50 penerima, 30 permintaan API per
+  menit, dan 5.000 permintaan API total. Lama trial diatur lewat paket TRIAL di
+  halaman harga.
+- **Satu nomor WhatsApp hanya boleh satu trial.** Nomor tercatat saat perangkat
+  pertama tersambung. Kalau nomor itu sudah pernah mencoba, akun langsung
+  terkunci dengan penjelasan di layar, bukan sekadar kehilangan sisa hari.
+- **Trial yang habis memutus perangkat.** Pesan tetap bisa dikirim setelah
+  pembayaran, tapi perangkat harus dipasangkan ulang lewat QR. Paket berbayar
+  yang jatuh tempo tidak berubah perilaku.
+
+### Dihapus
+
+- **Batas unggahan per paket.** MEDIA_MAX_UPLOAD_BYTES tidak lagi dibaca;
+  migrasi `20261211030000_media_type_upload_limits` menghapus barisnya dari
+  semua paket.
+- **Konversi gambar ke WebP saat unggah media.** File disimpan apa adanya;
+  konversi hanya tersisa untuk bukti pembayaran yang ukurannya kecil.
+- **Pustaka Media.** Menu dan halamannya hilang karena PesanPro tidak lagi
+  menyimpan media untuk dipakai ulang.
+- **Kuota penyimpanan per paket.** Batas 1 GB, 5 GB, dan 20 GB dicabut dari
+  paket, dari jalur upload, dan dari halaman tagihan. Migrasi
+  `20261211000000_retire_media_storage_quota` menghapus barisnya dari semua
+  paket.
+
+### Ditambahkan
+
+- **Halaman Trial untuk superadmin.** Satu tempat untuk saklar trial, lama masa
+  coba, dan seluruh limitnya (pesan, perangkat, aturan balasan otomatis,
+  broadcast, penerima, jeda, pesan terjadwal, webhook, dan API). Perubahan
+  berlaku untuk akun yang mendaftar setelahnya; perubahan limit juga berlaku
+  untuk akun yang sedang trial karena batas dibaca langsung dari paket.
+- **Teks publik disesuaikan.** Landing, privasi, ketentuan, dan panduan kini
+  menceritakan trial 14 hari, pendaftaran tiga layar tanpa transfer, batas
+  unggahan per jenis file, dan retensi media 24 jam dengan pengecualian aturan
+  balasan otomatis dan broadcast terjadwal. Klaim lama yang sudah tidak benar
+  (kuota penyimpanan per paket, kompresi gambar otomatis, "tidak ada trial")
+  dibuang.
+- **Kode OTP pendaftaran.** Enam angka, berlaku 10 menit, tiga kesempatan
+  menebak, kirim ulang setelah satu menit. Email yang sudah terdaftar ditolak
+  di awal dengan ajakan masuk.
+- **`npm run media:purge`.** Script sekali jalan untuk menghapus seluruh media
+  dan bukti pembayaran yang tersimpan. Tanpa `--yes`, script hanya menghitung
+  dan menampilkan jumlahnya.
+- **Migrasi `20261211010000_trial_engine`, `20261211020000_registration_otp`,
+  dan `20261211030000_media_type_upload_limits`.** Menghidupkan paket TRIAL,
+  menulis ulang seluruh limitnya, membuat tabel pencatat nomor trial, membuat
+  tabel kode OTP pendaftaran, dan menghapus batas unggahan per paket.
+- **Variabel lingkungan baru `PRIVATE_MEDIA_RETENTION_HOURS`** (default 24)
+  menggantikan `PRIVATE_MEDIA_RETENTION_DAYS`. Batas unggahan per jenis file
+  tidak bisa diubah lewat lingkungan; `MAX_UPLOAD_SIZE_MB` tetap ada sebagai
+  saklar darurat di atas semuanya.
+
 ## [0.3.1] - 2026-11-02
 
 Memperbaiki Contact Form 7 yang selalu gagal terkirim walaupun paket aktif dan

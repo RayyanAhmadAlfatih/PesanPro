@@ -54,3 +54,34 @@ export async function sendLoginOtpEmail(input: {
     ...content,
   });
 }
+
+export function buildRegistrationOtpEmail(input: { code: string }) {
+  const appName = getEnv().APP_NAME;
+  const subject = `Kode pendaftaran ${appName}: ${input.code}`;
+  const textBody = [
+    "Halo,",
+    "",
+    `Kode pendaftaran Anda: ${input.code}`,
+    "",
+    `Masukkan kode ini di halaman pendaftaran ${appName}. Kode berlaku ${OTP_TTL_MINUTES} menit dan hanya bisa dipakai sekali.`,
+    "Kalau Anda tidak meminta kode ini, abaikan email ini.",
+  ].join("\n");
+  const htmlBody = htmlDocument({
+    heading: "Kode pendaftaran Anda",
+    paragraphs: [
+      `Masukkan kode ini di halaman pendaftaran ${appName}. Kode berlaku ${OTP_TTL_MINUTES} menit dan hanya bisa dipakai sekali.`,
+      "Kalau Anda tidak meminta kode ini, abaikan email ini.",
+    ],
+    code: input.code,
+  });
+  return { subject, textBody, htmlBody };
+}
+
+export async function sendRegistrationOtpEmail(input: { toEmail: string; code: string }): Promise<void> {
+  const content = buildRegistrationOtpEmail(input);
+  await sendSmtpEmail({
+    messageId: `<${crypto.randomUUID()}@pesanpro>`,
+    toEmail: input.toEmail,
+    ...content,
+  });
+}

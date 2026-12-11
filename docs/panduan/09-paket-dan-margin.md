@@ -19,8 +19,8 @@ Dokumen ini menjelaskan paket yang berlaku, alasan di balik angkanya, dan hitung
 | Endpoint webhook | 2 | 5 | 15 |
 | Kunci API | 2 | 5 | 10 |
 | Pesan terjadwal | 20 | 100 | Tanpa batas |
-| Ukuran maksimal per file | 50 MB | 75 MB | 100 MB |
-| Penyimpanan media | 1 GB | 5 GB | 20 GB |
+| Ukuran maksimal per file | 100 MB gambar · 64 MB video · 500 MB dokumen (sama untuk semua paket) | ← | ← |
+| Retensi media | 24 jam (aturan auto-reply dan pesan terjadwal melindungi medianya) | ← | ← |
 | Jeda minimum broadcast | 5 detik | 3 detik | 2 detik |
 | Permintaan API/menit | 30 | 60 | 150 |
 

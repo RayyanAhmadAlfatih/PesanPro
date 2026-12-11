@@ -20,6 +20,9 @@ const updateSchema = z.object({
   isDefault: z.boolean().optional(),
   priceMonthly: z.string().regex(/^\d+(\.\d{1,2})?$/).nullable().optional(),
   priceYearly: z.string().regex(/^\d+(\.\d{1,2})?$/).nullable().optional(),
+  // Lama trial dalam hari; hanya berarti untuk paket TRIAL. 0 menonaktifkan
+  // paket itu sebagai sumber trial walau paketnya masih aktif.
+  trialDays: z.number().int().min(0).max(365).optional(),
   currency: z.string().trim().toUpperCase().length(3).optional(),
   entitlements: z.array(z.object({
     feature: commercialFeatureSchema,
@@ -68,6 +71,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
           priceMonthly: parsed.data.priceMonthly,
           priceYearly: parsed.data.priceYearly,
           currency: parsed.data.currency,
+          trialDays: parsed.data.trialDays,
         },
       });
       // Simpan riwayat setiap perubahan harga supaya harga langganan lama bisa

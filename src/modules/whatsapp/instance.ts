@@ -22,6 +22,7 @@ import { logger } from "@/lib/logger";
 import { notifySessionOwner } from "@/lib/session-alerts";
 import { onConnectionUpdate } from "@/lib/webhook";
 import { normalizePhoneNumber } from "@/lib/message-recipient";
+import { claimTrialNumber, denyTrialForReusedNumber, isTrialClaimAllowed, normalizeTrialNumber } from "@/lib/trial";
 import { Prisma, type DeviceStatus } from "@prisma/client";
 
 const MAX_RECONNECT_ATTEMPTS = 3;
@@ -280,6 +281,10 @@ export class WhatsAppInstance {
                 this.qr = null;
                 this.startTime = new Date();
 
+                // Nomor device baru diketahui setelah koneksi terbuka. Periksa
+                // di sini, sebelum akun dianggap siap dipakai.
+                if (!(await this.enforceTrialNumber())) return;
+
                 this.emitConnectionUpdate("CONNECTED");
 
                 try {
@@ -308,6 +313,39 @@ export class WhatsAppInstance {
                 logger.error("Instance", "Error in handleConnectionUpdate:", error);
             }
         }
+    }
+
+    /**
+     * Satu nomor WhatsApp hanya boleh memakai satu trial. Nomornya baru pasti
+     * setelah socket terbuka, jadi pemeriksaannya ada di sini, bukan di
+     * formulir pendaftaran yang nomornya belum tentu nomor device.
+     */
+    private async enforceTrialNumber(): Promise<boolean> {
+        const jid = this.socket?.user?.id ?? this.socket?.authState?.creds?.me?.id ?? null;
+        const phoneNumber = normalizeTrialNumber(jid);
+        if (!phoneNumber) return true;
+
+        const outcome = await claimTrialNumber({ userId: this.userId, phoneNumber });
+        if (isTrialClaimAllowed(outcome)) return true;
+
+        await denyTrialForReusedNumber({ userId: this.userId });
+        this.isLoggingOut = true;
+        this.isStopped = true;
+        try {
+            await this.socket?.logout();
+        } catch {
+            this.socket?.end(undefined);
+        }
+        // Penangan close di atas sudah membersihkan kredensial saat logout. Ini
+        // jaring pengaman kalau socket mati sebelum sempat melapor.
+        await prisma.$transaction([
+            prisma.session.update({ where: { sessionId: this.sessionId }, data: { status: "LOGGED_OUT", qr: null } }),
+            prisma.authState.deleteMany({ where: { sessionId: this.sessionId } }),
+        ]).catch(() => undefined);
+        this.status = "LOGGED_OUT";
+        this.emitConnectionUpdate("LOGGED_OUT");
+        logger.warn("Instance", `Trial ditolak untuk session ${this.sessionId}: nomor sudah pernah dipakai`);
+        return false;
     }
 
     private startHealthMonitor() {

@@ -46,7 +46,52 @@ describe("billing subscription policy", () => {
     }, now)).toBe("SUSPENDED");
   });
 
-  it("provisions the inactive default plan instead of a trial", async () => {
+  it("provisions a 14 day trial for new accounts", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(now);
+    const trialEndsAt = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
+    const createSubscription = vi.fn().mockImplementation(async ({ data }) => ({ id: "subscription-1", ...data }));
+    const createHistory = vi.fn().mockResolvedValue({ id: "history-1" });
+    const client = {
+      user: { findUnique: vi.fn().mockResolvedValue({ role: "USER" }) },
+      subscription: {
+        findUnique: vi.fn().mockResolvedValue(null),
+        create: createSubscription,
+      },
+      plan: { findFirst: vi.fn().mockResolvedValue({ id: "plan-trial", trialDays: 14 }) },
+      subscriptionHistory: { create: createHistory },
+    };
+
+    try {
+      await expect(provisionDefaultSubscriptionInTransaction(client as never, "user-1")).resolves.toMatchObject({
+        userId: "user-1",
+        planId: "plan-trial",
+        status: "TRIAL",
+      });
+      expect(createSubscription).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          userId: "user-1",
+          planId: "plan-trial",
+          status: "TRIAL",
+          startsAt: now,
+          trialEndsAt,
+          endsAt: null,
+        }),
+      });
+      expect(createHistory).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          userId: "user-1",
+          planId: "plan-trial",
+          status: "TRIAL",
+          reason: "trial_started",
+        }),
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("falls back to the inactive default plan when the trial is disabled", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(now);
     const createSubscription = vi.fn().mockImplementation(async ({ data }) => ({ id: "subscription-1", ...data }));
@@ -57,7 +102,11 @@ describe("billing subscription policy", () => {
         findUnique: vi.fn().mockResolvedValue(null),
         create: createSubscription,
       },
-      plan: { findFirst: vi.fn().mockResolvedValue({ id: "plan-pending" }) },
+      plan: {
+        findFirst: vi.fn().mockImplementation(async ({ where }: { where?: { code?: string } }) =>
+          where?.code === "TRIAL" ? null : { id: "plan-pending" },
+        ),
+      },
       subscriptionHistory: { create: createHistory },
     };
 
@@ -84,6 +133,30 @@ describe("billing subscription policy", () => {
           status: "ACTIVE",
           reason: "default_provisioning",
         }),
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("mengikuti lama trial terbaru di paket untuk akun berikutnya", async () => {
+    // Admin mengubah lama trial di halaman Trial; nilai trialDays yang dibaca
+    // saat pendaftaran selalu dari paket saat itu, bukan angka yang tertanam.
+    vi.useFakeTimers();
+    vi.setSystemTime(now);
+    const trialEndsAt = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
+    const client = {
+      user: { findUnique: vi.fn().mockResolvedValue({ role: "USER" }) },
+      subscription: { findUnique: vi.fn().mockResolvedValue(null), create: vi.fn().mockImplementation(async ({ data }) => ({ id: "subscription-1", ...data })) },
+      plan: { findFirst: vi.fn().mockResolvedValue({ id: "plan-trial", trialDays: 3 }) },
+      subscriptionHistory: { create: vi.fn().mockResolvedValue({ id: "history-1" }) },
+    };
+
+    try {
+      await expect(provisionDefaultSubscriptionInTransaction(client as never, "user-1")).resolves.toMatchObject({
+        planId: "plan-trial",
+        status: "TRIAL",
+        trialEndsAt,
       });
     } finally {
       vi.useRealTimers();

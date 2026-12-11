@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 
 const TABS: Array<{ href: string; label: string }> = [
   { href: "/dashboard/superadmin", label: "Ringkasan" },
+  { href: "/dashboard/superadmin/trial", label: "Trial" },
   { href: "/dashboard/superadmin/pemasukan", label: "Pemasukan" },
   { href: "/dashboard/superadmin/promo", label: "Promo & Voucher" },
   { href: "/dashboard/superadmin/vps", label: "VPS & Kapasitas" },

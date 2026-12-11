@@ -201,12 +201,12 @@ Perpanjang dari **Tagihan** sebelum masa tenggang habis.
 
 ### Upload gagal 413
 
-File melebihi batas paket atau batas server.
+File melebihi batas jenis filenya atau batas server.
 
-1. Periksa batas paket: Starter 50 MB, Bisnis 75 MB, Pro 100 MB. Yang juga berbeda adalah ruang penyimpanan (1/5/20 GB).
+1. Periksa batas jenis file: gambar 100 MB, video 64 MB, audio 100 MB, dokumen 500 MB — sama untuk semua paket.
 2. Kecilkan file.
-3. Untuk video, kompres ke bawah 16 MB (batas WhatsApp).
-4. Kalau memakai Nginx, pastikan `client_max_body_size` cukup besar (misalnya `105m`).
+3. Untuk video, kompres ke bawah 64 MB (batas milik WhatsApp; pesan errornya menyebut WhatsApp).
+4. Kalau memakai Nginx, pastikan `client_max_body_size` cukup besar (misalnya `505m` untuk dokumen 500 MB).
 
 ### Upload gagal 415
 

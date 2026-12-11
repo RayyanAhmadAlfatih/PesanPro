@@ -1,15 +1,12 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { getEffectiveEntitlement, SubscriptionInactiveError } from "@/lib/billing";
-import { getEnv } from "@/lib/env";
-import { prisma } from "@/lib/prisma";
-
-const BYTES_PER_MB = 1024 * 1024;
+import { EntitlementDeniedError, SubscriptionInactiveError } from "@/lib/billing";
+import { getMediaUploadCaps, getMediaUploadLimits } from "@/lib/media-upload-policy";
 
 /**
- * The dashboard needs the tenant's own upload ceiling to validate a file
- * before it leaves the browser. The server still enforces the same number, so
- * this endpoint is a convenience, never the authority.
+ * Batas unggahan untuk pemeriksaan awal di peramban. Server tetap sumber
+ * kebenaran; endpoint ini hanya kenyamanan, dan batasnya kini per jenis file
+ * serta sama untuk semua paket.
  */
 export async function GET() {
   const session = await auth();
@@ -17,40 +14,27 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const platformLimitBytes = getEnv().MAX_UPLOAD_SIZE_MB * BYTES_PER_MB;
-  const subscription = await prisma.subscription.findUnique({
-    where: { userId: session.user.id },
-    select: { plan: { select: { name: true, code: true } } },
-  });
-
+  const caps = getMediaUploadCaps();
+  let canUpload = true;
   try {
-    const entitlement = await getEffectiveEntitlement(session.user.id, "MEDIA_MAX_UPLOAD_BYTES");
-    const planLimitBytes = entitlement.limit === null ? null : Number(entitlement.limit);
-    const maxUploadBytes = entitlement.enabled
-      ? Math.min(planLimitBytes ?? platformLimitBytes, platformLimitBytes)
-      : 0;
-
-    return NextResponse.json({
-      data: {
-        canUpload: maxUploadBytes > 0,
-        maxUploadBytes,
-        planLimitBytes,
-        platformLimitBytes,
-        planName: subscription?.plan.name ?? null,
-        planCode: subscription?.plan.code ?? null,
-      },
-    }, { headers: { "cache-control": "no-store" } });
+    await getMediaUploadLimits(session.user.id);
   } catch (error) {
-    if (!(error instanceof SubscriptionInactiveError)) throw error;
-    return NextResponse.json({
-      data: {
-        canUpload: false,
-        maxUploadBytes: 0,
-        planLimitBytes: 0,
-        platformLimitBytes,
-        planName: subscription?.plan.name ?? null,
-        planCode: subscription?.plan.code ?? null,
-      },
-    }, { headers: { "cache-control": "no-store" } });
+    // Akun belum aktif atau izin unggah ditolak: batas tetap dilaporkan,
+    // tapi unggahan ditutup. Kesalahan lain dibiarkan naik.
+    if (!(error instanceof SubscriptionInactiveError) && !(error instanceof EntitlementDeniedError)) throw error;
+    canUpload = false;
   }
+
+  return NextResponse.json({
+    data: {
+      canUpload,
+      limits: {
+        image: caps.imageBytes,
+        video: caps.videoBytes,
+        audio: caps.audioBytes,
+        document: caps.documentBytes,
+      },
+      platformLimitBytes: caps.platformLimitBytes,
+    },
+  }, { headers: { "cache-control": "no-store" } });
 }

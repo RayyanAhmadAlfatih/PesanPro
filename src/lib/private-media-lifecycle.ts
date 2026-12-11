@@ -3,7 +3,6 @@ import { logger } from "./logger";
 import { MessageJobError } from "./message-job-errors";
 import { prisma } from "./prisma";
 import { deletePrivateMediaObject } from "./private-media-storage";
-import { releaseStorageQuota } from "./storage-quota";
 
 export const PRIVATE_MEDIA_ACTIVE_REFERENCE_STATUSES = {
   messageJobs: ["QUEUED", "PROCESSING", "FAILED"],
@@ -14,13 +13,34 @@ export const PRIVATE_MEDIA_ACTIVE_REFERENCE_STATUSES = {
 
 export type PrivateMediaTransaction = Prisma.TransactionClient;
 
-export async function activePrivateMediaReferenceCounts(tx: PrivateMediaTransaction, mediaId: string) {
+// "Bertahan sampai jadwal kirim, lalu 24 jam" (keputusan pemilik Des 2026).
+export const SCHEDULED_MEDIA_GRACE_MS = 24 * 60 * 60 * 1000;
+
+export function scheduledMediaCutoff(now: Date) {
+  return new Date(now.getTime() - SCHEDULED_MEDIA_GRACE_MS);
+}
+
+export async function activePrivateMediaReferenceCounts(
+  tx: PrivateMediaTransaction,
+  mediaId: string,
+  now = new Date(),
+) {
+  // Aturan auto-reply yang dimatikan tetap melindungi medianya: admin bisa
+  // menonaktifkan aturan untuk sementara tanpa berencana mengganti filenya.
+  // Pesan terjadwal melindungi medianya sampai jadwal kirim lewat 24 jam.
+  const cutoff = scheduledMediaCutoff(now);
   const [messageJobs, scheduledMessages, broadcasts, campaignVersions, autoReplies] = await Promise.all([
     tx.messageJob.count({ where: { mediaId, status: { in: [...PRIVATE_MEDIA_ACTIVE_REFERENCE_STATUSES.messageJobs] } } }),
-    tx.scheduledMessage.count({ where: { mediaId, status: { in: [...PRIVATE_MEDIA_ACTIVE_REFERENCE_STATUSES.scheduledMessages] } } }),
+    tx.scheduledMessage.count({
+      where: {
+        mediaId,
+        status: { in: [...PRIVATE_MEDIA_ACTIVE_REFERENCE_STATUSES.scheduledMessages] },
+        nextRunAt: { gte: cutoff },
+      },
+    }),
     tx.broadcastLog.count({ where: { mediaId, status: { in: [...PRIVATE_MEDIA_ACTIVE_REFERENCE_STATUSES.broadcasts] } } }),
     tx.campaignVersion.count({ where: { mediaId, campaign: { status: { in: [...PRIVATE_MEDIA_ACTIVE_REFERENCE_STATUSES.campaigns] } } } }),
-    tx.autoReply.count({ where: { mediaId, deletedAt: null, isEnabled: true } }),
+    tx.autoReply.count({ where: { mediaId, deletedAt: null } }),
   ]);
   return { messageJobs, scheduledMessages, broadcasts, campaignVersions, autoReplies };
 }
@@ -38,6 +58,7 @@ export async function lockPrivateMediaForUse(tx: PrivateMediaTransaction, tenant
 }
 
 export async function purgeExpiredPrivateMedia(now = new Date(), batchSize = 100) {
+  const cutoff = scheduledMediaCutoff(now);
   const expired = await prisma.privateMedia.findMany({
     where: {
       // QUARANTINED rows failed integrity validation and no code path can read
@@ -46,10 +67,15 @@ export async function purgeExpiredPrivateMedia(now = new Date(), batchSize = 100
       status: { in: ["ACTIVE", "QUARANTINED"] },
       expiresAt: { lte: now },
       messageJobs: { none: { status: { in: [...PRIVATE_MEDIA_ACTIVE_REFERENCE_STATUSES.messageJobs] } } },
-      scheduledMessages: { none: { status: { in: [...PRIVATE_MEDIA_ACTIVE_REFERENCE_STATUSES.scheduledMessages] } } },
+      scheduledMessages: {
+        none: {
+          status: { in: [...PRIVATE_MEDIA_ACTIVE_REFERENCE_STATUSES.scheduledMessages] },
+          nextRunAt: { gte: cutoff },
+        },
+      },
       broadcasts: { none: { status: { in: [...PRIVATE_MEDIA_ACTIVE_REFERENCE_STATUSES.broadcasts] } } },
       campaignVersions: { none: { campaign: { status: { in: [...PRIVATE_MEDIA_ACTIVE_REFERENCE_STATUSES.campaigns] } } } },
-      autoReplies: { none: { deletedAt: null, isEnabled: true } },
+      autoReplies: { none: { deletedAt: null } },
     },
     orderBy: { expiresAt: "asc" },
     take: Math.min(500, Math.max(1, batchSize)),
@@ -60,7 +86,7 @@ export async function purgeExpiredPrivateMedia(now = new Date(), batchSize = 100
       const current = await tx.privateMedia.findFirst({
         where: { id: candidate.id, status: { in: ["ACTIVE", "QUARANTINED"] }, expiresAt: { lte: now } },
       });
-      if (!current || hasActivePrivateMediaReferences(await activePrivateMediaReferenceCounts(tx, current.id))) return null;
+      if (!current || hasActivePrivateMediaReferences(await activePrivateMediaReferenceCounts(tx, current.id, now))) return null;
       const changed = await tx.privateMedia.updateMany({
         where: { id: current.id, status: { in: ["ACTIVE", "QUARANTINED"] }, expiresAt: { lte: now } },
         data: { status: "DELETED", deletedAt: now },
@@ -68,20 +94,14 @@ export async function purgeExpiredPrivateMedia(now = new Date(), batchSize = 100
       return changed.count === 1 ? current : null;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     if (!claimed) continue;
-    // A storage failure must not abort the whole retention batch nor leak the
-    // released quota: the row is already DELETED, so account for it and record
-    // the orphan for operators instead of throwing out of the loop.
+    // A storage failure must not abort the whole retention batch. The row is
+    // already DELETED, so record the orphan for operators instead of throwing
+    // out of the loop.
     try {
       await deletePrivateMediaObject({ cacheKey: claimed.id, storagePath: claimed.storagePath });
     } catch (error) {
       logger.error("Media", `Failed to delete expired private media ${claimed.id}; an orphan object may remain`, error);
     }
-    await releaseStorageQuota({
-      userId: claimed.uploaderId,
-      bytes: Number(claimed.sizeBytes),
-      sessionId: claimed.sessionId ?? "tenant-media",
-      filename: claimed.storedName,
-    });
     deleted += 1;
   }
   return { deleted };
