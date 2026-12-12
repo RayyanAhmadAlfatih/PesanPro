@@ -57,6 +57,19 @@ produksi.
   `20261211000000_retire_media_storage_quota` menghapus barisnya dari semua
   paket.
 
+### Diperbaiki
+
+- **Halaman dashboard tidak lagi bisa discroll melewati kontennya.** Input
+  formulir yang disembunyikan (radio pemilih rekening di Tagihan dan impor CSV
+  di Kirim Massal) ternyata "lolos" dari batas halaman dan menambah ribuan
+  piksel area kosong di bawah. Induk langsungnya kini diberi posisi relative
+  sehingga input terkurung di tempatnya.
+- **Noise 403 di console hilang.** Jam real-time di navbar memanggil endpoint
+  pengaturan sistem yang tadinya khusus superadmin; membaca pengaturan kini
+  boleh untuk semua pengguna yang sudah login (nama aplikasi, zona waktu, dan
+  kontak bantuan memang sudah tampil di navbar). Hak mengubah pengaturan tetap
+  khusus superadmin.
+
 ### Ditambahkan
 
 - **Superadmin bisa membuat akun sendiri.** Formulir "Buat akun" di halaman

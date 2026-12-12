@@ -348,7 +348,9 @@ export default function BroadcastPage() {
                       <div><Label>Nomor tujuan</Label><p className="mt-1 text-xs text-muted-foreground">Satu nomor per baris · maksimal 5.000 penerima unik.</p></div>
                       <div className="flex flex-wrap gap-2">
                         <Button asChild variant="outline" size="sm"><a href="/templates/pesanpro-broadcast-template.csv" download><Download /> Unduh contoh CSV</a></Button>
-                        <Label className="cursor-pointer">
+                        <Label className="relative cursor-pointer">
+                          {/* relative menahan input CSV sr-only di dalam label
+                              agar tidak menambah tinggi dokumen. */}
                           <Input className="sr-only" type="file" accept=".csv,text/csv" disabled={importing} onChange={(event) => { void importCsv(event.target.files?.[0]); event.target.value = ""; }} />
                           <span className="inline-flex min-h-9 items-center gap-2 rounded-md border border-[var(--pp-ink)] bg-[var(--pp-teal)] px-3 text-xs font-semibold max-[520px]:min-h-11">{importing ? <Loader2 className="size-4 animate-spin" /> : <FileUp className="size-4" />} Import CSV</span>
                         </Label>

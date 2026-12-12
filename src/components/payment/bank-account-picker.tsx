@@ -67,7 +67,10 @@ export function BankAccountPicker({
           <div
             key={account.id}
             className={cn(
-              "rounded-lg border p-4 transition-colors",
+              // relative: menahan input radio sr-only di dalam barisnya.
+              // Tanpa ini input absolute lolos dari kerangka dan menambah
+              // tinggi dokumen (bug scroll berlebih di Tagihan).
+              "relative rounded-lg border p-4 transition-colors",
               selected
                 ? "border-[var(--pp-ink)] bg-[var(--pp-highlight)]/25 ring-2 ring-[var(--pp-ink)]/15"
                 : "border-[var(--pp-line)] bg-[var(--pp-white)]",
