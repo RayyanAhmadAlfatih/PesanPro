@@ -28,8 +28,11 @@ const systemSettingsSchema = z.object({
 
 export async function GET(request: NextRequest) {
     try {
+        // Membaca pengaturan aman untuk semua pengguna yang sudah login:
+        // jam real-time di navbar memakai appName dan timezone, dan isinya
+        // sudah tampil publik di navbar. Perubahan data tetap khusus admin.
         const user = await getAuthenticatedUser(request);
-        if (!user || user.role !== "SUPERADMIN") {
+        if (!user) {
             return NextResponse.json({ status: false, message: "Forbidden", error: "Forbidden" }, { status: 403 });
         }
 
