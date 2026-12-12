@@ -25,8 +25,9 @@ const submissionSchema = z.object({
   // Kode voucher opsional. Server yang menghitung potongan dan memvalidasi
   // kuota; harga dari body tidak pernah dipercaya.
   voucherCode: z.string().trim().max(64).optional(),
-  // Nomor WA kontak untuk user lama yang belum menyimpannya (F1.1). Wajib
-  // lewat UI kalau profilnya kosong; server menegakkan hal yang sama.
+  // Keputusan pemilik 12 Des 2026: nomor WhatsApp wajib di setiap pengiriman
+  // bukti transfer, bukan hanya saat profil belum menyimpannya. Nomor profil
+  // ikut diperbarui setiap kali bukti dikirim.
   whatsappNumber: z.string().trim().max(40).optional(),
 });
 
@@ -117,20 +118,13 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // F1.1: user lama yang belum punya nomor WA tersimpan wajib mengisinya di
-  // checkout yang sama, dengan aturan validasi yang sama dengan pendaftaran.
-  const profile = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    select: { whatsappNumber: true },
-  });
-  let whatsappToSave: string | null = null;
-  if (!profile?.whatsappNumber) {
-    const whatsapp = parseUserWhatsapp(parsed.data.whatsappNumber ?? "");
-    if (!whatsapp.ok) {
-      return NextResponse.json({ error: whatsapp.reason, code: "WHATSAPP_INVALID" }, { status: 400 });
-    }
-    whatsappToSave = whatsapp.normalized;
+  // Nomor WhatsApp wajib di setiap pengiriman bukti (keputusan pemilik
+  // 12 Des 2026), dengan aturan validasi yang sama seperti pendaftaran.
+  const whatsapp = parseUserWhatsapp(parsed.data.whatsappNumber ?? "");
+  if (!whatsapp.ok) {
+    return NextResponse.json({ error: whatsapp.reason, code: "WHATSAPP_INVALID" }, { status: 400 });
   }
+  const whatsappToSave = whatsapp.normalized;
 
   // Rekening pilihan harus rekening aktif yang memang tercantum ke user.
   let bankAccountId: string | null = null;
@@ -173,12 +167,10 @@ export async function POST(request: NextRequest) {
     });
     const proofRecord = storedProof;
     const created = await prisma.$transaction(async (tx) => {
-      if (whatsappToSave) {
-        await tx.user.update({
-          where: { id: session.user.id },
-          data: { whatsappNumber: whatsappToSave },
-        });
-      }
+      await tx.user.update({
+        where: { id: session.user.id },
+        data: { whatsappNumber: whatsappToSave },
+      });
       // Harga, promo, dan kuota dihitung ulang di transaksi yang sama. Body
       // request tidak pernah menentukan nominal transfer.
       const quote = await quotePurchase({

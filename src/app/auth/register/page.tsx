@@ -98,6 +98,7 @@ export default function RegisterPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
 
   const [otpSent, setOtpSent] = useState(false);
+  const [payNow, setPayNow] = useState(false);
   const [sending, setSending] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -217,7 +218,13 @@ export default function RegisterPage() {
           router.push('/auth/login');
           return;
         }
-        router.push('/dashboard');
+        // Pilihan "langsung bayar": paket terpilih dibuka di Tagihan lewat
+        // query param, sisanya masuk dashboard seperti biasa.
+        if (payNow && selectedPlan) {
+          router.push(`/dashboard/billing?plan=${encodeURIComponent(selectedPlan.code)}`);
+        } else {
+          router.push('/dashboard');
+        }
         router.refresh();
         return;
       }
@@ -286,8 +293,8 @@ export default function RegisterPage() {
               <div>
                 <h1 id="register-step-title" className="text-2xl font-bold">Coba gratis 14 hari</h1>
                 <p className="mt-2 text-sm text-muted-foreground">
-                  Pilih paket yang ingin dipakai nanti. Pendaftaran tidak menagih apa pun, dan pembayaran
-                  bisa dilakukan kapan saja dari halaman Tagihan.
+                  Pilih paket yang ingin dipakai. Setelah ini pilih caranya: mulai dengan masa coba gratis,
+                  atau langsung bayar lewat transfer jika sudah yakin.
                 </p>
               </div>
 
@@ -334,9 +341,27 @@ export default function RegisterPage() {
                 </RadioGroup>
               )}
 
-              <Button className="min-h-11 w-full" disabled={!planId} onClick={() => setStep(2)}>
-                Lanjut ke email
-              </Button>
+              <div className="grid gap-2">
+                <Button
+                  className="min-h-11 w-full"
+                  disabled={!planId}
+                  onClick={() => { setPayNow(false); setStep(2); }}
+                >
+                  Mulai coba 14 hari
+                </Button>
+                <Button
+                  variant="outline"
+                  className="min-h-11 w-full"
+                  disabled={!planId}
+                  onClick={() => { setPayNow(true); setStep(2); }}
+                >
+                  Langsung bayar lewat transfer
+                </Button>
+              </div>
+              <p className="text-center text-xs text-muted-foreground">
+                Keduanya lewat verifikasi email yang sama. Pembayaran transfer dilakukan di halaman Tagihan
+                setelah akun jadi, dan admin yang memverifikasi buktinya.
+              </p>
               <p className="text-center text-xs text-muted-foreground">
                 Sudah punya akun?{' '}
                 <Link href="/auth/login" className="font-semibold underline-offset-4 hover:underline">
@@ -512,8 +537,17 @@ export default function RegisterPage() {
 
               {selectedPlan && (
                 <p className="rounded-md border border-[var(--pp-line)] bg-[var(--pp-paper)] px-3 py-2 text-xs text-muted-foreground">
-                  Paket pilihan Anda: <span className="font-semibold text-foreground">{selectedPlan.name}</span>.
-                  Selama masa coba, batas paket Trial yang berlaku. Aktifkan paket ini kapan saja di Tagihan.
+                  {payNow ? (
+                    <>
+                      Setelah akun jadi, Anda langsung diarahkan ke Tagihan untuk membayar paket{' '}
+                      <span className="font-semibold text-foreground">{selectedPlan.name}</span> lewat transfer.
+                    </>
+                  ) : (
+                    <>
+                      Paket pilihan Anda: <span className="font-semibold text-foreground">{selectedPlan.name}</span>.
+                      Selama masa coba, batas paket Trial yang berlaku. Aktifkan paket ini kapan saja di Tagihan.
+                    </>
+                  )}
                 </p>
               )}
 

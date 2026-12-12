@@ -339,7 +339,21 @@ export default function BillingPage() {
             : (accounts.find((account) => account.isDefault) ?? accounts[0]).id,
         );
       }
-      if (planResponse.ok) setPlans((await planResponse.json()).data ?? []);
+      if (planResponse.ok) {
+        const planList = ((await planResponse.json()).data ?? []) as AvailablePlan[];
+        setPlans(planList);
+        // Dukungan tautan "langsung bayar" dari pendaftaran: ?plan=KODE_PAKET.
+        setPaymentPlanId((current) => {
+          if (current) return current;
+          const planCode = new URLSearchParams(window.location.search).get("plan");
+          const matched = planCode
+            ? planList.find((plan) => plan.code.toLowerCase() === planCode.toLowerCase())
+            : null;
+          return matched?.id ?? current;
+        });
+      }
+      // Nomor WhatsApp selalu diisi saat kirim bukti; prefilled dari profil.
+      setPaymentWhatsapp((current) => current || summary?.whatsappNumber || "");
       if (paymentResponse.ok) setPayments((await paymentResponse.json()).data ?? []);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Data tagihan tidak bisa dimuat.");
@@ -399,9 +413,10 @@ export default function BillingPage() {
       form.set("reference", paymentReference);
       if (voucherCode.trim()) form.set("voucherCode", voucherCode.trim());
       if (paymentBankAccountId) form.set("bankAccountId", paymentBankAccountId);
-      // F1.1: user lama tanpa nomor WA tersimpan mengisinya di checkout yang
-      // sama; server memvalidasi dengan aturan yang sama seperti pendaftaran.
-      if (needWhatsapp && paymentWhatsapp.trim()) form.set("whatsappNumber", paymentWhatsapp.trim());
+      // Nomor WhatsApp wajib di setiap pengiriman bukti (keputusan pemilik
+      // 12 Des 2026); server memvalidasi dengan aturan yang sama seperti
+      // pendaftaran dan memperbarui nomor profil.
+      form.set("whatsappNumber", paymentWhatsapp.trim());
       if (paymentProof) form.set("proof", paymentProof);
       const response = await fetch("/api/payment-verifications", {
         method: "POST",
@@ -413,7 +428,6 @@ export default function BillingPage() {
       setPaymentPlanId("");
       setPaymentReference("");
       setPaymentProof(null);
-      setPaymentWhatsapp("");
       setVoucherCode("");
       setQuote(null);
       setProofInputKey((current) => current + 1);
@@ -466,10 +480,12 @@ export default function BillingPage() {
   // F1.4: transfer manual hanya tersedia saat saklar Manual AKTIF dan ada
   // rekening aktif. Midtrans (Fase 2) tidak pernah siap di PR ini.
   const manualReady = Boolean(paymentInfo?.methods.manual.ready);
-  const needWhatsapp = !billing?.whatsappNumber;
-  const whatsapp = needWhatsapp ? parseUserWhatsapp(paymentWhatsapp) : null;
-  const whatsappOk = !needWhatsapp || Boolean(whatsapp?.ok);
-  const whatsappTouched = needWhatsapp && paymentWhatsapp.length > 0;
+  // Keputusan pemilik 12 Des 2026: nomor WhatsApp wajib di setiap pengiriman
+  // bukti, bukan hanya saat profil belum punya nomor. Nomornya ikut diperbarui
+  // setiap kali bukti dikirim supaya admin selalu punya kontak yang aktif.
+  const whatsapp = parseUserWhatsapp(paymentWhatsapp);
+  const whatsappOk = whatsapp.ok;
+  const whatsappTouched = paymentWhatsapp.length > 0;
   const formReady = Boolean(
     manualReady &&
     paymentPlanId &&
@@ -486,7 +502,7 @@ export default function BillingPage() {
   const requirements = [
     { done: Boolean(paymentPlanId), label: "Paket sudah dipilih" },
     { done: Boolean(paymentBankAccountId) && manualReady, label: "Rekening tujuan sudah dipilih" },
-    { done: whatsappOk && (!needWhatsapp || whatsappTouched), label: "Nomor WhatsApp untuk konfirmasi sudah diisi" },
+    { done: whatsappOk, label: "Nomor WhatsApp untuk konfirmasi sudah diisi" },
     { done: referenceReady, label: "Nama pengirim atau kode referensi sudah diisi" },
     { done: Boolean(paymentProof) && !proofTooLarge, label: "Bukti transfer sudah dilampirkan, maksimal 5 MB" },
   ];
@@ -969,32 +985,31 @@ export default function BillingPage() {
                   </div>
                 )}
 
-                {needWhatsapp ? (
-                  <div className="space-y-2">
-                    <Label htmlFor="payment-whatsapp">Nomor WhatsApp (untuk konfirmasi pembayaran dan bantuan)</Label>
-                    <Input
-                      id="payment-whatsapp"
-                      type="tel"
-                      inputMode="tel"
-                      autoComplete="tel"
-                      value={paymentWhatsapp}
-                      onChange={(event) => setPaymentWhatsapp(event.target.value)}
-                      placeholder="0812-3456-7890 atau +62 812-3456-7890"
-                      maxLength={40}
-                      aria-invalid={whatsappTouched && !whatsappOk ? "true" : undefined}
-                      aria-describedby={whatsappTouched && !whatsappOk ? "payment-whatsapp-error" : undefined}
-                    />
-                    {whatsappTouched && !whatsappOk ? (
-                      <p id="payment-whatsapp-error" className="text-xs font-medium text-[var(--pp-danger)]">
-                        {whatsapp?.ok === false ? whatsapp.reason : "Nomor WhatsApp tidak valid."}
-                      </p>
-                    ) : (
-                      <p id="payment-whatsapp-help" className="text-xs text-[var(--pp-muted)]">
-                        Nomor WhatsApp Anda untuk dihubungi admin, bukan nomor perangkat gateway. Disimpan sebagai 62… dan hanya terlihat oleh Anda dan admin.
-                      </p>
-                    )}
-                  </div>
-                ) : null}
+                <div className="space-y-2">
+                  <Label htmlFor="payment-whatsapp">Nomor WhatsApp (wajib, untuk konfirmasi pembayaran dan bantuan)</Label>
+                  <Input
+                    id="payment-whatsapp"
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    value={paymentWhatsapp}
+                    onChange={(event) => setPaymentWhatsapp(event.target.value)}
+                    placeholder="0812-3456-7890 atau +62 812-3456-7890"
+                    maxLength={40}
+                    required
+                    aria-invalid={whatsappTouched && !whatsappOk ? "true" : undefined}
+                    aria-describedby={whatsappTouched && !whatsappOk ? "payment-whatsapp-error" : undefined}
+                  />
+                  {whatsappTouched && !whatsappOk ? (
+                    <p id="payment-whatsapp-error" className="text-xs font-medium text-[var(--pp-danger)]">
+                      {whatsapp.ok === false ? whatsapp.reason : "Nomor WhatsApp tidak valid."}
+                    </p>
+                  ) : (
+                    <p id="payment-whatsapp-help" className="text-xs text-[var(--pp-muted)]">
+                      Nomor WhatsApp Anda untuk dihubungi admin, bukan nomor perangkat gateway. Disimpan sebagai 62… dan hanya terlihat oleh Anda dan admin.
+                    </p>
+                  )}
+                </div>
 
                 <div className="space-y-2">
                   <Label htmlFor="payment-reference">Nama pengirim atau kode referensi</Label>

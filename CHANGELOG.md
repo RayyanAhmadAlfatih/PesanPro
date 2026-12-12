@@ -65,6 +65,14 @@ produksi.
   sandi awal — boleh dibuatkan otomatis. Akun, paket, dan masa berlaku
   disiapkan dalam satu transaksi; kredensial dikirim ke email tenant, dan kata
   sandi otomatis hanya ditampilkan sekali di layar.
+- **Pilihan saat mendaftar: coba dulu atau langsung bayar.** Setelah memilih
+  paket, pendaftar menentukan caranya: mulai masa coba 14 hari, atau langsung
+  bayar lewat transfer. Pilihan "langsung bayar" membuka paket terpilih di
+  halaman Tagihan begitu akun jadi.
+- **Nomor WhatsApp wajib di setiap kirim bukti transfer.** Sebelumnya nomor
+  hanya diminta saat profil belum menyimpannya; kini selalu diisi, divalidasi
+  server, dan ikut memperbarui nomor profil supaya admin selalu punya kontak
+  yang aktif.
 - **Atur paket & masa berlaku dari halaman Pengguna.** Setiap tenant punya
   tombol "Atur paket" dengan pilihan durasi cepat. Perubahan membuka kunci
   harga lama saat pindah paket, menyesuaikan batas nomor WhatsApp, memuat ulang

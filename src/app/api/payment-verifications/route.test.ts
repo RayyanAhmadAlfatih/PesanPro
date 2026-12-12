@@ -93,7 +93,7 @@ describe("POST /api/payment-verifications", () => {
       reference: "BANK-002",
       billingCycle: "YEARLY",
       bankAccountId: "bank-1",
-      whatsappNumber: "",
+      whatsappNumber: "081234567890",
       voucherCode: "",
       declaredMimeType: "image/png",
       buffer: Buffer.from("proof"),
@@ -172,5 +172,44 @@ describe("POST /api/payment-verifications", () => {
     const response = await POST(proofRequest());
     expect(response.status).toBe(503);
     expect(mocks.queuePaymentSubmittedUserEmail).not.toHaveBeenCalled();
+  });
+
+  it("menolak bukti tanpa nomor WhatsApp dan selalu memperbarui nomor profil", async () => {
+    mocks.parsePaymentProofUpload.mockResolvedValue({
+      planId: PLAN.id,
+      reference: "BANK-002",
+      billingCycle: "YEARLY",
+      bankAccountId: "bank-1",
+      whatsappNumber: "",
+      voucherCode: "",
+      declaredMimeType: "image/png",
+      buffer: Buffer.from("proof"),
+    });
+
+    const rejected = await POST(proofRequest());
+    expect(rejected.status).toBe(400);
+    expect((await rejected.json()).code).toBe("WHATSAPP_INVALID");
+
+    // Nomor valid tetap ikut diperbarui walau profil sudah menyimpan nomor lama.
+    mocks.parsePaymentProofUpload.mockResolvedValue({
+      planId: PLAN.id,
+      reference: "BANK-002",
+      billingCycle: "YEARLY",
+      bankAccountId: "bank-1",
+      whatsappNumber: "0812987654321",
+      voucherCode: "",
+      declaredMimeType: "image/png",
+      buffer: Buffer.from("proof"),
+    });
+    const accepted = await POST(proofRequest());
+    expect(accepted.status).toBe(201);
+    const tx = mocks.prisma.$transaction.mock.calls[0][0];
+    // Transaksi dipanggil dengan fungsi; jalankan untuk melihat update user.
+    const txMock = { user: { update: vi.fn() }, promoRedemption: { create: vi.fn() }, paymentVerification: { create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => ({ ...data, status: "PENDING" })) } };
+    await tx(txMock);
+    expect(txMock.user.update).toHaveBeenCalledWith({
+      where: { id: "user-1" },
+      data: { whatsappNumber: "62812987654321" },
+    });
   });
 });
