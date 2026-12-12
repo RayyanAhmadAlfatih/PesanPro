@@ -78,7 +78,10 @@ export default async function DashboardLayout({
     return (
         <SessionProvider>
             <SidebarProvider>
-                <div className="pp-dashboard flex h-screen overflow-hidden bg-background" suppressHydrationWarning={true}>
+                {/* h-dvh: tinggi mengikuti viewport nyata. 100vh di ponsel
+                    lebih tinggi dari layar terlihat sehingga bagian bawah
+                    sidebar bisa terpotong dan tak terjangkau. */}
+                <div className="pp-dashboard flex h-dvh overflow-hidden bg-background" suppressHydrationWarning={true}>
                     <SidebarShell
                         appName={appName}
                         userName={session?.user?.name}
