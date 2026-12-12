@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Trash2, Edit, User, ShieldAlert, ShieldCheck, Ban, RotateCcw, MessageCircle } from "lucide-react";
+import { Trash2, Edit, User, ShieldAlert, ShieldCheck, Ban, RotateCcw, MessageCircle, UserPlus, CalendarClock, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { formatWhatsappDisplay, whatsappHref } from "@/lib/support-contact";
 import {
@@ -30,9 +30,54 @@ interface UserProfile {
     role: "SUPERADMIN" | "USER";
     status: "ACTIVE" | "SUSPENDED";
     createdAt: string;
+    subscription?: {
+        plan?: { id: string; code: string; name: string } | null;
+        status?: string;
+        endsAt?: string | null;
+    } | null;
     _count?: {
         sessions: number;
     }
+}
+
+interface PlanOption {
+    id: string;
+    code: string;
+    name: string;
+    isActive: boolean;
+}
+
+type DurationChoice = "1w" | "1m" | "3m" | "1y" | "custom";
+
+const DURATION_OPTIONS: Array<{ value: DurationChoice; label: string }> = [
+    { value: "1w", label: "1 minggu" },
+    { value: "1m", label: "1 bulan" },
+    { value: "3m", label: "3 bulan" },
+    { value: "1y", label: "1 tahun" },
+    { value: "custom", label: "Tanggal kustom" },
+];
+
+function computeEndsAt(choice: DurationChoice, customDate: string): string | null {
+    if (choice === "custom") {
+        if (!customDate) return null;
+        const parsed = new Date(`${customDate}T23:59:59`);
+        return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+    }
+    const date = new Date();
+    if (choice === "1w") date.setDate(date.getDate() + 7);
+    else if (choice === "1m") date.setMonth(date.getMonth() + 1);
+    else if (choice === "3m") date.setMonth(date.getMonth() + 3);
+    else if (choice === "1y") date.setFullYear(date.getFullYear() + 1);
+    else return null;
+    return date.toISOString();
+}
+
+function formatDateLabel(value: string | null | undefined) {
+    if (!value) return null;
+    const date = new Date(value);
+    return Number.isNaN(date.getTime())
+        ? null
+        : date.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
 }
 
 export default function UsersPage() {
@@ -49,6 +94,41 @@ export default function UsersPage() {
         password: "",
         role: "USER"
     });
+
+    // Buat akun lengkap dengan paket dan masa berlaku.
+    const [plans, setPlans] = useState<PlanOption[]>([]);
+    const [createOpen, setCreateOpen] = useState(false);
+    const [createForm, setCreateForm] = useState({
+        name: "",
+        email: "",
+        password: "",
+        planId: "",
+        duration: "1m" as DurationChoice,
+        customDate: "",
+        reason: "",
+    });
+    const [creating, setCreating] = useState(false);
+    const [createdPassword, setCreatedPassword] = useState<string | null>(null);
+
+    // Atur paket & masa berlaku untuk user yang sudah ada.
+    const [planUser, setPlanUser] = useState<UserProfile | null>(null);
+    const [planForm, setPlanForm] = useState({
+        planId: "",
+        duration: "1m" as DurationChoice,
+        customDate: "",
+        reason: "",
+    });
+    const [planSaving, setPlanSaving] = useState(false);
+
+    useEffect(() => {
+        fetch("/api/admin/plans", { cache: "no-store" })
+            .then(async (res) => {
+                if (!res.ok) return;
+                const body = await res.json();
+                setPlans(((body?.data ?? []) as PlanOption[]).filter((plan) => plan.isActive));
+            })
+            .catch(() => undefined);
+    }, []);
 
     useEffect(() => {
         fetchUsers();
@@ -92,6 +172,79 @@ export default function UsersPage() {
             }
         } catch {
             toast.error("Operation failed");
+        }
+    };
+
+    const handleCreateAccount = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!createForm.planId) {
+            toast.error("Pilih paket terlebih dahulu.");
+            return;
+        }
+        const endsAt = computeEndsAt(createForm.duration, createForm.customDate);
+        if (!endsAt) {
+            toast.error("Isi tanggal berakhir yang valid.");
+            return;
+        }
+        setCreating(true);
+        try {
+            const res = await fetch("/api/admin/users", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    name: createForm.name.trim(),
+                    email: createForm.email.trim().toLowerCase(),
+                    ...(createForm.password ? { password: createForm.password } : {}),
+                    planId: createForm.planId,
+                    endsAt,
+                    reason: createForm.reason.trim(),
+                })
+            });
+            const body = await res.json().catch(() => null);
+            if (!res.ok) throw new Error(getApiErrorMessage(body, "Akun gagal dibuat"));
+            setCreatedPassword(body?.data?.initialPassword ?? null);
+            toast.success(body?.data?.emailSent === false
+                ? "Akun dibuat, tapi email kredensial gagal terkirim. Bagikan kredensial secara manual."
+                : "Akun dibuat dan kredensial dikirim ke email tenant.");
+            setCreateOpen(false);
+            setCreateForm({ name: "", email: "", password: "", planId: "", duration: "1m", customDate: "", reason: "" });
+            fetchUsers();
+        } catch (error) {
+            toast.error(error instanceof Error ? error.message : "Akun gagal dibuat");
+        } finally {
+            setCreating(false);
+        }
+    };
+
+    const handleSetPlan = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!planUser || !planForm.planId) return;
+        const endsAt = computeEndsAt(planForm.duration, planForm.customDate);
+        if (!endsAt) {
+            toast.error("Isi tanggal berakhir yang valid.");
+            return;
+        }
+        setPlanSaving(true);
+        try {
+            const res = await fetch(`/api/admin/subscriptions/${planUser.id}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    planId: planForm.planId,
+                    status: "ACTIVE",
+                    endsAt,
+                    reason: planForm.reason.trim(),
+                })
+            });
+            const body = await res.json().catch(() => null);
+            if (!res.ok) throw new Error(getApiErrorMessage(body, "Pengaturan paket gagal disimpan"));
+            toast.success("Paket dan masa berlaku diperbarui");
+            setPlanUser(null);
+            fetchUsers();
+        } catch (error) {
+            toast.error(error instanceof Error ? error.message : "Pengaturan paket gagal disimpan");
+        } finally {
+            setPlanSaving(false);
         }
     };
 
@@ -170,9 +323,152 @@ export default function UsersPage() {
                     </h1>
                     <p className="text-sm text-muted-foreground">Manage users and roles</p>
                 </div>
+                <Button className="min-h-11" onClick={() => { setCreatedPassword(null); setCreateOpen(true); }}>
+                    <UserPlus className="h-4 w-4 mr-1.5" /> Buat akun
+                </Button>
             </div>
 
-            {/* Existing users can be maintained here; onboarding is self-registration only. */}
+            {/* Buat akun baru lengkap dengan paket dan masa berlaku. */}
+            {createOpen && (
+                <Card className="border-2 border-primary/20">
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2"><UserPlus className="h-5 w-5" /> Buat akun baru</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <form onSubmit={handleCreateAccount} className="space-y-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                                <div className="space-y-2">
+                                    <Label htmlFor="create-name">Nama</Label>
+                                    <Input id="create-name" value={createForm.name} onChange={e => setCreateForm({ ...createForm, name: e.target.value })} required minLength={2} />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="create-email">Email</Label>
+                                    <Input id="create-email" type="email" value={createForm.email} onChange={e => setCreateForm({ ...createForm, email: e.target.value })} required />
+                                </div>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                                <div className="space-y-2">
+                                    <Label htmlFor="create-password">Kata sandi awal</Label>
+                                    <Input id="create-password" type="text" autoComplete="off" value={createForm.password} onChange={e => setCreateForm({ ...createForm, password: e.target.value })} placeholder="Kosongkan untuk dibuatkan otomatis" />
+                                    <p className="text-xs text-muted-foreground">Kosongkan dan kata sandi akan dibuatkan otomatis, dikirim ke email tenant, dan ditampilkan sekali di sini.</p>
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="create-plan">Paket</Label>
+                                    <Select value={createForm.planId} onValueChange={(v: string) => setCreateForm({ ...createForm, planId: v })}>
+                                        <SelectTrigger id="create-plan"><SelectValue placeholder="Pilih paket" /></SelectTrigger>
+                                        <SelectContent>
+                                            {plans.map(plan => (
+                                                <SelectItem key={plan.id} value={plan.id}>{plan.name} ({plan.code})</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                                <div className="space-y-2">
+                                    <Label htmlFor="create-duration">Masa berlaku</Label>
+                                    <Select value={createForm.duration} onValueChange={(v: string) => setCreateForm({ ...createForm, duration: v as DurationChoice })}>
+                                        <SelectTrigger id="create-duration"><SelectValue /></SelectTrigger>
+                                        <SelectContent>
+                                            {DURATION_OPTIONS.map(option => (
+                                                <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                {createForm.duration === "custom" && (
+                                    <div className="space-y-2">
+                                        <Label htmlFor="create-custom-date">Berlaku sampai</Label>
+                                        <Input id="create-custom-date" type="date" value={createForm.customDate} onChange={e => setCreateForm({ ...createForm, customDate: e.target.value })} required />
+                                    </div>
+                                )}
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="create-reason">Alasan (tercatat di riwayat)</Label>
+                                <Input id="create-reason" value={createForm.reason} onChange={e => setCreateForm({ ...createForm, reason: e.target.value })} required minLength={3} placeholder="Contoh: Aktivasi manual pelanggan walk-in" />
+                            </div>
+                            <div className="flex justify-end gap-2">
+                                <Button type="button" variant="ghost" className="min-h-11" onClick={() => setCreateOpen(false)}>Cancel</Button>
+                                <Button type="submit" className="min-h-11" disabled={creating}>
+                                    {creating ? <Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> : null}
+                                    Buat akun
+                                </Button>
+                            </div>
+                        </form>
+                    </CardContent>
+                </Card>
+            )}
+
+            {/* Kata sandi awal hanya ditampilkan sekali. */}
+            {createdPassword && (
+                <Card className="border-2 border-amber-300 bg-amber-50">
+                    <CardContent className="p-4 space-y-1">
+                        <p className="font-semibold text-amber-800">Kata sandi awal tenant (tampilkan sekali)</p>
+                        <p className="font-mono text-lg break-all text-amber-900">{createdPassword}</p>
+                        <p className="text-xs text-amber-700">Bagikan ke tenant dan minta ia mengganti kata sandi setelah masuk pertama kali. Teks ini tidak akan ditampilkan lagi.</p>
+                    </CardContent>
+                </Card>
+            )}
+
+            {/* Atur paket & masa berlaku tenant yang sudah ada. */}
+            {planUser && (
+                <Card className="border-2 border-primary/20">
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2"><CalendarClock className="h-5 w-5" /> Atur paket & masa berlaku</CardTitle>
+                        <p className="text-sm text-muted-foreground">{planUser.name || planUser.email}</p>
+                    </CardHeader>
+                    <CardContent>
+                        <form onSubmit={handleSetPlan} className="space-y-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                                <div className="space-y-2">
+                                    <Label htmlFor="plan-plan">Paket</Label>
+                                    <Select value={planForm.planId} onValueChange={(v: string) => setPlanForm({ ...planForm, planId: v })}>
+                                        <SelectTrigger id="plan-plan"><SelectValue placeholder="Pilih paket" /></SelectTrigger>
+                                        <SelectContent>
+                                            {plans.map(plan => (
+                                                <SelectItem key={plan.id} value={plan.id}>{plan.name} ({plan.code})</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="plan-duration">Masa berlaku</Label>
+                                    <Select value={planForm.duration} onValueChange={(v: string) => setPlanForm({ ...planForm, duration: v as DurationChoice })}>
+                                        <SelectTrigger id="plan-duration"><SelectValue /></SelectTrigger>
+                                        <SelectContent>
+                                            {DURATION_OPTIONS.map(option => (
+                                                <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            </div>
+                            {planForm.duration === "custom" && (
+                                <div className="space-y-2">
+                                    <Label htmlFor="plan-custom-date">Berlaku sampai</Label>
+                                    <Input id="plan-custom-date" type="date" value={planForm.customDate} onChange={e => setPlanForm({ ...planForm, customDate: e.target.value })} required />
+                                </div>
+                            )}
+                            <div className="space-y-2">
+                                <Label htmlFor="plan-reason">Alasan (tercatat di riwayat)</Label>
+                                <Input id="plan-reason" value={planForm.reason} onChange={e => setPlanForm({ ...planForm, reason: e.target.value })} required minLength={3} placeholder="Contoh: Perpanjangan manual 3 bulan" />
+                            </div>
+                            <p className="text-xs text-muted-foreground">
+                                Perubahan paket membuka kunci harga lama, menyesuaikan batas nomor WhatsApp, dan memuat ulang sesi tenant.
+                            </p>
+                            <div className="flex justify-end gap-2">
+                                <Button type="button" variant="ghost" className="min-h-11" onClick={() => setPlanUser(null)}>Cancel</Button>
+                                <Button type="submit" className="min-h-11" disabled={planSaving}>
+                                    {planSaving ? <Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> : null}
+                                    Simpan
+                                </Button>
+                            </div>
+                        </form>
+                    </CardContent>
+                </Card>
+            )}
+
+            {/* Tenant yang sudah ada bisa dikelola di sini. */}
             {editingUser && (
                 <Card className="border-2 border-primary/20">
                     <CardHeader>
@@ -269,6 +565,14 @@ export default function UsersPage() {
                                     <span>{user._count?.sessions || 0} Sessions</span>
                                     <span>Joined {new Date(user.createdAt).toLocaleDateString()}</span>
                                 </div>
+                                {user.role === "USER" && user.subscription?.plan ? (
+                                    <p className="mt-2 text-sm text-muted-foreground">
+                                        Paket: <span className="font-semibold text-foreground">{user.subscription.plan.name}</span>
+                                        {formatDateLabel(user.subscription.endsAt) ? (
+                                            <> · berlaku s/d <span className="font-medium text-foreground">{formatDateLabel(user.subscription.endsAt)}</span></>
+                                        ) : null}
+                                    </p>
+                                ) : null}
                                 {user.role === "USER" ? (
                                     user.whatsappNumber ? (
                                         (() => {
@@ -313,6 +617,17 @@ export default function UsersPage() {
                                         )}
                                     </Button>
                                 )}
+                                <Button size="sm" variant="ghost" onClick={() => {
+                                    setPlanUser(user);
+                                    setPlanForm({
+                                        planId: user.subscription?.plan?.id ?? "",
+                                        duration: "1m",
+                                        customDate: "",
+                                        reason: "",
+                                    });
+                                }}>
+                                    <CalendarClock className="h-4 w-4 mr-1" /> Atur paket
+                                </Button>
                                 <Button size="sm" variant="ghost" onClick={() => {
                                     setEditingUser(user);
                                     setFormData({

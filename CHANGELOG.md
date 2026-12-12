@@ -59,6 +59,17 @@ produksi.
 
 ### Ditambahkan
 
+- **Superadmin bisa membuat akun sendiri.** Formulir "Buat akun" di halaman
+  Pengguna mengisi nama, email, paket (Starter, Bisnis, Pro, atau Trial), masa
+  berlaku (1 minggu, 1 bulan, 3 bulan, 1 tahun, atau tanggal kustom), dan kata
+  sandi awal — boleh dibuatkan otomatis. Akun, paket, dan masa berlaku
+  disiapkan dalam satu transaksi; kredensial dikirim ke email tenant, dan kata
+  sandi otomatis hanya ditampilkan sekali di layar.
+- **Atur paket & masa berlaku dari halaman Pengguna.** Setiap tenant punya
+  tombol "Atur paket" dengan pilihan durasi cepat. Perubahan membuka kunci
+  harga lama saat pindah paket, menyesuaikan batas nomor WhatsApp, memuat ulang
+  sesi tenant, dan tercatat di audit serta riwayat langganan. Status Trial juga
+  bisa diberikan manual kembali oleh admin.
 - **Halaman Trial untuk superadmin.** Satu tempat untuk saklar trial, lama masa
   coba, dan seluruh limitnya (pesan, perangkat, aturan balasan otomatis,
   broadcast, penerima, jeda, pesan terjadwal, webhook, dan API). Perubahan

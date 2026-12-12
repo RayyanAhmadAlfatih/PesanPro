@@ -96,4 +96,15 @@ describe("PATCH /api/admin/subscriptions/[userId]", () => {
     expect((await response.json()).error).toBe("User not found");
     expect(mocks.tx.subscription.upsert).not.toHaveBeenCalled();
   });
+
+  it("kembali mengizinkan status TRIAL untuk pemberian manual", async () => {
+    const response = await PATCH(request(validBody({ status: "TRIAL" })), {
+      params: Promise.resolve({ userId: "user-1" }),
+    });
+
+    expect(response.status).toBe(200);
+    expect(mocks.tx.subscription.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ update: expect.objectContaining({ status: "TRIAL" }) }),
+    );
+  });
 });
