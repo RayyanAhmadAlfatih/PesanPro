@@ -21,7 +21,14 @@ const securityHeaders = [
 /** @type {import("next").NextConfig} */
 const nextConfig = {
   poweredByHeader: false,
-  serverExternalPackages: ["sharp", "bcryptjs", "systeminformation"],
+  serverExternalPackages: [
+    "sharp",
+    "bcryptjs",
+    "systeminformation",
+    "@whiskeysockets/baileys",
+    "@whiskeysockets/baileys-core",
+    "baileys-core",
+  ],
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
