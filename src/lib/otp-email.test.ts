@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { _resetEnvCache } from "./env";
-import { buildLoginOtpEmail, isLoginOtpEmailConfigured } from "./otp-email";
+import { buildLoginOtpEmail, buildRegistrationOtpEmail, isLoginOtpEmailConfigured } from "./otp-email";
 
 describe("login OTP email", () => {
   beforeEach(() => {
@@ -18,17 +18,20 @@ describe("login OTP email", () => {
     _resetEnvCache();
   });
 
-  it("puts the code in the subject, the text body, and the HTML body", () => {
+  it("puts the code in the body but never in the subject", () => {
     const email = buildLoginOtpEmail({ code: "042317" });
 
-    expect(email.subject).toBe("Kode login PesanPro: 042317");
+    // Subjek tampil di pratinjau kotak masuk dan notifikasi jam, jadi kode
+    // hanya boleh ada di isi email.
+    expect(email.subject).toBe("Kode login PesanPro Anda");
+    expect(email.subject).not.toContain("042317");
     expect(email.textBody).toContain("Kode login Anda: 042317");
     expect(email.htmlBody).toContain("042317");
   });
 
-  it("keeps leading zeros intact through every part of the message", () => {
+  it("keeps leading zeros intact in the body", () => {
     const email = buildLoginOtpEmail({ code: "000001" });
-    expect(email.subject).toContain("000001");
+    expect(email.subject).not.toContain("000001");
     expect(email.textBody).toContain("000001");
     expect(email.htmlBody).toContain("000001");
   });
@@ -63,5 +66,31 @@ describe("login OTP email", () => {
     vi.stubEnv("SMTP_FROM", "PesanPro <no-reply@example.com>");
     _resetEnvCache();
     expect(isLoginOtpEmailConfigured()).toBe(true);
+  });
+});
+
+describe("registration OTP email", () => {
+  beforeEach(() => {
+    vi.stubEnv("DATABASE_URL", "mysql://test:test@localhost:3306/test");
+    vi.stubEnv("AUTH_SECRET", "a".repeat(32));
+    vi.stubEnv("ENCRYPTION_KEY", "b".repeat(64));
+    vi.stubEnv("APP_NAME", "PesanPro");
+    vi.stubEnv("BASE_URL", "https://pesanpro.example.com");
+    vi.stubEnv("TZ", "Asia/Jakarta");
+    _resetEnvCache();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    _resetEnvCache();
+  });
+
+  it("keeps the code out of the subject and inside the body", () => {
+    const email = buildRegistrationOtpEmail({ code: "654321" });
+
+    expect(email.subject).toBe("Kode pendaftaran PesanPro Anda");
+    expect(email.subject).not.toContain("654321");
+    expect(email.textBody).toContain("Kode pendaftaran Anda: 654321");
+    expect(email.htmlBody).toContain("654321");
   });
 });

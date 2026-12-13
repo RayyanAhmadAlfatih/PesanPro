@@ -20,7 +20,9 @@ export function isLoginOtpEmailConfigured(): boolean {
 export function buildLoginOtpEmail(input: { code: string; toName?: string | null }) {
   const appName = getEnv().APP_NAME;
   const greeting = input.toName?.trim() ? `Halo ${input.toName.trim()},` : undefined;
-  const subject = `Kode login ${appName}: ${input.code}`;
+  // Kode sengaja tidak masuk subjek: subjek tampil di pratinjau kotak masuk,
+  // notifikasi jam, dan pencarian surat — permukaan bocor yang tidak perlu.
+  const subject = `Kode login ${appName} Anda`;
   const textBody = [
     greeting ?? "Halo,",
     "",
@@ -57,7 +59,7 @@ export async function sendLoginOtpEmail(input: {
 
 export function buildRegistrationOtpEmail(input: { code: string }) {
   const appName = getEnv().APP_NAME;
-  const subject = `Kode pendaftaran ${appName}: ${input.code}`;
+  const subject = `Kode pendaftaran ${appName} Anda`;
   const textBody = [
     "Halo,",
     "",
