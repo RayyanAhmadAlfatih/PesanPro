@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { cn } from '@/lib/utils';
+import { parseUserWhatsapp } from '@/lib/whatsapp-number';
 
 interface PlanEntitlement {
   feature: string;
@@ -94,6 +95,7 @@ export default function RegisterPage() {
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
+  const [whatsapp, setWhatsapp] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
 
@@ -139,9 +141,15 @@ export default function RegisterPage() {
 
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   const codeOk = /^\d{6}$/.test(code);
+  // Nomor WhatsApp wajib (keputusan pemilik 13 Des 2026): ini gateway WhatsApp,
+  // admin perlu kontak aktif untuk setiap tenant sejak awal.
+  const whatsappParsed = parseUserWhatsapp(whatsapp);
+  const whatsappOk = whatsappParsed.ok;
+  const whatsappTouched = whatsapp.length > 0;
   const passwordProblem = passwordIssue(password);
   const passwordsMatch = password.length > 0 && password === confirmPassword;
-  const accountReady = name.trim().length >= 2 && emailValid && codeOk && passwordProblem === null && passwordsMatch;
+  const accountReady =
+    name.trim().length >= 2 && emailValid && codeOk && whatsappOk && passwordProblem === null && passwordsMatch;
 
   const startCooldown = (seconds: number) => {
     cooldownUntil.current = Date.now() + seconds * 1000;
@@ -202,7 +210,13 @@ export default function RegisterPage() {
       const response = await fetch('/api/auth/register', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ name: name.trim(), email: email.trim().toLowerCase(), code, password }),
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim().toLowerCase(),
+          code,
+          password,
+          whatsappNumber: whatsapp.trim(),
+        }),
       });
       const body = await response.json().catch(() => null);
       if (response.ok) {
@@ -500,6 +514,30 @@ export default function RegisterPage() {
                   onChange={(event) => setName(event.target.value)}
                   placeholder="Nama lengkap"
                 />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="register-whatsapp">Nomor WhatsApp</Label>
+                <Input
+                  id="register-whatsapp"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  value={whatsapp}
+                  onChange={(event) => setWhatsapp(event.target.value)}
+                  placeholder="0812-3456-7890 atau +62 812-3456-7890"
+                  maxLength={40}
+                  aria-invalid={whatsappTouched && !whatsappOk ? 'true' : undefined}
+                  aria-describedby={whatsappTouched && !whatsappOk ? 'register-whatsapp-error' : undefined}
+                />
+                {whatsappTouched && !whatsappOk ? (
+                  <ErrorNotice id="register-whatsapp-error" message={whatsappParsed.ok === false ? whatsappParsed.reason : 'Nomor WhatsApp tidak valid.'} />
+                ) : (
+                  <p id="register-whatsapp-hint" className="text-xs text-muted-foreground">
+                    Wajib diisi: PesanPro adalah gateway WhatsApp, jadi admin perlu kontak aktif Anda.
+                    Disimpan sebagai 62… dan hanya terlihat oleh Anda dan admin.
+                  </p>
+                )}
               </div>
 
               <div className="space-y-2">

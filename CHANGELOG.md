@@ -70,6 +70,14 @@ produksi.
   kontak bantuan memang sudah tampil di navbar). Hak mengubah pengaturan tetap
   khusus superadmin.
 
+### Diubah
+
+- **Pendaftaran wajib nomor WhatsApp.** PesanPro adalah gateway WhatsApp, jadi
+  wizard pendaftaran kini meminta nomor WhatsApp (wajib, validasi sama dengan
+  checkout) dan menyimpannya di profil sejak akun dibuat. Aturan satu nomor
+  satu trial tetap dihitung dari perangkat yang dipasangkan, bukan dari nomor
+  profil.
+
 ### Ditambahkan
 
 - **Superadmin bisa membuat akun sendiri.** Formulir "Buat akun" di halaman

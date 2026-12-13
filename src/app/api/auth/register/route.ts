@@ -6,6 +6,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { checkPersistentRateLimit, getClientIp, rateLimitHeaders } from "@/lib/rate-limit";
 import { passwordSchema } from "@/lib/password-policy";
+import { parseUserWhatsapp } from "@/lib/whatsapp-number";
 import { recordAudit } from "@/lib/audit";
 import { provisionDefaultSubscriptionInTransaction } from "@/lib/billing";
 import { consumeVerifiedRegistrationOtp } from "@/lib/registration-otp";
@@ -17,6 +18,10 @@ const registrationSchema = z.object({
   // kode yang sudah kedaluwarsa atau dipakai tidak bisa dipakai dua kali.
   code: z.string().trim().regex(/^\d{6}$/),
   password: passwordSchema,
+  // Keputusan pemilik 13 Des 2026: PesanPro adalah gateway WhatsApp, jadi
+  // pendaftaran wajib menyertakan nomor WhatsApp untuk kontak dan konfirmasi.
+  // Kosong tetap lolos skema agar penolakannya menyebut alasan yang jelas.
+  whatsappNumber: z.string().trim().max(40),
 });
 
 /**
@@ -40,6 +45,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid registration data provided" }, { status: 400 });
   }
   const { name, email, code, password } = parsed.data;
+  // Aturan nomor sama dengan yang dipakai di checkout Tagihan; disimpan dalam
+  // bentuk 62… di profil tenant.
+  const whatsapp = parseUserWhatsapp(parsed.data.whatsappNumber);
+  if (!whatsapp.ok) {
+    return NextResponse.json({ error: whatsapp.reason, code: "WHATSAPP_INVALID" }, { status: 400 });
+  }
 
   const config = await prisma.systemConfig.findUnique({
     where: { id: "default" },
@@ -69,7 +80,7 @@ export async function POST(req: NextRequest) {
       if (existing) return { blocked: "email" } as const;
 
       const user = await tx.user.create({
-        data: { id: crypto.randomUUID(), name, email, password: hashedPassword },
+        data: { id: crypto.randomUUID(), name, email, password: hashedPassword, whatsappNumber: whatsapp.normalized },
       });
       const subscription = await provisionDefaultSubscriptionInTransaction(tx, user.id);
       return { user, trialEndsAt: subscription?.trialEndsAt ?? null };

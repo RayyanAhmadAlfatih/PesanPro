@@ -47,6 +47,7 @@ const BODY = {
   email: "raka@example.com",
   code: "123456",
   password: "Rahasia12345",
+  whatsappNumber: "081234567890",
 };
 
 function registerRequest(body: unknown = BODY) {
@@ -87,7 +88,11 @@ describe("POST /api/auth/register (alur trial)", () => {
       expect.objectContaining({ email: "raka@example.com", code: "123456" }),
     );
     expect(mocks.tx.user.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ name: "Raka Pratama", email: "raka@example.com" }),
+      data: expect.objectContaining({
+        name: "Raka Pratama",
+        email: "raka@example.com",
+        whatsappNumber: "6281234567890",
+      }),
     });
     expect(mocks.provisionDefaultSubscriptionInTransaction).toHaveBeenCalledWith(mocks.tx, expect.any(String));
     expect(mocks.recordAudit).toHaveBeenCalledWith(
@@ -152,5 +157,21 @@ describe("POST /api/auth/register (alur trial)", () => {
     const response = await POST(registerRequest({ name: "R", email: "raka@example.com", code: "123456", password: "Rahasia12345" }));
     expect(response.status).toBe(400);
     expect(mocks.consumeVerifiedRegistrationOtp).not.toHaveBeenCalled();
+  });
+
+  it("menolak pendaftaran tanpa nomor WhatsApp", async () => {
+    const response = await POST(registerRequest({ ...BODY, whatsappNumber: "" }));
+
+    expect(response.status).toBe(400);
+    expect((await response.json()).code).toBe("WHATSAPP_INVALID");
+    expect(mocks.tx.user.create).not.toHaveBeenCalled();
+  });
+
+  it("menolak nomor WhatsApp yang tidak valid", async () => {
+    const response = await POST(registerRequest({ ...BODY, whatsappNumber: "123" }));
+
+    expect(response.status).toBe(400);
+    expect((await response.json()).code).toBe("WHATSAPP_INVALID");
+    expect(mocks.tx.user.create).not.toHaveBeenCalled();
   });
 });
