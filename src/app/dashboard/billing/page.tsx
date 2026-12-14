@@ -19,7 +19,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { isCommercialFeatureVisible } from "@/lib/access-policy";
-import { subscriptionStatusView } from "@/lib/billing-status";
+import { losesRemainingTrialOnFirstPayment, subscriptionStatusView } from "@/lib/billing-status";
 import { cn } from "@/lib/utils";
 import { BankAccountPicker, type BankAccountOption } from "@/components/payment/bank-account-picker";
 import { parseUserWhatsapp } from "@/lib/whatsapp-number";
@@ -449,6 +449,9 @@ export default function BillingPage() {
 
   const usageMap = new Map(billing?.usage.map((item) => [item.feature, item]));
   const status = subscriptionStatus(billing);
+  const losesTrial = losesRemainingTrialOnFirstPayment(
+    billing ? { status, plan: billing.plan, trialDenied: Boolean(billing.trialDeniedAt) } : null,
+  );
   const pendingPlan = billing?.plan.code === "PENDING";
   // Hanya akun berbayar yang sedang berjalan yang bisa memperpanjang paket yang
   // sama. Tanpa ini, tombol akan menawarkan perpanjangan ke akun PENDING.
@@ -817,6 +820,17 @@ export default function BillingPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
+                {losesTrial ? (
+                  <div role="note" className="rounded-lg border border-[var(--pp-terracotta)] bg-[var(--pp-blush)]/40 p-4">
+                    <p className="font-semibold">Sisa masa trial tidak dibawa ke paket berbayar</p>
+                    <p className="mt-1 text-sm leading-relaxed">
+                      Masa aktif paket berbayar dimulai saat pembayaran disetujui, bukan diperpanjang dari akhir trial
+                      {billing?.trialEndsAt ? ` (trial berakhir ${formatDate(billing.trialEndsAt)})` : ""}.
+                      Hari trial yang tersisa hangus. Bayar saat Anda sudah siap memakai paket berbayar.
+                    </p>
+                  </div>
+                ) : null}
+
                 {pendingPayment ? (
                   <div className="rounded-lg border border-[var(--pp-line)] bg-[var(--pp-highlight)]/25 p-4">
                     <p className="font-semibold">Bukti pembayaran sedang diperiksa</p>
