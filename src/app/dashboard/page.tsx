@@ -2,13 +2,14 @@ import { prisma } from "@/lib/prisma";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
-import { Plus, Wifi, WifiOff, QrCode, ArrowRight, CreditCard } from "lucide-react";
+import { Plus, Wifi, WifiOff, QrCode, ArrowRight, CreditCard, CheckCircle2, Circle, TriangleAlert } from "lucide-react";
 import { auth } from "@/lib/auth";
 import { getAccessibleSessions } from "@/lib/api-auth";
 import { getBillingSnapshot } from "@/lib/billing";
 import { subscriptionStatusView } from "@/lib/billing-status";
 import { redirect } from "next/navigation";
 import { canAccessDashboardPath } from "@/lib/access-policy";
+import { buildUsageView } from "@/lib/usage-view";
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +31,11 @@ export default async function DashboardPage() {
 
   const planView = subscriptionStatusView(billing ? { status: billing.status, plan: billing.plan, trialDenied: Boolean(billing.trialDeniedAt) } : null);
   const planName = billing?.plan.name ?? null;
-  const planEndsAt = billing && "endsAt" in billing && billing.endsAt ? new Date(billing.endsAt) : null;
+  const planEndsAtRaw = billing
+    ? ("trialEndsAt" in billing && billing.status === "TRIAL" ? billing.trialEndsAt : null) ??
+      ("endsAt" in billing ? billing.endsAt : null)
+    : null;
+  const planEndsAt = planEndsAtRaw ? new Date(planEndsAtRaw) : null;
   const planTone = billing
     ? billing.status === "ACTIVE" && billing.plan.code !== "PENDING"
       ? "bg-[var(--pp-mint)]"
@@ -38,6 +43,31 @@ export default async function DashboardPage() {
         ? "bg-[var(--pp-terracotta)] text-white"
         : "bg-[var(--pp-highlight)]"
     : "bg-[var(--pp-highlight)]";
+
+  // Kartu status trial (#76): angka pemakaian dari penghitung yang sama
+  // dengan halaman Tagihan, bukan hitungan terpisah.
+  const usageCounters = billing
+    ? await prisma.usageCounter
+        .findMany({
+          where: { tenantId: billing.tenantId, periodEnd: { gt: new Date() } },
+          select: { feature: true, consumed: true, reserved: true },
+        })
+        .catch(() => [])
+    : [];
+  const usageView = billing
+    ? buildUsageView({
+        status: billing.status,
+        planCode: billing.plan.code,
+        trialEndsAt: "trialEndsAt" in billing ? billing.trialEndsAt : null,
+        endsAt: "endsAt" in billing ? billing.endsAt : null,
+        entitlements: billing.entitlements,
+        usage: usageCounters.map((item) => ({
+          feature: item.feature,
+          consumed: item.consumed.toString(),
+          reserved: item.reserved.toString(),
+        })),
+      })
+    : null;
 
   let autoReplyCount = 0;
   try {
@@ -91,6 +121,77 @@ export default async function DashboardPage() {
           </CardContent>
         </Card>
       </section>
+
+
+      {usageView?.isTrial && (
+        <section aria-label="Status masa coba">
+          <Card className={usageView.showTrialWarning ? "border-[var(--pp-terracotta)]" : "border-[var(--pp-ink)]"}>
+            <CardContent className="p-5">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <p className="font-bold">Masa coba gratis</p>
+                  <p className="mt-0.5 text-sm text-muted-foreground">
+                    {usageView.daysLeft !== null
+                      ? `Sisa ${usageView.daysLeft} hari${planEndsAt ? `, berakhir ${formatDateId(planEndsAt)}` : ""}.`
+                      : "Masa coba sedang berjalan."}
+                  </p>
+                </div>
+                <span className="inline-flex rounded-full border border-[var(--pp-ink)] bg-[var(--pp-highlight)] px-2.5 py-1 text-xs font-bold">
+                  {usageView.messagesUsed.toLocaleString("id-ID")}
+                  {usageView.messagesLimit !== null
+                    ? ` dari ${usageView.messagesLimit.toLocaleString("id-ID")} pesan`
+                    : " pesan terpakai"}
+                </span>
+              </div>
+
+              {usageView.percent !== null && (
+                <div
+                  className="mt-4 h-2 overflow-hidden rounded-full border border-[var(--pp-line)] bg-[var(--pp-white)]"
+                  role="progressbar"
+                  aria-valuenow={usageView.percent}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-label="Persentase pesan masa coba terpakai"
+                >
+                  <div
+                    className={`h-full ${usageView.tone === "danger" ? "bg-[var(--pp-danger)]" : usageView.tone === "warning" ? "bg-[var(--pp-highlight)]" : "bg-[var(--pp-mint)]"}`}
+                    style={{ width: `${usageView.percent}%` }}
+                  />
+                </div>
+              )}
+
+              {usageView.showTrialWarning && (
+                <p className="mt-3 flex items-start gap-2 text-sm font-semibold text-[var(--pp-terracotta)]">
+                  <TriangleAlert size={16} className="mt-0.5 flex-shrink-0" aria-hidden="true" />
+                  Masa coba hampir habis. Pilih paket di Tagihan supaya pengiriman tidak berhenti.
+                </p>
+              )}
+
+              <ul className="mt-4 space-y-2 text-sm">
+                {[
+                  { done: connectedSessions > 0, label: "Sambungkan perangkat WhatsApp lewat QR", href: "/dashboard/sessions" },
+                  { done: autoReplyCount > 0, label: "Buat aturan Balasan Otomatis pertama", href: "/dashboard/autoreply" },
+                  { done: usageView.messagesUsed > 0, label: "Kirim pesan pertama", href: "/dashboard/broadcast" },
+                ].map((step) => (
+                  <li key={step.label}>
+                    <Link href={step.href} className="flex min-h-11 items-center gap-2.5 rounded-md px-2 py-1.5 transition-colors hover:bg-[var(--pp-mint)]">
+                      {step.done ? (
+                        <CheckCircle2 size={18} className="flex-shrink-0 text-[var(--pp-ink)]" aria-hidden="true" />
+                      ) : (
+                        <Circle size={18} className="flex-shrink-0 text-muted-foreground" aria-hidden="true" />
+                      )}
+                      <span className={step.done ? "text-muted-foreground line-through" : "font-semibold"}>
+                        {step.label}
+                      </span>
+                      <span className="sr-only">{step.done ? "(sudah)" : "(belum)"}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
+        </section>
+      )}
 
       <section aria-labelledby="quick-title">
         <div className="mb-3 flex items-end justify-between gap-4"><div><h2 id="quick-title" className="pp-section-title">Akses cepat</h2><p className="mt-1 text-sm text-muted-foreground">Mulai pekerjaan utama tanpa mencari menu.</p></div></div>
