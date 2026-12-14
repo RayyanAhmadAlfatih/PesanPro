@@ -36,7 +36,7 @@ Tidak ada harga lama yang boleh tersisa di situs, blog, meta description, atau m
 | --- | --- | --- |
 | Trial | "Uji coba 1 minggu segera hadir" | **Dihapus.** Tidak ada trial, paket gratis, atau lifetime. |
 | Perangkat Pro | 10 sesi | **5 perangkat** |
-| Batas upload | Tidak dirinci | **50/75/100 MB per file** |
+| Batas upload | Tidak dirinci | **100 MB gambar / 64 MB video / 500 MB dokumen per file, sama untuk semua paket** |
 | Storage | Tidak dirinci | **1/5/20 GB** |
 | Penerima per broadcast | Tidak dirinci | **500/1.500/3.000** |
 | Kunci API | Tidak dirinci | **2/5/10** |
