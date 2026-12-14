@@ -83,6 +83,9 @@ export async function reviewPaymentVerificationInTransaction(
     reviewNote: string;
     reviewerEmail: string;
     reviewedAt: Date;
+    // Temuan audit 13 Des 2026 (#77): bukti hanya dihapus kalau admin
+    // mencentangnya per kasus. Default false supaya pemanggil lama tetap aman.
+    deleteProof?: boolean;
   },
 ) {
   const claimed = await tx.paymentVerification.updateMany({
@@ -108,7 +111,7 @@ export async function reviewPaymentVerificationInTransaction(
     const subscription = input.status === "APPROVED"
       ? await tx.subscription.findUnique({ where: { userId: existing.userId } })
       : null;
-    return { verification: existing, subscription, idempotent: true };
+    return { verification: existing, subscription, idempotent: true, deletedProofStoragePath: null };
   }
 
   const verification = await tx.paymentVerification.findUnique({
@@ -121,6 +124,28 @@ export async function reviewPaymentVerificationInTransaction(
   if (!verification) {
     throw new PaymentVerificationReviewError("PAYMENT_NOT_PENDING", "Payment verification not found after review");
   }
+  // Bukti dihapus di dalam transaksi yang sama dengan keputusan review, supaya
+  // URL/API bukti berhenti melayani file tepat saat status berubah. File fisik
+  // baru dihapus setelah transaksi commit (lihat route): kegagalan hapus file
+  // tidak boleh membatalkan keputusan pembayaran yang sudah sah.
+  const deletedProofStoragePath = input.deleteProof ? verification.proofStoragePath ?? null : null;
+  if (input.deleteProof) {
+    await tx.paymentVerification.update({
+      where: { id: verification.id },
+      data: {
+        proofUrl: null,
+        proofStoragePath: null,
+        proofMimeType: null,
+        proofSizeBytes: null,
+        proofChecksumSha256: null,
+      },
+    });
+    verification.proofUrl = null;
+    verification.proofStoragePath = null;
+    verification.proofMimeType = null;
+    verification.proofSizeBytes = null;
+    verification.proofChecksumSha256 = null;
+  }
   if (input.status !== "APPROVED") {
     // Pembayaran ditolak/dibatalkan: kunci kuota promo dikembalikan supaya
     // voucher bisa dipakai lagi.
@@ -128,7 +153,7 @@ export async function reviewPaymentVerificationInTransaction(
       where: { paymentVerificationId: verification.id, status: "RESERVED" },
       data: { status: "RELEASED" },
     });
-    return { verification, subscription: null, idempotent: false };
+    return { verification, subscription: null, idempotent: false, deletedProofStoragePath };
   }
   if (verification.user.role !== "USER") {
     throw new PaymentVerificationReviewError("PAYMENT_USER_INVALID", "Payment owner is not an active customer account");
@@ -227,7 +252,7 @@ export async function reviewPaymentVerificationInTransaction(
     approvedAt: input.reviewedAt,
     activeUntil: period.endsAt,
   });
-  return { verification, subscription, idempotent: false };
+  return { verification, subscription, idempotent: false, deletedProofStoragePath };
 }
 
 /**

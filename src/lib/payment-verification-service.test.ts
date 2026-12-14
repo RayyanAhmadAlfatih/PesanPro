@@ -14,6 +14,11 @@ function client(billingCycle: "MONTHLY" | "YEARLY" = "MONTHLY") {
     currency: "IDR",
     reference: "BANK-001",
     status: "APPROVED",
+    proofUrl: "/api/payment-verifications/payment-1/proof",
+    proofStoragePath: "payment-proofs/user-1/payment-1.png",
+    proofMimeType: "image/png",
+    proofSizeBytes: BigInt(2048),
+    proofChecksumSha256: "checksum",
     plan: {
       id: "plan-pro",
       name: "Pro",
@@ -26,6 +31,7 @@ function client(billingCycle: "MONTHLY" | "YEARLY" = "MONTHLY") {
     paymentVerification: {
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       findUnique: vi.fn().mockResolvedValue(verification),
+      update: vi.fn().mockResolvedValue(verification),
     },
     subscription: {
       upsert: vi.fn().mockResolvedValue({ id: "subscription-1", userId: "user-1", planId: "plan-pro", status: "ACTIVE" }),
@@ -283,6 +289,49 @@ describe("manual payment verification", () => {
       reviewerEmail: "admin@example.com",
       reviewedAt,
     })).rejects.toMatchObject({ code: "PAYMENT_NOT_PENDING" });
+  });
+
+  it("menghapus bukti di dalam transaksi hanya saat checkbox dicentang (#77)", async () => {
+    const tx = client();
+
+    const result = await reviewPaymentVerificationInTransaction(tx as never, {
+      verificationId: "payment-1",
+      status: "APPROVED",
+      reviewNote: "Transfer verified",
+      reviewerEmail: "admin@example.com",
+      reviewedAt,
+      deleteProof: true,
+    });
+
+    expect(tx.paymentVerification.update).toHaveBeenCalledWith({
+      where: { id: "payment-1" },
+      data: {
+        proofUrl: null,
+        proofStoragePath: null,
+        proofMimeType: null,
+        proofSizeBytes: null,
+        proofChecksumSha256: null,
+      },
+    });
+    expect(result.deletedProofStoragePath).toBe("payment-proofs/user-1/payment-1.png");
+    expect(result.verification.proofUrl).toBeNull();
+    expect(result.verification.proofStoragePath).toBeNull();
+  });
+
+  it("menyimpan bukti saat checkbox tidak dicentang (#77)", async () => {
+    const tx = client();
+
+    const result = await reviewPaymentVerificationInTransaction(tx as never, {
+      verificationId: "payment-1",
+      status: "REJECTED",
+      reviewNote: "Reference not found",
+      reviewerEmail: "admin@example.com",
+      reviewedAt,
+    });
+
+    expect(tx.paymentVerification.update).not.toHaveBeenCalled();
+    expect(result.deletedProofStoragePath).toBeNull();
+    expect(result.verification.proofUrl).toBe("/api/payment-verifications/payment-1/proof");
   });
 });
 
