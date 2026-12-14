@@ -122,6 +122,7 @@ schedule-reminder-2026-11-01
 
 | Paket | Permintaan API per menit |
 | --- | --- |
+| Trial | 15 |
 | Starter | 30 |
 | Bisnis | 60 |
 | Pro | 150 |
