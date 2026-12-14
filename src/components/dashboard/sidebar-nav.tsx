@@ -5,20 +5,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { ChevronDown, PanelLeftClose, PanelLeft } from "lucide-react";
-import {
-    LayoutDashboard,
-    Users,
-    Settings,
-    QrCode,
-    CalendarClock,
-    Bell,
-    BellRing,
-    Megaphone,
-    MessageCircleReply,
-    CreditCard,
-    BadgeDollarSign,
-    LifeBuoy,
-} from "lucide-react";
 import { useSidebar } from "./sidebar-context";
 import {
     Tooltip,
@@ -27,54 +13,7 @@ import {
     TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { canAccessDashboardPath } from "@/lib/access-policy";
-
-interface NavGroup {
-    label: string;
-    items: NavItem[];
-}
-
-interface NavItem {
-    href: string;
-    label: string;
-    icon: React.ElementType;
-    external?: boolean;
-}
-
-const navGroups: NavGroup[] = [
-    {
-        label: "Main",
-        items: [
-            { href: "/dashboard", label: "Ringkasan", icon: LayoutDashboard },
-            { href: "/dashboard/sessions", label: "Perangkat & QR", icon: QrCode },
-        ],
-    },
-    {
-        label: "Pengiriman",
-        items: [
-            { href: "/dashboard/broadcast", label: "Kirim Massal", icon: Megaphone },
-            { href: "/dashboard/autoreply", label: "Balasan Otomatis", icon: MessageCircleReply },
-            { href: "/dashboard/scheduler", label: "Jadwal Kirim", icon: CalendarClock },
-        ],
-    },
-    {
-        label: "Akun",
-        items: [
-            { href: "/dashboard/billing", label: "Tagihan", icon: CreditCard },
-            { href: "/dashboard/support", label: "Bantuan", icon: LifeBuoy },
-            { href: "/dashboard/security", label: "Pengaturan", icon: Settings },
-        ],
-    },
-    {
-        label: "Operasi",
-        items: [
-            { href: "/dashboard/users", label: "Pengguna", icon: Users },
-            { href: "/dashboard/superadmin", label: "SuperAdmin", icon: BadgeDollarSign },
-            { href: "/dashboard/settings", label: "Pengaturan aplikasi", icon: Settings },
-            { href: "/dashboard/notifications", label: "Kirim Pengumuman", icon: Bell },
-            { href: "/dashboard/announcements", label: "Pengumuman Pop-up", icon: BellRing },
-        ],
-    },
-];
+import { helpNavItem, navGroups, type NavItem } from "./nav-items";
 
 export function SidebarNav({ userRole: serverRole }: { userRole?: string | null }) {
     const pathname = usePathname();
@@ -174,6 +113,15 @@ export function SidebarNav({ userRole: serverRole }: { userRole?: string | null 
             </nav>
 
             <div className="border-t border-[var(--pp-line)] px-3 py-3">
+                {canAccessDashboardPath(userRole, helpNavItem.href) && (
+                    <div className="mb-1">
+                        <NavLink
+                            item={helpNavItem}
+                            active={isActive(helpNavItem.href)}
+                            isCollapsed={isCollapsed}
+                        />
+                    </div>
+                )}
                 <button
                     onClick={toggleCollapse}
                     className="flex min-h-10 w-full items-center justify-center gap-2 rounded-md px-3 py-2 text-xs font-semibold text-muted-foreground hover:bg-[var(--pp-mint)] hover:text-foreground"
