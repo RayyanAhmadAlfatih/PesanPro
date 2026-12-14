@@ -450,7 +450,7 @@ export default function BillingPage() {
   const usageMap = new Map(billing?.usage.map((item) => [item.feature, item]));
   const status = subscriptionStatus(billing);
   const losesTrial = losesRemainingTrialOnFirstPayment(
-    billing ? { status, plan: billing.plan, trialDenied: Boolean(billing.trialDeniedAt) } : null,
+    billing ? { status: billing.status, plan: billing.plan, trialDenied: Boolean(billing.trialDeniedAt) } : null,
   );
   const pendingPlan = billing?.plan.code === "PENDING";
   // Hanya akun berbayar yang sedang berjalan yang bisa memperpanjang paket yang
