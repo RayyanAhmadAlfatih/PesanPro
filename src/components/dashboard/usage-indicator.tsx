@@ -11,7 +11,8 @@ import { buildUsageView, type UsageView } from "@/lib/usage-view";
  * terlihat di sebelah jam, detailnya muncul saat diklik/diketuk.
  * Angka diambil dari /api/billing/summary, sumber yang sama dengan
  * halaman Tagihan, jadi tidak ada hitungan kedua yang bisa beda.
- * Paket tanpa batas (superadmin) tidak menampilkan indikator.
+ * Paket tanpa batas (superadmin) menampilkan jumlah pesan terpakai,
+ * bukan persen, karena persen dari tanpa batas tidak berarti.
  */
 export function UsageIndicator() {
     const [view, setView] = useState<UsageView | null>(null);
@@ -44,7 +45,8 @@ export function UsageIndicator() {
         };
     }, []);
 
-    if (!view || view.percent === null || view.messagesLimit === null) return null;
+    if (!view) return null;
+    const unlimited = view.percent === null || view.messagesLimit === null;
 
     const toneClass =
         view.tone === "danger"
@@ -58,11 +60,11 @@ export function UsageIndicator() {
             <PopoverTrigger asChild>
                 <button
                     type="button"
-                    aria-label={`Pemakaian pesan ${view.percent} persen. Lihat detail pemakaian`}
+                    aria-label={unlimited ? `Pesan terpakai ${view.messagesUsed}. Lihat detail pemakaian` : `Pemakaian pesan ${view.percent} persen. Lihat detail pemakaian`}
                     className={`flex min-h-11 items-center gap-1.5 rounded-md border px-2.5 text-xs font-bold transition-colors hover:bg-[var(--pp-mint)] ${toneClass}`}
                 >
                     <Gauge size={15} aria-hidden="true" />
-                    <span>{view.percent}%</span>
+                    <span>{unlimited ? `${view.messagesUsed.toLocaleString("id-ID")} pesan` : `${view.percent}%`}</span>
                 </button>
             </PopoverTrigger>
             <PopoverContent
@@ -76,8 +78,9 @@ export function UsageIndicator() {
                     <div className="flex items-center justify-between gap-3">
                         <dt className="text-muted-foreground">Pesan</dt>
                         <dd className="font-semibold">
-                            {view.messagesUsed.toLocaleString("id-ID")} dari{" "}
-                            {view.messagesLimit.toLocaleString("id-ID")} ({view.percent}%)
+                            {unlimited
+                                ? `${view.messagesUsed.toLocaleString("id-ID")} (tanpa batas)`
+                                : `${view.messagesUsed.toLocaleString("id-ID")} dari ${view.messagesLimit?.toLocaleString("id-ID")} (${view.percent}%)`}
                         </dd>
                     </div>
                     <div className="flex items-center justify-between gap-3">
@@ -103,10 +106,11 @@ export function UsageIndicator() {
                         </div>
                     )}
                 </dl>
+                {!unlimited && (
                 <div
                     className="mt-3 h-2 overflow-hidden rounded-full border border-[var(--pp-line)] bg-[var(--pp-white)]"
                     role="progressbar"
-                    aria-valuenow={view.percent}
+                    aria-valuenow={view.percent ?? 0}
                     aria-valuemin={0}
                     aria-valuemax={100}
                     aria-label="Persentase pesan terpakai"
@@ -116,7 +120,8 @@ export function UsageIndicator() {
                         style={{ width: `${view.percent}%` }}
                     />
                 </div>
-                {view.tone !== "normal" && (
+                )}
+                {!unlimited && view.tone !== "normal" && (
                     <p
                         role="alert"
                         className={`mt-3 rounded-md border px-3 py-2 text-sm font-semibold ${
@@ -126,7 +131,7 @@ export function UsageIndicator() {
                         }`}
                     >
                         Kuota pesan hampir habis. Sisa{" "}
-                        {Math.max(0, view.messagesLimit - view.messagesUsed).toLocaleString("id-ID")}{" "}
+                        {Math.max(0, (view.messagesLimit ?? 0) - view.messagesUsed).toLocaleString("id-ID")}{" "}
                         pesan. Perpanjang atau naikkan paket di Tagihan supaya pengiriman tidak
                         berhenti.
                     </p>
