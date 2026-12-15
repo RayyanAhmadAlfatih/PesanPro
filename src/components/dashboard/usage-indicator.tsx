@@ -77,7 +77,7 @@ export function UsageIndicator() {
                         <dt className="text-muted-foreground">Pesan</dt>
                         <dd className="font-semibold">
                             {view.messagesUsed.toLocaleString("id-ID")} dari{" "}
-                            {view.messagesLimit.toLocaleString("id-ID")}
+                            {view.messagesLimit.toLocaleString("id-ID")} ({view.percent}%)
                         </dd>
                     </div>
                     <div className="flex items-center justify-between gap-3">
@@ -116,6 +116,21 @@ export function UsageIndicator() {
                         style={{ width: `${view.percent}%` }}
                     />
                 </div>
+                {view.tone !== "normal" && (
+                    <p
+                        role="alert"
+                        className={`mt-3 rounded-md border px-3 py-2 text-sm font-semibold ${
+                            view.tone === "danger"
+                                ? "border-[var(--pp-danger)] bg-[var(--pp-danger)] text-white"
+                                : "border-[var(--pp-ink)] bg-[var(--pp-highlight)] text-[var(--pp-ink)]"
+                        }`}
+                    >
+                        Kuota pesan hampir habis. Sisa{" "}
+                        {Math.max(0, view.messagesLimit - view.messagesUsed).toLocaleString("id-ID")}{" "}
+                        pesan. Perpanjang atau naikkan paket di Tagihan supaya pengiriman tidak
+                        berhenti.
+                    </p>
+                )}
                 <Link
                     href="/dashboard/billing"
                     className="mt-4 flex min-h-11 items-center justify-center rounded-md border border-[var(--pp-ink)] bg-[var(--pp-ink)] px-3 text-sm font-bold text-white transition-colors hover:opacity-90"

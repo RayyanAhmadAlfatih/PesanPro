@@ -139,7 +139,7 @@ export default async function DashboardPage() {
                 <span className="inline-flex rounded-full border border-[var(--pp-ink)] bg-[var(--pp-highlight)] px-2.5 py-1 text-xs font-bold">
                   {usageView.messagesUsed.toLocaleString("id-ID")}
                   {usageView.messagesLimit !== null
-                    ? ` dari ${usageView.messagesLimit.toLocaleString("id-ID")} pesan`
+                    ? ` dari ${usageView.messagesLimit.toLocaleString("id-ID")} pesan${usageView.percent !== null ? ` (${usageView.percent}%)` : ""}`
                     : " pesan terpakai"}
                 </span>
               </div>
