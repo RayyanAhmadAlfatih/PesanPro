@@ -25,6 +25,29 @@ describe("usage view (#76)", () => {
     expect(view.showTrialWarning).toBe(false);
   });
 
+  it("only counts a sent message for the checklist when it left reserved", () => {
+    const queued = buildUsageView({
+      status: "TRIAL",
+      planCode: "TRIAL",
+      trialEndsAt: "2026-12-28T00:00:00.000Z",
+      entitlements,
+      usage: [{ feature: "MESSAGES_MONTHLY", consumed: "0", reserved: "3" }],
+      now: new Date("2026-12-14T12:00:00.000Z"),
+    });
+    expect(queued.messagesUsed).toBe(3);
+    expect(queued.messagesSent).toBe(0);
+
+    const sent = buildUsageView({
+      status: "TRIAL",
+      planCode: "TRIAL",
+      trialEndsAt: "2026-12-28T00:00:00.000Z",
+      entitlements,
+      usage: [{ feature: "MESSAGES_MONTHLY", consumed: "2", reserved: "1" }],
+      now: new Date("2026-12-14T12:00:00.000Z"),
+    });
+    expect(sent.messagesSent).toBe(2);
+  });
+
   it("warns trial users at <=3 days left or >80% used", () => {
     const byDays = buildUsageView({
       status: "TRIAL",

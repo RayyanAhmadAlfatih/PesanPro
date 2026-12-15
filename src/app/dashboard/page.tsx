@@ -171,7 +171,7 @@ export default async function DashboardPage() {
                 {[
                   { done: connectedSessions > 0, label: "Sambungkan perangkat WhatsApp lewat QR", href: "/dashboard/sessions" },
                   { done: autoReplyCount > 0, label: "Buat aturan Balasan Otomatis pertama", href: "/dashboard/autoreply" },
-                  { done: usageView.messagesUsed > 0, label: "Kirim pesan pertama", href: "/dashboard/broadcast" },
+                  { done: usageView.messagesSent > 0, label: "Kirim pesan pertama", href: "/dashboard/broadcast" },
                 ].map((step) => (
                   <li key={step.label}>
                     <Link href={step.href} className="flex min-h-11 items-center gap-2.5 rounded-md px-2 py-1.5 transition-colors hover:bg-[var(--pp-mint)]">

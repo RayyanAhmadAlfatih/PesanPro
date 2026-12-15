@@ -21,7 +21,10 @@ export type UsageTone = "normal" | "warning" | "danger";
 
 export interface UsageView {
   isTrial: boolean;
+  /** consumed + reserved: kuota yang sudah terpakai atau sedang dipegang antrean. */
   messagesUsed: number;
+  /** consumed saja: pesan yang benar-benar sudah terkirim, untuk checklist. */
+  messagesSent: number;
   messagesLimit: number | null;
   broadcastsUsed: number;
   broadcastsLimit: number | null;
@@ -56,6 +59,12 @@ export function usedFor(usage: UsageCounter[], feature: string): number {
   return (toNumber(item.consumed) ?? 0) + (toNumber(item.reserved) ?? 0);
 }
 
+export function consumedFor(usage: UsageCounter[], feature: string): number {
+  const item = usage.find((entry) => entry.feature === feature);
+  if (!item) return 0;
+  return toNumber(item.consumed) ?? 0;
+}
+
 export function usagePercent(used: number, limit: number | null): number | null {
   if (limit === null || limit <= 0) return null;
   return Math.min(100, Math.round((used / limit) * 100));
@@ -88,6 +97,7 @@ export function buildUsageView(input: {
 }): UsageView {
   const isTrial = input.planCode === "TRIAL" && input.status === "TRIAL";
   const messagesUsed = usedFor(input.usage, "MESSAGES_MONTHLY");
+  const messagesSent = consumedFor(input.usage, "MESSAGES_MONTHLY");
   const messagesLimit = entitlementLimit(input.entitlements, "MESSAGES_MONTHLY");
   const percent = usagePercent(messagesUsed, messagesLimit);
   // Warna/peringatan pakai angka asli, bukan yang dibulatkan:
@@ -103,6 +113,7 @@ export function buildUsageView(input: {
   return {
     isTrial,
     messagesUsed,
+    messagesSent,
     messagesLimit,
     broadcastsUsed: usedFor(input.usage, "BROADCASTS_MONTHLY"),
     broadcastsLimit: entitlementLimit(input.entitlements, "BROADCASTS_MONTHLY"),
