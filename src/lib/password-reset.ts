@@ -170,6 +170,21 @@ export async function requestPasswordReset(emailInput: string): Promise<Password
 export interface PasswordResetConsumeResult {
   success: boolean;
   userId?: string;
+  reason?: "invalid_token" | "password_reuse";
+}
+
+/**
+ * Cek read-only untuk halaman reset (#35): tautan yang sudah dipakai atau
+ * kedaluwarsa langsung ditampilkan sebagai tidak berlaku, tanpa user
+ * mengisi form dulu. Tidak menghanguskan token.
+ */
+export async function checkPasswordResetToken(secret: string): Promise<boolean> {
+  if (secret.length < 32 || secret.length > 256) return false;
+  const token = await prisma.passwordResetToken.findUnique({
+    where: { tokenHash: hashPasswordResetSecret(secret) },
+    select: { usedAt: true, expiresAt: true },
+  });
+  return Boolean(token && !token.usedAt && token.expiresAt > new Date());
 }
 
 export async function consumePasswordReset(secret: string, newPassword: string): Promise<PasswordResetConsumeResult> {
@@ -186,10 +201,20 @@ export async function consumePasswordReset(secret: string, newPassword: string):
   // whether the token existed, which is a cheap CPU-exhaustion vector.
   const candidate = await prisma.passwordResetToken.findUnique({
     where: { tokenHash },
-    select: { usedAt: true, expiresAt: true },
+    select: { usedAt: true, expiresAt: true, userId: true },
   });
   if (!candidate || candidate.usedAt || candidate.expiresAt <= now) {
-    return { success: false };
+    return { success: false, reason: "invalid_token" };
+  }
+
+  // Password baru yang sama persis dengan yang sekarang ditolak tanpa
+  // menghanguskan token (#36), supaya user bisa coba lagi dari tautan sama.
+  const currentUser = await prisma.user.findUnique({
+    where: { id: candidate.userId },
+    select: { password: true },
+  });
+  if (currentUser?.password && await bcrypt.compare(parsedPassword.data, currentUser.password)) {
+    return { success: false, reason: "password_reuse" };
   }
 
   const passwordHash = await bcrypt.hash(parsedPassword.data, 12);
