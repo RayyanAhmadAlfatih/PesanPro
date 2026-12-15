@@ -12,7 +12,7 @@ export const autoReplyWriteSchema = z.object({
   matchType: z.enum(["EXACT", "CONTAINS", "STARTS_WITH", "REGEX", "FALLBACK"]),
   response: z.string().trim().max(4096).optional(),
   mediaId: id.optional(),
-  triggerType: z.enum(["ALL", "GROUP", "PRIVATE"]).default("ALL"),
+  triggerType: z.enum(["ALL", "GROUP", "PRIVATE"]).default("PRIVATE"),
   priority: z.number().int().min(0).max(10_000).default(100),
   timezone: z.string().trim().min(1).max(100).default("Asia/Jakarta"),
   activeDays: z.array(z.number().int().min(1).max(7)).max(7).optional(),

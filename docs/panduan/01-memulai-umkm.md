@@ -1,212 +1,116 @@
 # 01 — Memulai untuk UMKM
 
-Panduan ini untuk pemilik usaha yang ingin memakai PesanPro lewat dashboard, tanpa menulis kode. Ikuti urutannya; setiap langkah harus selesai sebelum lanjut.
-
-> **Penting:** PesanPro tidak lagi punya paket trial gratis. Akun baru bisa masuk dashboard, tetapi **pengiriman, auto-reply, webhook, dan upload media terkunci** sampai paket dibayar dan pembayaran disetujui.
+Panduan ini membawa Anda dari belum punya akun sampai bisa mengirim pesan WhatsApp pertama lewat PesanPro, tanpa menulis kode. Anda mulai dari masa coba gratis 14 hari, jadi tidak perlu transfer apa pun dulu untuk mencoba. Ikuti langkahnya berurutan; semuanya bisa dilakukan sendiri dari dashboard di `https://pesanpro.kingofcoding.my.id`.
 
 ## Yang perlu disiapkan
 
-1. Email aktif yang bisa Anda buka.
-2. Nomor WhatsApp yang akan dipakai untuk usaha. Disarankan nomor khusus usaha, bukan nomor pribadi.
+1. Email aktif yang bisa Anda buka sekarang juga, karena kode pendaftaran dikirim ke email itu.
+2. Nomor WhatsApp usaha yang akan disambungkan. Disarankan nomor khusus usaha, bukan nomor pribadi.
 3. Ponsel dengan WhatsApp aktif untuk memindai QR.
-4. Bukti transfer pembayaran (JPG, PNG, WebP, atau PDF, maksimal 5 MB).
 
-## Langkah 1 — Daftar, pilih paket, dan bayar
-
-Pendaftaran dan pembayaran dilakukan sekaligus. Form daftar tidak bisa dikirim sebelum paket dipilih dan bukti transfer dilampirkan.
+## Langkah 1 — Daftar dan mulai masa coba gratis
 
 1. Buka `https://pesanpro.kingofcoding.my.id/auth/register`.
-2. Isi nama lengkap, email, kata sandi, dan ulangi kata sandi.
-3. Kata sandi minimal 10 karakter dan harus mengandung huruf besar, huruf kecil, dan angka.
-4. Pilih paket:
-   - **Starter** — 1 perangkat, 3.000 pesan/bulan.
-   - **Bisnis** — 3 perangkat, 12.000 pesan/bulan.
-   - **Pro** — 5 perangkat, 40.000 pesan/bulan.
-5. Pilih periode **1 bulan** atau **12 bulan**. Harga tahunan = 10× harga bulanan, jadi Anda membayar 10 bulan untuk 12 bulan pemakaian.
-6. Rekening tujuan tampil otomatis di halaman daftar. Transfer **tepat sebesar nominal** yang tertera ke rekening itu.
-7. Isi nama pengirim atau kode referensi, misalnya nama yang muncul di mutasi bank.
-8. Unggah bukti transfer (JPG, PNG, WebP, atau PDF, maksimal 5 MB).
-9. Klik **Buat akun dan kirim bukti bayar**.
+2. Isi nama, alamat email, dan nomor WhatsApp Anda. Nomor WhatsApp wajib diisi.
+3. Klik tombol kirim kode. PesanPro mengirim kode 6 angka ke email Anda.
+4. Buka email Anda, lalu masukkan kode 6 angka itu ke form pendaftaran. Kode berlaku 10 menit. Kalau belum datang, periksa folder spam, lalu minta kode baru setelah jeda 60 detik.
+5. Buat kata sandi minimal 10 karakter, berisi huruf besar, huruf kecil, dan angka. Ulangi kata sandi yang sama di kolom berikutnya.
+6. Pilih mulai masa coba gratis, lalu selesaikan pendaftaran.
 
-Kalau rekening tujuan tidak muncul, admin belum mengisi data pembayaran. Hubungi admin sebelum transfer.
+Sesudah itu akun Anda langsung masuk masa coba dengan batas berikut:
 
-## Langkah 2 — Tunggu persetujuan
+| Fasilitas masa coba | Batas |
+| --- | --- |
+| Lama masa coba | 14 hari |
+| Pesan | 500 pesan |
+| Perangkat WhatsApp | 1 perangkat |
+| Balasan Otomatis | 10 aturan |
+| Broadcast | 4 kali, maksimal 50 penerima per broadcast |
 
-Admin memeriksa bukti transfer. Setelah disetujui:
+Satu nomor WhatsApp hanya bisa memakai masa coba satu kali. Kalau nomor yang Anda sambungkan sudah pernah memakai masa coba, akun terkunci dan Anda diarahkan ke menu **Tagihan** untuk memilih paket berbayar.
 
-- Status paket berubah dari **Belum aktif** menjadi **ACTIVE**.
-- Hak paket langsung berlaku.
-- Anda menerima email konfirmasi pembayaran.
-- Masuk dengan email dan kata sandi yang Anda daftarkan.
+## Langkah 2 — Kenali dashboard
 
-Kalau akun sudah terlanjur dibuat tetapi pembayaran belum dikirim, buka menu **Tagihan** dan kirim bukti dari sana.
+Sesudah masuk, menu di sisi kiri dashboard adalah:
 
-> **Belum tahu paket mana?** Mulai dari Starter kalau hanya satu nomor dan volume pesan di bawah 3.000/bulan. Naik ke Bisnis kalau butuh 2–3 nomor atau broadcast lebih sering. Batas tiap paket (nomor, pesan, ukuran file, penyimpanan) tampil di halaman pendaftaran dan halaman Tagihan di dashboard.
+1. **Ringkasan** — keadaan akun, sisa masa coba, dan pemakaian pesan Anda.
+2. **Perangkat & QR** — menyambungkan nomor WhatsApp.
+3. **Kirim Massal** — mengirim satu pesan ke banyak nomor.
+4. **Balasan Otomatis** — balasan otomatis untuk pesan masuk.
+5. **Jadwal Kirim** — pesan yang dikirim pada waktu tertentu.
+6. **Antrian Pesan** — status setiap pesan keluar.
+7. **Integrasi** — menghubungkan PesanPro ke website atau aplikasi lain.
+8. **Tagihan** — paket, sisa kuota, dan pembayaran.
+9. **Pengaturan** — termasuk mengganti kata sandi.
+10. **Bantuan** — selalu ada di bawah menu, untuk bertanya ke admin.
 
-## Masuk dengan Email OTP (kode sekali pakai)
+Di bagian atas dashboard ada indikator persen pemakaian pesan. Klik indikator itu untuk melihat rincian: pesan terpakai, perangkat, broadcast, dan sisa waktu. Kalau pemakaian lewat 80 persen, indikator berubah kuning dan muncul peringatan kuota hampir habis. Di atas 95 persen warnanya merah.
 
-Selain email dan kata sandi, halaman **Masuk** menyediakan tab **Email OTP**. OTP (one-time password) adalah kode angka sekali pakai yang dikirim ke email Anda, jadi Anda bisa masuk tanpa mengetik kata sandi. Ini bukan kode verifikasi pendaftaran dan bukan kode pairing WhatsApp.
-
-Cara pakainya: buka `https://pesanpro.kingofcoding.my.id/auth/login`, pilih tab **Email OTP**, isi alamat email akun, klik **Kirim kode ke email**, lalu masukkan 6 angka yang masuk ke kotak masuk Anda dan klik **Masuk**.
-
-| Perilaku OTP | Yang berlaku | Rujukan kode |
-| --- | --- | --- |
-| Tab **Email OTP** di halaman masuk | Tab kedua di halaman login, di sebelah **Email dan kata sandi** | `src/app/auth/login/page.tsx` (`TabsTrigger value="otp"`, komponen `OtpPanel`); provider `email-otp` di `src/lib/auth.ts` |
-| Lama berlaku kode OTP | **10 menit** sejak kode dibuat | `src/lib/otp-policy.ts` (`OTP_TTL_MS`), `src/lib/otp-service.ts` (`expiresAt`), `src/lib/otp-email.ts` (isi email) |
-| Kode OTP sekali pakai | **Ya.** Kode yang berhasil dipakai langsung ditandai terpakai, dan meminta kode baru menonaktifkan kode lama | `src/lib/otp-service.ts` (`verifyLoginOtp`, `requestLoginOtp`), `src/lib/otp-policy.ts` (`isOtpChallengeActive`) |
-| Bentuk kode OTP | **6 digit angka**, maksimal **3 kali** percobaan salah per kode | `src/lib/otp-policy.ts` (`OTP_CODE_LENGTH`, `OTP_MAX_ATTEMPTS`), `src/lib/otp-input.ts` |
-| Cooldown kirim ulang OTP | **60 detik** antar permintaan kode; selama menunggu, tombol kirim ulang menampilkan hitung mundur dan tidak bisa diklik | `src/lib/otp-policy.ts` (`OTP_RESEND_COOLDOWN_MS`, `otpResendWaitMs`), `src/app/api/auth/otp/request/route.ts`, `src/app/auth/login/page.tsx` (hitung mundur) |
-| Pesan error login yang generik (tab kata sandi maupun tab OTP) | Di tab kata sandi, email tidak terdaftar dan kata sandi sama-sama memunculkan **"Invalid email or password"**, tanpa petunjuk mana yang salah. Di tab Email OTP, pesan kegagalan OTP juga tidak pernah menyebut apakah alamat email terdaftar | `src/lib/auth.ts` (`authorize` mengembalikan `null` untuk semua kegagalan), `src/app/auth/login/page.tsx` (`setError("Invalid email or password")` dan peta `OTP_ERROR_MESSAGES`) |
-| Anti-enumerasi pada permintaan OTP | Email yang **tidak terdaftar** (atau akun nonaktif) tetap dijawab sukses generik **"Code sent."** dengan status yang sama seperti email terdaftar. Server tidak pernah mengatakan "email tidak ditemukan" | `src/app/api/auth/otp/request/route.ts` (cabang `undeliverable`), `src/lib/otp-service.ts` (`reason: "undeliverable"`) |
-
-Karena anti-enumerasi di atas, layar tidak bisa memberi tahu apakah alamat yang Anda ketik benar-benar punya akun. Karena itu di layar permintaan **Email OTP** tertulis satu kalimat netral, bukan vonis untuk alamat Anda:
-
-> **Kalau email tidak terdaftar, kode tidak akan terkirim.**
-
-Kalimat yang sama juga tercantum di sini agar panduan dan tampilan konsisten. Kalau kode tak kunjung datang, periksa ejaan email dan folder spam, lalu minta kode baru setelah cooldown OTP selesai. Rujukan: `src/app/auth/login/page.tsx` (kalimat netral), `src/app/api/auth/otp/request/route.ts` (respons generik).
-
-Hal yang **BELUM TERVERIFIKASI** dari sisi agen (butuh lingkungan live / akun uji pemilik):
-
-- Apakah email OTP benar-benar sampai ke kotak masuk dan berapa lama waktu tempuhnya. Kode hanya dikirim kalau SMTP dikonfigurasi; kalau tidak, permintaan dijawab 503 "Email delivery is not configured" (`src/lib/otp-email.ts`, `src/app/api/auth/otp/request/route.ts`).
-- Perilaku klik nyata pada tab dan tombol OTP **di situs live**. Sesi verifikasi 5 November memakai pemicu JavaScript, bukan klik pointer, sehingga bukan bukti klik. Di salinan kerja lokal, klik pointer sungguhan sudah memunculkan kalimat netral di atas; setelah perubahan dirilis, pemilik/penguji perlu mengulang klik yang sama di situs live.
-- Pembatasan laju (rate limit 429) dan batas 3 percobaan secara live. Aturannya ada di `src/lib/otp-policy.ts` dan `src/lib/otp-service.ts`.
-
-## Langkah 3 — Hubungkan WhatsApp
+## Langkah 3 — Sambungkan WhatsApp
 
 1. Buka menu **Perangkat & QR**.
-2. Pada kartu **Create New Session**, isi **Session Name** dengan nama yang mudah dikenali, misalnya `CS Utama` atau `Toko Bandung`.
-3. **Custom Session ID (Optional)** boleh dikosongkan. Kalau diisi, hanya boleh huruf, angka, tanda hubung, dan garis bawah.
-4. Klik **Create Session**.
-5. Buka perangkat itu lewat tombol **Manage**.
-6. Di halaman perangkat, pilih metode koneksi:
-   - **QR** — pindai dengan WhatsApp di ponsel.
-   - **Pairing code** — masukkan kode di WhatsApp.
-7. Untuk QR:
-   1. Di ponsel, buka **WhatsApp → Pengaturan → Perangkat tertaut → Tautkan perangkat**.
-   2. Arahkan kamera ke QR di layar.
-   3. Tunggu sampai status berubah menjadi **CONNECTED**.
-8. Untuk pairing code:
-   1. Masukkan nomor dengan format `62...`, lalu minta kode.
-   2. Di ponsel, buka **Perangkat tertaut → Tautkan dengan nomor telepon**.
-   3. Masukkan kode yang tampil di halaman perangkat (bagian **Your Pairing Code**).
+2. Buat perangkat baru dan beri nama yang mudah dikenali, misalnya `CS Utama`.
+3. Buka perangkat itu, lalu tampilkan QR.
+4. Di ponsel, buka **WhatsApp → Pengaturan → Perangkat tertaut → Tautkan perangkat**.
+5. Arahkan kamera ponsel ke QR di layar komputer.
+6. Tunggu sampai status perangkat menjadi **Connected**. Artinya nomor Anda siap dipakai mengirim.
 
-Tombol di halaman perangkat: **Start Session**, **Restart Session**, dan **Logout**.
+Satu nomor hanya boleh disambungkan ke satu perangkat PesanPro. Jangan sambungkan nomor yang sama ke dua perangkat, karena WhatsApp akan memutus salah satunya.
 
-Status perangkat yang perlu Anda kenal:
-
-| Status | Arti | Tindakan |
-| --- | --- | --- |
-| `QR_REQUIRED` | Menunggu pindai QR | Buka halaman perangkat, pindai QR |
-| `PAIRING_REQUIRED` | Menunggu kode pairing | Masukkan kode di ponsel |
-| `CONNECTING` | Sedang menyambung | Tunggu 10–60 detik |
-| `CONNECTED` | Siap dipakai | Tidak ada |
-| `RECONNECTING` | Sambungan terputus, mencoba lagi | Tunggu; kalau lama, restart perangkat |
-| `DISCONNECTED` | Terputus | Klik **Start Session** atau **Restart Session** |
-| `LOGGED_OUT` | Sesi WhatsApp berakhir | Pindai QR ulang |
-| `STOPPED` | Dihentikan manual | Klik **Start Session** kalau ingin dipakai |
-| `FAILED` | Gagal permanen | Lihat pesan error, lalu hubungkan ulang |
-
-> **Satu nomor, satu perangkat.** Jangan menghubungkan nomor yang sama ke dua perangkat PesanPro. WhatsApp akan memutus salah satunya dan pesan bisa hilang.
+Kalau statusnya tidak kunjung Connected, tunggu satu menit, lalu muat ulang halaman. Kalau tetap gagal, buat ulang perangkatnya dan pindai QR yang baru. QR lama yang sudah kedaluwarsa tidak bisa dipakai lagi.
 
 ## Langkah 4 — Kirim pesan pertama
 
-Dashboard tidak memakai halaman chat. Untuk mengirim pesan, gunakan salah satu dari tiga jalur berikut.
-
-### A. Broadcast ke satu penerima (paling cepat)
-
 1. Buka menu **Kirim Massal**.
-2. Di tab **Buat**, isi **Nama broadcast**, misalnya `Tes kirim`.
-3. Masukkan nomor tujuan di kolom **Nomor tujuan**. Format yang diterima:
-   - `628123456789`
-   - `+62 812-3456-789`
-   - `0812-3456-789` (akan dinormalisasi)
-4. Tulis pesan di **Template pesan**. Contoh:
-   ```
-   Halo Kak, ini tes dari PesanPro. Terima kasih sudah mencoba layanan kami.
-   ```
-5. Atur **Delay minimum** dan **Delay maksimum** (detik). Untuk satu penerima, jeda tidak berpengaruh.
-6. Klik **Simpan & antrekan**.
-7. Buka **Antrian Pesan** untuk melihat status: `QUEUED` → `PROCESSING` → `SENT` → `DELIVERED` → `READ`.
+2. Pilih perangkat yang statusnya Connected.
+3. Masukkan satu nomor tujuan dulu untuk tes, sebaiknya nomor Anda sendiri. Format yang diterima: `628123456789`, `+62 812-3456-789`, atau `0812-3456-789`.
+4. Tulis pesan tes, misalnya: `Halo, ini tes dari PesanPro.`
+5. Klik **Simpan & antrekan**.
+6. Buka menu **Antrian Pesan** dan lihat statusnya berubah menjadi **SENT**. Artinya pesan sudah terkirim ke WhatsApp.
 
-### B. Pesan terjadwal
+Kalau pesan pertama berhasil, Anda sudah siap memakai PesanPro. Untuk mengirim ke banyak pelanggan, baca [02 — Broadcast](02-broadcast.md).
 
-1. Buka menu **Jadwal Kirim**.
-2. Isi penerima, teks, dan waktu kirim.
-3. Pilih zona waktu, biasanya `Asia/Jakarta`.
-4. Pilih **One time**.
-5. Klik **Schedule message**.
+## Langkah 5 — Pilih paket berbayar bila masa coba habis
 
-Cocok untuk pengingat, ucapan, atau pengumuman yang harus keluar pada jam tertentu.
+Kalau masa coba berakhir, Anda tetap bisa masuk dashboard, tetapi menu lain terkunci kecuali **Tagihan**, **Pengaturan**, dan **Bantuan**. Data Anda tidak hilang. Begitu pembayaran disetujui, akun langsung aktif lagi.
 
-### C. Lewat API
+| Paket | Harga | Pesan per bulan | Perangkat |
+| --- | --- | --- | --- |
+| Starter | Rp20.000 | 3.000 | 1 |
+| Bisnis | Rp49.000 | 12.000 | 3 |
+| Pro | Rp99.000 | 40.000 | 5 |
 
-Kalau Anda punya aplikasi atau ingin mengirim dari sistem lain, gunakan API. Contoh lengkap ada di [05 — API untuk developer](05-api-developer.md).
+Cara membayar:
 
-## Langkah 5 — Atur auto-reply
+1. Buka menu **Tagihan** dan pilih paket.
+2. Baca peringatan yang tampil. Kalau Anda membayar saat masa coba masih berjalan, sisa hari masa coba hangus dan masa paket berbayar mulai saat pembayaran disetujui.
+3. Transfer tepat sebesar nominal yang tertera ke rekening tujuan yang tampil di halaman itu. Nomor rekening hanya tampil sesudah Anda masuk akun; jangan transfer ke nomor dari sumber lain.
+4. Unggah bukti transfer di halaman Tagihan.
+5. Tunggu admin memeriksa. Sesudah disetujui, paket langsung aktif.
 
-Auto-reply membuat WhatsApp membalas otomatis saat pelanggan mengirim kata tertentu.
+## Contoh nyata
 
-Contoh paling sering dipakai:
+Toko kue Bu Sari mendaftar hari Senin, memasukkan kode dari email, lalu menyambungkan nomor toko. Ia mengirim tes ke nomornya sendiri dan statusnya SENT. Sesudah itu ia membuat aturan Balasan Otomatis: pelanggan yang menulis `harga` dibalas daftar harga, yang menulis `jam buka` dibalas jam operasional. Selama masa coba ia mengirim dua broadcast promo ke 40 pelanggan tetap. Di hari ke-12 indikator menunjukkan 82 persen, jadi ia memilih paket Starter sebelum masa coba habis supaya pengiriman tidak berhenti.
 
-| Pelanggan menulis | Balasan |
-| --- | --- |
-| `halo` | Sapaan dan jam operasional |
-| `harga` | Daftar harga |
-| `alamat` | Alamat toko dan link maps |
-| `jam buka` | Jam operasional |
-| (tidak cocok aturan apa pun) | Pesan fallback: "Ketik harga, alamat, atau jam buka." |
+## Kesalahan umum dan solusinya
 
-Langkah singkat:
+1. **Kode pendaftaran tidak datang.** Periksa folder spam dan pastikan alamat email tidak salah ketik. Tunggu 60 detik, lalu minta kode baru. Kode lama otomatis tidak berlaku.
+2. **Kode ditolak.** Kode hanya berlaku 10 menit dan maksimal 3 kali salah. Minta kode baru dan masukkan dengan teliti.
+3. **QR tidak bisa dipindai.** Perbesar tampilan layar, bersihkan kamera ponsel, dan pastikan QR yang dipindai adalah QR terbaru. QR berganti berkala.
+4. **Perangkat terputus.** Pastikan ponsel menyala dan terhubung internet. Buka **Perangkat & QR**, lalu mulai ulang perangkat itu. Kalau sesi berakhir, pindai QR ulang.
+5. **Pesan gagal terkirim.** Periksa status perangkat harus Connected, nomor tujuan benar dan aktif di WhatsApp, dan kuota pesan belum habis. Rinciannya ada di [12 — Menu Pengiriman](12-menu-pengiriman.md).
+6. **Akun terkunci sesudah masa coba.** Itu normal. Buka **Tagihan**, pilih paket, dan selesaikan pembayaran.
 
-1. Buka **Balasan Otomatis**.
-2. Pilih perangkat.
-3. Isi formulir **Buat rule aman**: kata kunci, **Match type**, dan **Balasan**.
-4. Klik **Buat rule**.
-5. Uji dengan kartu **Preview tanpa kirim** (tombol **Uji rule**) sebelum dipakai.
-6. Kirim pesan dari ponsel lain untuk memastikan balasan keluar.
+## Tanya jawab singkat
 
-Detail semua jenis aturan, prioritas, jadwal, dan contoh siap pakai ada di [03 — Auto-reply](03-auto-reply.md).
+**Apakah masa coba benar-benar gratis?**
+Ya. 14 hari, 500 pesan, 1 perangkat, tanpa transfer dulu.
 
-## Langkah 6 — Pantau pengiriman
+**Apakah isi pesan saya disimpan?**
+Isi pesan disimpan maksimal 30 hari untuk antrean dan riwayat pengiriman, lalu dihapus. File media yang Anda unggah dihapus maksimal 24 jam sesudah diunggah, kecuali masih dipakai pengiriman yang belum selesai.
 
-Menu **Antrian Pesan** menampilkan semua pesan keluar: dari API, broadcast, dan scheduler.
+**Bisakah ganti kata sandi sendiri?**
+Bisa, di menu **Pengaturan**. Kalau lupa kata sandi, pakai tautan lupa kata sandi di halaman masuk; tautan reset berlaku 30 menit.
 
-| Status | Arti | Tindakan |
-| --- | --- | --- |
-| `QUEUED` | Menunggu diproses | Tunggu |
-| `PROCESSING` | Sedang dikirim | Tunggu |
-| `SENT` | Sudah dikirim ke WhatsApp | Tidak ada |
-| `DELIVERED` | Sampai ke ponsel penerima | Tidak ada |
-| `READ` | Dibaca penerima | Tidak ada |
-| `FAILED` | Gagal | Perbaiki penyebabnya, lalu klik **Retry** |
-| `CANCELLED` | Dibatalkan | Tidak ada |
-
-Kalau banyak pesan `FAILED` dengan kode yang sama, periksa:
-
-Kalau banyak pesan `FAILED` dengan kode yang sama, periksa:
-
-1. Status perangkat masih `CONNECTED`.
-2. Nomor penerima valid dan aktif di WhatsApp.
-3. Kuota pesan paket belum habis.
-4. Nomor penerima tidak masuk daftar suppression.
-
-## Kebiasaan yang membuat akun tetap sehat
-
-1. **Hangatkan nomor baru.** Jangan langsung broadcast ke ratusan nomor dengan nomor yang baru dibuat. Kirim ke kontak sendiri dulu selama beberapa hari.
-2. **Pakai jeda wajar.** Jangan kirim 500 pesan dalam 1 menit. Gunakan jeda 10–20 detik seperti pengaturan awal.
-3. **Minta izin.** Broadcast hanya ke pelanggan yang setuju menerima pesan.
-4. **Sediakan cara berhenti.** Contoh: "Balas STOP untuk berhenti menerima promosi." Nomor yang membalas `STOP`, `UNSUBSCRIBE`, `BERHENTI`, atau `BATAL LANGGANAN` otomatis masuk daftar jangan kirim; Anda juga bisa menambahkannya manual di tab **Jangan kirim** pada menu **Kirim Massal**.
-5. **Jangan kirim pesan identik bertubi-tubi.** Gunakan spintax `{Halo|Hai}` agar variasi pesan lebih alami.
-6. **Pisahkan nomor CS dan nomor promosi.** Kalau satu nomor diblokir, layanan pelanggan tetap jalan.
-
-## Ringkasan alur
-
-```
-Daftar → Masuk → Pilih paket → Transfer → Unggah bukti
-   → Admin setujui → Hubungkan WhatsApp (QR) di Perangkat & QR
-   → Kirim lewat Kirim Massal / Jadwal Kirim / API
-   → Pantau di Antrian Pesan
-   → Atur Balasan Otomatis untuk pesan masuk
-```
-
-Kalau ada langkah yang macet, lihat [08 — Troubleshooting dan FAQ](08-troubleshooting-faq.md). Untuk bertanya langsung, buka menu **Bantuan** di dashboard dan chat admin lewat WhatsApp.
+**Nomor saya bisa diblokir WhatsApp?**
+Bisa, kalau mengirim pesan massal ke orang yang tidak setuju atau terlalu cepat. Kirim hanya ke pelanggan yang setuju, pakai jeda yang wajar, dan sediakan cara berhenti dengan membalas STOP.

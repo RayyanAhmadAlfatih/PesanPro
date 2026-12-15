@@ -146,13 +146,45 @@ describe("verifyRegistrationOtp", () => {
     const result = await verifyRegistrationOtp({ email: "baru@example.com", code: "123456", ip: "1.1.1.1", now: NOW });
 
     expect(result).toEqual({ ok: true });
-    expect(mocks.prisma.registrationOtp.updateMany).toHaveBeenCalledWith({
+    // Kesempatan diklaim atomik dulu, baru kode ditandai terverifikasi.
+    expect(mocks.prisma.registrationOtp.updateMany).toHaveBeenNthCalledWith(1, {
+      where: {
+        email: "baru@example.com",
+        verifiedAt: null,
+        consumedAt: null,
+        expiresAt: { gt: NOW },
+        attempts: { lt: 3 },
+      },
+      data: { attempts: { increment: 1 } },
+    });
+    expect(mocks.prisma.registrationOtp.updateMany).toHaveBeenNthCalledWith(2, {
       where: { email: "baru@example.com", verifiedAt: null, consumedAt: null, expiresAt: { gt: NOW } },
       data: { verifiedAt: NOW },
     });
   });
 
   it("menghitung kesempatan tersisa saat kode salah", async () => {
+    mocks.prisma.registrationOtp.findUnique
+      .mockResolvedValueOnce({
+        codeHash: hashOf("123456"),
+        attempts: 0,
+        expiresAt: new Date(NOW.getTime() + 600_000),
+        verifiedAt: null,
+        consumedAt: null,
+      })
+      .mockResolvedValueOnce({ attempts: 1 });
+    mocks.prisma.registrationOtp.updateMany.mockResolvedValue({ count: 1 });
+
+    const result = await verifyRegistrationOtp({ email: "baru@example.com", code: "999999", ip: "1.1.1.1", now: NOW });
+
+    expect(result).toEqual({ ok: false, reason: "wrong_code", attemptsRemaining: 2 });
+    expect(mocks.prisma.registrationOtp.update).not.toHaveBeenCalled();
+  });
+
+  it("menolak tebakan paralel yang gagal mengklaim kesempatan", async () => {
+    // Bacaan awal masih attempts 0, tetapi klaim atomik gagal karena tebakan
+    // paralel lain sudah menghabiskan kesempatan: kode benar pun ditolak
+    // sebelum dibandingkan.
     mocks.prisma.registrationOtp.findUnique.mockResolvedValue({
       codeHash: hashOf("123456"),
       attempts: 0,
@@ -160,11 +192,12 @@ describe("verifyRegistrationOtp", () => {
       verifiedAt: null,
       consumedAt: null,
     });
-    mocks.prisma.registrationOtp.update.mockResolvedValue({ attempts: 1 });
+    mocks.prisma.registrationOtp.updateMany.mockResolvedValue({ count: 0 });
 
-    const result = await verifyRegistrationOtp({ email: "baru@example.com", code: "999999", ip: "1.1.1.1", now: NOW });
+    const result = await verifyRegistrationOtp({ email: "baru@example.com", code: "123456", ip: "1.1.1.1", now: NOW });
 
-    expect(result).toEqual({ ok: false, reason: "wrong_code", attemptsRemaining: 2 });
+    expect(result).toEqual({ ok: false, reason: "attempts_exhausted", attemptsRemaining: 0 });
+    expect(mocks.prisma.registrationOtp.updateMany).toHaveBeenCalledTimes(1);
   });
 
   it("menolak kode yang sudah kedaluwarsa", async () => {

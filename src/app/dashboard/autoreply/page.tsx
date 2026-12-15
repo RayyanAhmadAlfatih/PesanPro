@@ -54,7 +54,7 @@ const emptyEditor: EditorState = {
   matchType: "EXACT",
   response: "",
   mediaId: "",
-  triggerType: "ALL",
+  triggerType: "PRIVATE",
   priority: "100",
   timezone: "Asia/Jakarta",
   activeDays: "",

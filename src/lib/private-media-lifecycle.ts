@@ -57,7 +57,7 @@ export async function lockPrivateMediaForUse(tx: PrivateMediaTransaction, tenant
   if (locked.count !== 1) throw new MessageJobError("MEDIA_NOT_FOUND", "Private media was not found", 404, false);
 }
 
-export async function purgeExpiredPrivateMedia(now = new Date(), batchSize = 100) {
+async function purgeExpiredPrivateMediaBatch(now: Date, batchSize: number) {
   const cutoff = scheduledMediaCutoff(now);
   const expired = await prisma.privateMedia.findMany({
     where: {
@@ -103,6 +103,24 @@ export async function purgeExpiredPrivateMedia(now = new Date(), batchSize = 100
       logger.error("Media", `Failed to delete expired private media ${claimed.id}; an orphan object may remain`, error);
     }
     deleted += 1;
+  }
+  return { deleted, found: expired.length };
+}
+
+// Janji zero-media: file terhapus maks 24 jam sesudah kedaluwarsa. Satu batch
+// 100/hari tidak mengejar backlog, jadi purge mengulang batch sampai habis
+// dengan cap 5.000 file per jalan; sisanya dikejar jalan berikutnya (tiap jam).
+export const PRIVATE_MEDIA_PURGE_MAX_PER_RUN = 5_000;
+
+export async function purgeExpiredPrivateMedia(now = new Date(), batchSize = 100) {
+  const size = Math.min(500, Math.max(1, batchSize));
+  let deleted = 0;
+  while (deleted < PRIVATE_MEDIA_PURGE_MAX_PER_RUN) {
+    const batch = await purgeExpiredPrivateMediaBatch(now, Math.min(size, PRIVATE_MEDIA_PURGE_MAX_PER_RUN - deleted));
+    deleted += batch.deleted;
+    // Batch tidak penuh = sudah habis. Batch penuh tapi nol terhapus =
+    // sisanya terproteksi referensi aktif; berhenti agar tidak berputar.
+    if (batch.found < size || batch.deleted === 0) break;
   }
   return { deleted };
 }

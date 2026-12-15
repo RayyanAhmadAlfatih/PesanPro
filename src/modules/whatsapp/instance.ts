@@ -148,7 +148,7 @@ export class WhatsAppInstance {
         });
         if (this.lastWebhookStatus === status) return;
         this.lastWebhookStatus = status;
-        void onConnectionUpdate(this.sessionId, status, qr ?? undefined);
+        void onConnectionUpdate(this.sessionId, status);
     }
 
     async handleConnectionUpdate(update: Partial<ConnectionState>) {

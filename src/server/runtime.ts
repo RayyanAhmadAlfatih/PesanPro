@@ -219,6 +219,19 @@ app.prepare().then(async () => {
   const dailyMaintenance = setInterval(runMaintenance, 86_400_000);
   dailyMaintenance.unref?.();
 
+  // Media kedaluwarsa dijanjikan terhapus maks 24 jam; purge harian membuat
+  // file bisa hidup ~48 jam. Purge khusus media jalan tiap jam (loop batch
+  // di dalam purgeExpiredPrivateMedia), maintenance lain tetap harian.
+  const hourlyMediaPurge = setInterval(() => {
+    void import("../lib/private-media-lifecycle")
+      .then(({ purgeExpiredPrivateMedia }) => purgeExpiredPrivateMedia())
+      .then((result) => {
+        if (result.deleted > 0) logger.info("Media", `Hourly expired-media purge deleted ${result.deleted} file(s)`);
+      })
+      .catch((error) => logger.error("Media", "Hourly expired-media purge failed", error));
+  }, 3_600_000);
+  hourlyMediaPurge.unref?.();
+
   // Pengingat paket berakhir H-3/H-1. Isinya idempoten lewat eventKey unik, jadi
   // interval yang sering tidak bisa mengirim pengingat yang sama dua kali;
   // jendela jamnya sendiri dijaga di runSubscriptionReminders().

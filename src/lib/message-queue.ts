@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { MessageJobStatus, Prisma, type MessageDeliveryEventType } from "@prisma/client";
 import { classifyMessageDispatchError } from "./message-job-errors";
 import { settleMessageQuota } from "./message-job-service";
-import { calculateMessageRetryDelay } from "./message-queue-policy";
+import { calculateMessageRetryDelay, MESSAGE_MAX_ATTEMPTS } from "./message-queue-policy";
 import { prisma } from "./prisma";
 import { logger } from "./logger";
 import { createWebhookOutboxEvent } from "./webhook-outbox";
@@ -126,7 +126,8 @@ export async function completeMessageJob(job: ClaimedMessageJob, whatsappMessage
 export async function failMessageJob(job: ClaimedMessageJob, error: unknown) {
   const safeError = classifyMessageDispatchError(error);
   const now = new Date();
-  const shouldRetry = safeError.retryable && job.attempts < job.maxAttempts;
+  const effectiveMaxAttempts = Math.max(job.maxAttempts, MESSAGE_MAX_ATTEMPTS);
+  const shouldRetry = safeError.retryable && job.attempts < effectiveMaxAttempts;
   const owned = await prisma.messageJob.findFirst({
     where: { id: job.id, status: "PROCESSING", lockedBy: job.claimToken },
     select: { id: true },
@@ -140,6 +141,7 @@ export async function failMessageJob(job: ClaimedMessageJob, error: unknown) {
       where: { id: job.id, status: "PROCESSING", lockedBy: job.claimToken },
       data: {
         status: shouldRetry ? "QUEUED" : "FAILED",
+        maxAttempts: effectiveMaxAttempts,
         availableAt,
         failedAt: shouldRetry ? null : now,
         deadLetteredAt: shouldRetry ? null : now,

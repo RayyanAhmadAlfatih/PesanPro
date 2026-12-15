@@ -154,13 +154,26 @@ export async function verifyLoginOtp(
   if (challenge.expiresAt.getTime() <= now.getTime()) return { ok: false, reason: "expired" };
   if (challenge.attempts >= OTP_MAX_ATTEMPTS) return { ok: false, reason: "attempts_exhausted" };
 
+  // Klaim satu kesempatan secara atomik SEBELUM membandingkan kode. Tanpa ini,
+  // banyak permintaan paralel membaca attempts yang sama dan semuanya sempat
+  // menebak sebelum ada yang menaikkan hitungan, jadi batas 3 bisa dilewati.
+  const claimed = await prisma.otpChallenge.updateMany({
+    where: {
+      id: challenge.id,
+      consumedAt: null,
+      expiresAt: { gt: now },
+      attempts: { lt: OTP_MAX_ATTEMPTS },
+    },
+    data: { attempts: { increment: 1 } },
+  });
+  if (claimed.count !== 1) return { ok: false, reason: "attempts_exhausted", attemptsRemaining: 0 };
+
   if (!verifyOtpCode(input.code, challenge.codeHash, getEnv().AUTH_SECRET)) {
-    const updated = await prisma.otpChallenge.update({
+    const current = await prisma.otpChallenge.findUnique({
       where: { id: challenge.id },
-      data: { attempts: { increment: 1 } },
       select: { attempts: true },
     });
-    const attemptsRemaining = otpAttemptsRemaining(updated.attempts);
+    const attemptsRemaining = otpAttemptsRemaining(current?.attempts ?? OTP_MAX_ATTEMPTS);
     await recordAudit({
       userId: challenge.userId,
       userEmail: challenge.email,
@@ -179,7 +192,7 @@ export async function verifyLoginOtp(
   }
 
   const consumed = await prisma.otpChallenge.updateMany({
-    where: { id: challenge.id, consumedAt: null, attempts: { lt: OTP_MAX_ATTEMPTS } },
+    where: { id: challenge.id, consumedAt: null },
     data: { consumedAt: now },
   });
   if (consumed.count !== 1) return { ok: false, reason: "no_challenge" };

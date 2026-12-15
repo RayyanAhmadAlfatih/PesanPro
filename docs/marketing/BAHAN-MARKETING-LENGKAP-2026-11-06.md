@@ -39,7 +39,7 @@ Sumber dicek pada 6 November 2026:
 | Skema tahunan                | 10x bulanan, setara bayar 10 bulan untuk 12 bulan (hemat 2 bulan)                                                                                                      | harga.md + aritmetika harga terverifikasi             | TERVERIFIKASI                         |
 | Perangkat                    | 1 / 3 / 5                                                                                                                                                              | Halaman daftar live + migrasi DB + panduan 09         | TERVERIFIKASI                         |
 | Pesan/bulan                  | 3.000 / 12.000 / 40.000                                                                                                                                                | Sama                                                  | TERVERIFIKASI                         |
-| Upload per file              | 50 / 75 / 100 MB                                                                                                                                                       | Sama                                                  | TERVERIFIKASI                         |
+| Upload per file              | 100 MB gambar / 64 MB video / 500 MB dokumen                                                                                                                          | Sama untuk semua paket                                | TERVERIFIKASI (media-upload-policy.ts) |
 | Penyimpanan media            | 1 / 5 / 20 GB                                                                                                                                                          | Sama                                                  | TERVERIFIKASI                         |
 | Broadcast/bulan              | 50 / 200 / 500                                                                                                                                                         | Migrasi DB + panduan 09                               | TERVERIFIKASI                         |
 | Penerima per batch broadcast | 500 / 1.500 / 3.000                                                                                                                                                    | Migrasi DB + panduan 09                               | TERVERIFIKASI                         |
@@ -56,7 +56,7 @@ Sumber dicek pada 6 November 2026:
 | Integrasi tanpa kode                                    | Contact Form 7, Google Forms, WooCommerce, WordPress form kustom (token `ppint_`)                                   | panduan 07                                                   | TERVERIFIKASI                                                    |
 | Sambungan AI                                            | Pesan masuk diteruskan lewat webhook ke ChatGPT/Claude, balasan dikirim kembali; ada panduan Bahasa Indonesia       | panduan 06 + blog di docs/marketing + brief pemilik          | TERVERIFIKASI (framing: lewat webhook, bukan tombol sekali klik) |
 | Dokumentasi                                             | Bahasa Indonesia, ada panduan UMKM sampai API developer                                                             | docs/panduan                                                 | TERVERIFIKASI                                                    |
-| Batas WhatsApp                                          | Video 16 MB, dokumen 100 MB, gambar dan audio 16 MB                                                                 | harga.md                                                     | TERVERIFIKASI                                                    |
+| Batas upload                                             | 100 MB gambar, 64 MB video, 100 MB audio, 500 MB dokumen; sama untuk semua paket                                   | media-upload-policy.ts                                       | TERVERIFIKASI                                                    |
 | Kecepatan mulai                                         | "Hitungan menit"; target 5 menit ada di panduan mulai cepat, dihitung setelah akun aktif                            | mulai-cepat.md + PERUBAHAN (klaim "5 menit" di hero dicabut) | TERVERIFIKASI dengan framing terbatas                            |
 | Dukungan                                                | Satu kanal WhatsApp admin lewat halaman Bantuan; tidak ada SLA per paket                                            | PERUBAHAN-VS-MATERI-LAMA                                     | TERVERIFIKASI                                                    |
 | Kompres video otomatis                                  | Tidak terverifikasi; klaim sudah dihapus dari materi                                                                | PERUBAHAN-VS-MATERI-LAMA                                     | DILARANG DIPAKAI                                                 |
@@ -122,9 +122,9 @@ Pengecualian ditandai [DRAF] di tempatnya.
 
 Isi per paket:
 
-- **Starter:** 1 nomor WhatsApp, 3.000 pesan per bulan, 50 broadcast per bulan, upload file maksimal 50 MB, penyimpanan media 1 GB.
-- **Bisnis:** 3 nomor WhatsApp, 12.000 pesan per bulan, 200 broadcast per bulan, upload file maksimal 75 MB, penyimpanan media 5 GB.
-- **Pro:** 5 nomor WhatsApp, 40.000 pesan per bulan, auto-reply tanpa batas, upload file maksimal 100 MB, penyimpanan media 20 GB.
+- **Starter:** 1 nomor WhatsApp, 3.000 pesan per bulan, 50 broadcast per bulan, upload file maksimal 100 MB gambar / 64 MB video / 500 MB dokumen, penyimpanan media 1 GB.
+- **Bisnis:** 3 nomor WhatsApp, 12.000 pesan per bulan, 200 broadcast per bulan, upload file maksimal 100 MB gambar / 64 MB video / 500 MB dokumen, penyimpanan media 5 GB.
+- **Pro:** 5 nomor WhatsApp, 40.000 pesan per bulan, auto-reply tanpa batas, upload file maksimal 100 MB gambar / 64 MB video / 500 MB dokumen, penyimpanan media 20 GB.
 
 Catatan di bawah tabel:
 
@@ -196,7 +196,7 @@ Hashtag: #BroadcastWhatsApp #OptIn #PemasaranWA
 
 **5**
 Hook: Mulai Rp20.000 per bulan.
-Isi: Paket Starter: satu nomor WhatsApp, 3.000 pesan per bulan, upload file sampai 50 MB. Semua paket fiturnya sama, bedanya hanya batas pemakaian. Bayar bulanan atau tahunan; tahunan setara 10 bulan untuk 12 bulan pemakaian. Rekening dan langkahnya tampil jelas di halaman daftar.
+Isi: Paket Starter: satu nomor WhatsApp, 3.000 pesan per bulan, upload file sampai 100 MB gambar, 64 MB video, dan 500 MB dokumen. Semua paket fiturnya sama, bedanya hanya batas pemakaian. Bayar bulanan atau tahunan; tahunan setara 10 bulan untuk 12 bulan pemakaian. Rekening dan langkahnya tampil jelas di halaman daftar.
 CTA: Lihat perbandingan paket, link di bio.
 Hashtag: #HargaTransparan #WhatsAppGateway #BisnisKecil
 
@@ -381,7 +381,7 @@ Soal "jeda minimum 5 detik": itu jeda wajib antar pesan dalam satu broadcast. Bi
 | Webhook (2/5/15) | Jumlah alamat server yang bisa menerima pemberitahuan otomatis dari PesanPro. |
 | Kunci API (2/5/10) | Jumlah kunci rahasia untuk menyambungkan sistem ke PesanPro lewat API. |
 | Pesan terjadwal (20/100/tanpa batas) | Jumlah jadwal kirim pesan yang bisa disimpan, sekali kirim atau berulang. |
-| Upload per file (50/75/100 MB) | Batas ukuran satu file yang diunggah. WhatsApp sendiri membatasi gambar/video/audio 16 MB dan dokumen 100 MB, jadi batas paket besar tidak menembus batas WhatsApp. |
+| Upload per file (100 MB gambar / 64 MB video / 100 MB audio / 500 MB dokumen) | Batas ukuran satu file yang diunggah. Batas ini sama untuk semua paket; video mengikuti batas WhatsApp 64 MB. |
 | Penyimpanan media (1/5/20 GB) | Ruang simpan file di PesanPro. Media yang tidak dipakai dihapus otomatis setelah 30 hari. |
 | Permintaan API/menit (30/60/150) | Batas kecepatan panggilan API. Kalau lebih cepat, permintaan ditolak sementara. |
 

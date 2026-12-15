@@ -36,6 +36,24 @@ export async function GET(request: NextRequest) {
             return NextResponse.json({ status: false, message: "Forbidden", error: "Forbidden" }, { status: 403 });
         }
 
+        // Temuan audit 13 Des 2026 (#82): pembacaan sebelumnya mengembalikan
+        // seluruh baris SystemConfig ke setiap user login, termasuk
+        // vpsMonthlyCostIdr, capacityLimits, dan detail rekening. User biasa
+        // hanya memakai appName dan timezone (jam navbar, dialog log webhook).
+        // Superadmin tetap menerima baris lengkap untuk halaman Pengaturan.
+        if (user.role !== "SUPERADMIN") {
+            const publicConfig = await prisma.systemConfig.findUnique({
+                where: { id: "default" },
+                select: { appName: true, timezone: true },
+            });
+
+            return NextResponse.json({
+                status: true,
+                message: "System config fetched",
+                data: publicConfig ?? { appName: "PesanPro", timezone: "Asia/Jakarta" },
+            });
+        }
+
         const config = await prisma.systemConfig.findUnique({
             where: { id: "default" }
         });

@@ -1,58 +1,49 @@
-# 06 — Webhook
+# Webhook: terima kabar dari PesanPro secara otomatis
 
-> **⚙️ Halaman ini sebagian khusus developer.** Membuat dan mengelola webhook bisa dilakukan dari dashboard tanpa ngoding (bagian "Membuat endpoint webhook" di bawah). Namun memverifikasi signature dan menulis penerima event (bagian selanjutnya) butuh kemampuan pemrograman. Kalau Anda hanya memakai dashboard, lewati bagian teknisnya — atau mulai dari [01 — Memulai untuk UMKM](01-memulai-umkm.md).
+## Ringkasan
 
-Webhook memungkinkan sistem Anda menerima event dari PesanPro secara real-time: pesan masuk, pesan terkirim, status pengiriman, perubahan koneksi, dan status broadcast/jadwal.
+Webhook itu kabar otomatis. Setiap ada kejadian penting, misalnya pesan WhatsApp masuk, PesanPro mengirim data ke alamat server Anda. Server Anda menerima, memeriksa tanda tangannya, lalu membalas cepat.
 
-PesanPro mengirim **HTTP POST** ke URL yang Anda tentukan, dengan **signature HMAC** agar Anda bisa memastikan request benar-benar dari PesanPro.
+Halaman ini untuk developer. Kalau Anda hanya memakai dashboard PesanPro, Anda tidak perlu webhook.
 
-## Membuat endpoint webhook
+Tiga aturan paling penting:
 
-1. Buka dashboard → **Webhook**.
-2. Pilih perangkat.
-3. Pada kartu **New Webhook**, isi:
-   - **Name** — untuk Anda sendiri.
-   - **Webhook URL** — harus HTTPS di produksi.
-   - **Events** — pilih event yang dibutuhkan.
-4. Klik **Create Webhook**.
-5. **Salin secret sekarang.** Secret hanya ditampilkan sekali.
+1. Alamat penerima wajib **HTTPS port 443** dan tidak boleh redirect ke domain lain.
+2. Selalu periksa **signature** sebelum percaya isi data.
+3. Balas **2xx cepat**, lalu proses datanya di antrean server Anda sendiri.
 
-Percobaan ulang dan waktu tunggu memakai nilai bawaan server: maksimal 8 percobaan dan timeout 10 detik per percobaan. Pengaturan kedua angka ini tidak ada di formulir dashboard.
+## Langkah membuat webhook
 
-> URL webhook tidak boleh mengarah ke alamat internal/private. PesanPro memblokir `localhost`, `127.0.0.1`, rentang private IP, dan metadata cloud untuk mencegah SSRF.
+1. Buka dashboard PesanPro, masuk menu **Integrasi**, lalu bagian webhook.
+2. Pilih perangkat WhatsApp yang mau dipantau.
+3. Isi nama webhook. Nama ini hanya untuk Anda.
+4. Isi alamat penerima, contoh `https://server-anda.com/webhooks/pesanpro`.
+5. Pilih event yang dibutuhkan. Pilih seperlunya saja. Untuk AI CS, biasanya cukup `message.received`.
+6. Simpan, lalu **salin secret sekarang**. Secret hanya ditampilkan sekali. Simpan di environment variable server Anda, contoh nama `PESANPRO_WEBHOOK_SECRET`. Jangan tulis secret di kode dan jangan kirim ke siapa pun.
+7. Klik tombol **Test**. Server Anda akan menerima event `test`.
+8. Kirim satu pesan WhatsApp sungguhan ke perangkat itu dan pastikan event-nya sampai.
+
+Alamat penerima tidak boleh mengarah ke jaringan dalam, misalnya `localhost`, `127.0.0.1`, IP privat, atau alamat metadata cloud. PesanPro memblokirnya demi keamanan.
 
 ## Event yang tersedia
 
-| Event | Kapan dikirim |
+| Event | Artinya |
 | --- | --- |
 | `message.received` | Ada pesan masuk |
 | `message.sent` | Pesan keluar berhasil dikirim |
-| `message.status` | Status pesan berubah (`SENT`, `DELIVERED`, `READ`, `FAILED`) |
-| `connection.update` | Status perangkat berubah (connected, disconnected, QR, dll.) |
-| `group.update` | Info grup berubah (nama, deskripsi, pengaturan) |
+| `message.status` | Status pesan berubah, misalnya terkirim, diterima, dibaca, atau gagal |
+| `connection.update` | Status perangkat berubah, misalnya tersambung atau terputus |
+| `group.update` | Info grup berubah |
 | `group.participant` | Anggota grup berubah |
 | `message.deleted` | Pesan dihapus |
 | `message.edited` | Pesan diedit |
-| `schedule.status` | Jadwal berubah status / dieksekusi |
-| `broadcast.status` | Broadcast berubah status / selesai |
-| `test` | Event uji dari tombol **Test** |
+| `schedule.status` | Jadwal kirim berubah status |
+| `broadcast.status` | Broadcast berubah status |
+| `test` | Event uji dari tombol Test |
 
-## Bentuk payload
+## Bentuk data yang dikirim
 
-Semua event memakai amplop yang sama:
-
-```json
-{
-  "id": "wh_evt_01J...",
-  "event": "message.received",
-  "apiVersion": "2026-09-04",
-  "createdAt": "2026-10-31T08:00:00.000Z",
-  "sessionId": "cs-utama",
-  "data": { }
-}
-```
-
-### `message.received`
+Semua event memakai bentuk luar yang sama. Bagian yang berubah adalah `event` dan isi `data`.
 
 ```json
 {
@@ -83,9 +74,9 @@ Semua event memakai amplop yang sama:
 }
 ```
 
-> **Catatan privasi:** `content` berisi isi pesan dan diteruskan **live** ke endpoint Anda. PesanPro tidak menyimpannya di database, tetapi sistem Anda mungkin menyimpannya. Sesuaikan kebijakan retensi dan privasi Anda.
+Contoh event lain:
 
-### `message.sent`
+Pesan terkirim:
 
 ```json
 {
@@ -96,11 +87,7 @@ Semua event memakai amplop yang sama:
   "sessionId": "cs-utama",
   "data": {
     "jobId": "msg_01J...",
-    "key": {
-      "id": "3EB0...",
-      "remoteJid": "628123456789@s.whatsapp.net",
-      "fromMe": true
-    },
+    "key": { "id": "3EB0...", "remoteJid": "628123456789@s.whatsapp.net", "fromMe": true },
     "from": "628111111111@s.whatsapp.net",
     "receiver": "628123456789@s.whatsapp.net",
     "sender": "ME",
@@ -115,9 +102,9 @@ Semua event memakai amplop yang sama:
 }
 ```
 
-> `jobId` hanya ada kalau pesan dikirim lewat antrean PesanPro. Untuk pengiriman langsung, field ini bisa tidak ada.
+`jobId` hanya ada kalau pesan dikirim lewat antrean PesanPro.
 
-### `message.status`
+Status pesan:
 
 ```json
 {
@@ -136,19 +123,9 @@ Semua event memakai amplop yang sama:
 }
 ```
 
-Kalau status berasal dari antrean pesan, `data` juga bisa berisi `jobId` dan `errorCode`:
+Kalau pesan gagal dari antrean, `data` juga bisa berisi `jobId` dan `errorCode`, contohnya `RECIPIENT_NOT_ON_WHATSAPP` untuk nomor yang tidak terdaftar di WhatsApp.
 
-```json
-{
-  "jobId": "msg_01J...",
-  "messageId": "3EB0...",
-  "recipient": "628123456789@s.whatsapp.net",
-  "status": "FAILED",
-  "errorCode": "RECIPIENT_NOT_ON_WHATSAPP"
-}
-```
-
-### `connection.update`
+Status perangkat:
 
 ```json
 {
@@ -157,75 +134,50 @@ Kalau status berasal dari antrean pesan, `data` juga bisa berisi `jobId` dan `er
   "apiVersion": "2026-09-04",
   "createdAt": "2026-10-31T08:01:00.000Z",
   "sessionId": "cs-utama",
-  "data": {
-    "status": "CONNECTED",
-    "qr": null
-  }
+  "data": { "status": "CONNECTED" }
 }
 ```
 
-> Saat status `QR_REQUIRED`, field `qr` bisa berisi string QR. Jangan log atau simpan nilai itu; perlakukan seperti kredensial sementara.
+QR pairing **tidak pernah** dikirim lewat webhook. QR itu kunci untuk menghubungkan perangkat, jadi tidak boleh ikut data webhook. Kalau statusnya `QR_REQUIRED`, buka dashboard PesanPro untuk memindai QR.
 
-### `broadcast.status`
+Status broadcast dan jadwal:
 
 ```json
-{
-  "id": "wh_evt_01J...",
-  "event": "broadcast.status",
-  "apiVersion": "2026-09-04",
-  "createdAt": "2026-10-31T08:05:00.000Z",
-  "sessionId": "cs-utama",
-  "data": {
-    "broadcastId": "bc_01J...",
-    "status": "COMPLETED"
-  }
-}
+{ "event": "broadcast.status", "data": { "broadcastId": "bc_01J...", "status": "COMPLETED" } }
+{ "event": "schedule.status", "data": { "scheduleId": "sch_01J...", "executionId": "exe_01J...", "status": "ENQUEUED", "errorCode": null } }
 ```
 
-### `schedule.status`
+Untuk `group.update`, `group.participant`, `message.deleted`, dan `message.edited`, isi `data` mengikuti perubahan yang terjadi. Baca `event` dulu, lalu ambil field yang Anda butuhkan. Jangan anggap semua field selalu ada.
 
-```json
-{
-  "id": "wh_evt_01J...",
-  "event": "schedule.status",
-  "apiVersion": "2026-09-04",
-  "createdAt": "2026-10-31T08:00:00.000Z",
-  "sessionId": "cs-utama",
-  "data": {
-    "scheduleId": "sch_01J...",
-    "executionId": "exe_01J...",
-    "status": "ENQUEUED",
-    "errorCode": null
-  }
-}
-```
+Catatan privasi: `content` berisi isi pesan pelanggan. PesanPro menyimpan payload webhook maksimal **30 hari** untuk antrean dan riwayat pengiriman. Jangan log data webhook utuh di server Anda, dan atur masa simpan data di sisi Anda sendiri.
 
-Bentuk `data` untuk `group.update`, `group.participant`, `message.deleted`, dan `message.edited` mengikuti perubahan yang terjadi. Selalu baca `event` terlebih dahulu, lalu ambil field yang Anda butuhkan secara defensif.
+## Memeriksa signature
 
-## Header signature
-
-Setiap request membawa tiga header:
+Setiap kiriman webhook membawa header ini:
 
 | Header | Contoh | Arti |
 | --- | --- | --- |
-| `x-pesanpro-event-id` | `wh_evt_01J...` | ID unik event |
-| `x-pesanpro-timestamp` | `1761897600` | Unix timestamp detik |
-| `x-pesanpro-signature` | `v1=ab12...` | HMAC SHA-256 |
+| `X-PesanPro-Event-Id` | `wh_evt_01J...` | ID unik event, dipakai untuk dedupe |
+| `X-PesanPro-Delivery-Id` | ID pengiriman | ID percobaan kirim ini |
+| `X-PesanPro-Timestamp` | `1761897600` | Waktu kirim, unix timestamp dalam detik |
+| `X-PesanPro-Payload-Version` | `2026-09-04` | Versi bentuk data |
+| `X-PesanPro-Signature` | `v1=ab12...` | Tanda tangan HMAC SHA-256 |
 
-Rumus signature:
+Rumus tanda tangannya:
 
+```text
+signature = HMAC_SHA256(secret, timestamp + "." + eventId + "." + rawBody)
 ```
-signature = HMAC_SHA256(secret, `${timestamp}.${eventId}.${rawBody}`)
-```
 
-Perhatian:
+Yang ditandatangani adalah **raw body**, yaitu isi request persis seperti diterima, sebelum di-parse jadi JSON. Kalau Anda parse dulu lalu menyusun ulang JSON-nya, tanda tangannya hampir pasti tidak cocok.
 
-- Yang ditandatangani adalah **raw body** persis seperti diterima, bukan objek JSON yang sudah di-parse ulang.
-- Timestamp harus dalam **10 digit detik**.
-- Toleransi waktu **300 detik**. Request lebih lama dari itu ditolak.
-- Bandingkan signature dengan **timing-safe compare**.
+Aturan pemeriksaannya:
 
-## Verifikasi di Node.js (Express)
+- Timestamp harus 10 digit detik dan selisihnya dari waktu server Anda maksimal **300 detik** (5 menit). Lebih lama dari itu, tolak.
+- Bandingkan signature dengan cara timing-safe, bukan `==` biasa.
+- Sesudah secret diganti (rotasi), selama 24 jam PesanPro juga mengirim header `X-PesanPro-Signature-Previous` berisi tanda tangan secret lama. Signature utama selalu memakai secret baru. Header lama hanya untuk masa transisi.
+
+### Contoh Node.js (Express)
 
 ```js
 import crypto from "node:crypto";
@@ -233,7 +185,6 @@ import express from "express";
 
 const app = express();
 
-// Simpan raw body untuk verifikasi signature.
 app.post(
   "/webhooks/pesanpro",
   express.raw({ type: "application/json" }),
@@ -246,9 +197,7 @@ app.post(
     if (!eventId || !timestamp || !signature || !secret) {
       return res.status(400).send("Missing signature headers");
     }
-
-    const now = Math.floor(Date.now() / 1000);
-    if (Math.abs(now - Number(timestamp)) > 300) {
+    if (Math.abs(Math.floor(Date.now() / 1000) - Number(timestamp)) > 300) {
       return res.status(400).send("Stale timestamp");
     }
 
@@ -257,19 +206,15 @@ app.post(
       .createHmac("sha256", secret)
       .update(`${timestamp}.${eventId}.${body}`)
       .digest("hex");
-
     const actual = signature.replace(/^v1=/, "");
     const valid =
       actual.length === expected.length &&
       crypto.timingSafeEqual(Buffer.from(actual, "hex"), Buffer.from(expected, "hex"));
-
     if (!valid) return res.status(401).send("Invalid signature");
 
     const payload = JSON.parse(body);
-    // TODO: proses payload.event dan payload.data
+    // Masukkan payload ke antrean Anda di sini, lalu balas cepat.
     console.log("PesanPro event:", payload.event, payload.id);
-
-    // Balas 2xx secepat mungkin.
     res.status(200).json({ received: true });
   }
 );
@@ -277,15 +222,7 @@ app.post(
 app.listen(3000);
 ```
 
-Kalau memakai `express.json()`, gunakan opsi `verify` agar raw body tersedia:
-
-```js
-app.use(express.json({
-  verify: (req, _res, buf) => { req.rawBody = buf; },
-}));
-```
-
-## Verifikasi di PHP
+### Contoh PHP
 
 ```php
 <?php
@@ -300,7 +237,6 @@ if ($eventId === '' || $timestamp === '' || $signature === '' || $secret === fal
     http_response_code(400);
     exit('Missing signature headers');
 }
-
 if (abs(time() - (int) $timestamp) > 300) {
     http_response_code(400);
     exit('Stale timestamp');
@@ -308,7 +244,6 @@ if (abs(time() - (int) $timestamp) > 300) {
 
 $expected = hash_hmac('sha256', $timestamp . '.' . $eventId . '.' . $rawBody, $secret);
 $actual = preg_replace('/^v1=/', '', $signature);
-
 if (!hash_equals($expected, $actual)) {
     http_response_code(401);
     exit('Invalid signature');
@@ -320,71 +255,57 @@ if (!is_array($payload) || !isset($payload['event'])) {
     exit('Invalid payload');
 }
 
-// TODO: proses $payload['event'] dan $payload['data']
-
+// Masukkan $payload ke antrean Anda di sini, lalu balas cepat.
 http_response_code(200);
 header('Content-Type: application/json');
 echo json_encode(['received' => true]);
 ```
 
-## Idempotensi di sisi penerima
+## Event yang sama bisa datang dua kali
 
-PesanPro bisa mengirim event yang sama lebih dari sekali dalam skenario retry. Simpan `x-pesanpro-event-id` yang sudah diproses selama minimal 10 menit, lalu abaikan duplikat.
+Webhook PesanPro bersifat at-least-once: event yang sama bisa terkirim lebih dari sekali, dan urutannya tidak dijamin. Ini normal.
+
+Solusinya dedupe: simpan `X-PesanPro-Event-Id` yang sudah diproses, lalu abaikan kalau ID yang sama datang lagi. Simpan minimal 10 menit, lebih lama lebih aman.
 
 Contoh dengan Redis:
 
 ```js
-const key = `pesanpro:event:${eventId}`;
-const firstTime = await redis.set(key, "1", { NX: true, EX: 600 });
+const firstTime = await redis.set(`pesanpro:event:${eventId}`, "1", { NX: true, EX: 600 });
 if (!firstTime) return res.status(200).json({ duplicate: true });
 ```
 
-## Retry dan timeout
+## Kalau server Anda mati atau lambat
 
-- Percobaan maksimal: **8** (nilai bawaan per endpoint; tidak bisa diubah dari dashboard).
-- Timeout per percobaan: **10 detik** (nilai bawaan per endpoint; tidak bisa diubah dari dashboard).
-- Backoff eksponensial dengan jitter, maksimal **15 menit** antar percobaan.
-- Balasan `2xx` dianggap sukses.
-- `408`, `425`, `429`, `5xx`, dan kegagalan jaringan dianggap sementara dan dicoba ulang.
-- `4xx` lain dianggap permanen; event tidak dicoba ulang.
+PesanPro mencoba ulang pengiriman yang gagal:
 
-Artinya endpoint Anda harus:
+- Maksimal **8 percobaan**, timeout **10 detik** per percobaan.
+- Jeda antar percobaan membesar mulai sekitar 2 detik. Total jendelanya kira-kira **5 menit**. Sesudah itu PesanPro menyerah dan event masuk dead-letter.
+- Balasan 2xx dianggap berhasil. Balasan 408, 425, 429, 5xx, dan gagal jaringan dicoba ulang. Balasan 4xx lain dianggap gagal permanen dan tidak dicoba ulang.
 
-1. Membalas `2xx` secepat mungkin.
-2. Memproses event secara **asinkron** (queue internal) kalau butuh waktu lama.
-3. Tidak melakukan pekerjaan berat sebelum membalas.
+Artinya server penerima jangan mati lebih dari sekitar 5 menit. Kalau kejadian, event yang menyerah bisa dikirim ulang manual lewat tombol **replay** di riwayat pengiriman dashboard.
 
-Contoh pola aman:
+Supaya tidak kena timeout: balas 2xx secepat mungkin, proses beratnya lempar ke antrean Anda sendiri.
 
-```js
-app.post("/webhooks/pesanpro", express.raw({ type: "application/json" }), async (req, res) => {
-  verifySignature(req);                 // cepat
-  await queue.publish(req.body);        // cepat
-  res.status(200).json({ received: true });
-});
-```
+## Kesalahan umum
 
-## Replay dan pengujian
+**Signature selalu tidak cocok.** Penyebab paling sering: body di-parse dulu lalu disusun ulang, secret salah salin, atau secret lama masih dipakai sesudah rotasi. Periksa raw body dan secret-nya.
 
-- Dashboard menyediakan tombol **Test** untuk mengirim event `test`.
-- Delivery history menampilkan status, kode HTTP, waktu, dan respons.
-- Delivery yang gagal bisa di-**replay** dari dashboard.
+**Timestamp ditolak.** Jam server Anda meleset lebih dari 5 menit. Nyalakan sinkronisasi waktu (NTP) di server penerima.
 
-Saat menguji:
+**Event tidak datang sama sekali.** Periksa alamat penerima bisa diakses dari internet, HTTPS-nya valid (bukan self-signed), dan event yang dipilih di dashboard sudah benar. Lihat riwayat pengiriman di dashboard untuk melihat jawaban server Anda.
 
-1. Pastikan URL bisa diakses publik.
-2. Pastikan HTTPS valid (bukan self-signed) di produksi.
-3. Balas `2xx`.
-4. Periksa signature dengan secret yang benar.
-5. Cek `delivery history` untuk melihat respons server Anda.
+**Event datang dobel.** Itu at-least-once, bukan bug. Pasang dedupe pakai `X-PesanPro-Event-Id`.
 
-## Checklist keamanan
+**Server saya redirect.** Jangan pasang alamat webhook yang redirect ke domain lain. Isi data dan signature akan diteruskan ke alamat tujuan redirect. Pakai alamat akhir langsung.
 
-1. **Selalu verifikasi signature.** Jangan percaya `event` sebelum signature valid.
-2. **Tolak timestamp basi.** Maksimal 300 detik.
-3. **Dedupe event ID.**
-4. **Jangan log secret atau body lengkap** yang berisi data pribadi.
-5. **Batasi ukuran body** di server penerima (misalnya 1 MB).
-6. **Gunakan HTTPS.**
-7. **Rotate secret** kalau bocor. Dashboard menyediakan rotate secret; secret lama tetap valid sebentar untuk transisi, lalu mati.
-8. **Batasi IP** kalau infrastruktur Anda mendukung, tetapi jangan menggantikan signature.
+## Tanya jawab
+
+**Bisa pakai HTTP biasa?** Di produksi tidak bisa. Wajib HTTPS port 443.
+
+**Secret saya hilang.** Secret hanya ditampilkan sekali dan tidak bisa dilihat lagi. Buat secret baru lewat rotasi di dashboard, lalu perbarui environment variable server Anda. Secret lama masih berlaku 24 jam untuk transisi.
+
+**Berapa lama data webhook disimpan PesanPro?** Maksimal 30 hari, untuk antrean dan riwayat pengiriman.
+
+**QR perangkat bisa diambil lewat webhook?** Tidak. QR hanya tampil di dashboard.
+
+**Event apa yang dipilih untuk AI CS?** Cukup `message.received`. Tambahkan `connection.update` kalau Anda mau tahu perangkat terputus.

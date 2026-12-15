@@ -16,6 +16,8 @@ export function getRequiredApiScope(method: string, pathname: string): ApiKeySco
   if (pathname.startsWith("/api/messages/")) return write ? "message:send" : "message:read";
   if (pathname.startsWith("/api/scheduler/")) return write ? "schedule:write" : "schedule:read";
   if (pathname.startsWith("/api/webhooks/")) return write ? "webhook:write" : "webhook:read";
+  // QR pairing adalah kredensial menghubungkan device, bukan data baca biasa.
+  if (/^\/api\/sessions\/[^/]+\/qr\/?$/.test(pathname)) return "device:write";
   if (pathname.startsWith("/api/sessions")) return write ? "device:write" : "device:read";
   return null;
 }

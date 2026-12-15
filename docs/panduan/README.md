@@ -1,74 +1,85 @@
 # Panduan PesanPro
 
-Dokumentasi ini ditulis untuk dua pembaca sekaligus:
+> Ringkasan: halaman ini peta semua panduan. Pilih jalur Anda, baca dari atas, selesai tanpa perlu tanya admin.
 
-- **Pemilik usaha (UMKM)** yang ingin memakai PesanPro lewat dashboard, tanpa menulis kode.
-- **Developer** yang ingin mengirim pesan, broadcast, dan menerima event lewat REST API dan webhook.
+PesanPro adalah layanan kirim WhatsApp untuk usaha: broadcast, Balasan Otomatis, jadwal kirim, plus API dan webhook untuk developer.
 
-Mulai dari panduan yang paling cocok dengan pekerjaan Anda. Semua panduan memakai contoh yang benar-benar ada di aplikasi, bukan fitur bayangan.
+**Satu alamat untuk semuanya:** `https://pesanpro.kingofcoding.my.id`
+Dashboard, halaman harga, dan API ada di alamat yang sama. Basis URL API: `https://pesanpro.kingofcoding.my.id/api/v1`
 
-## Peta panduan
+Akun baru langsung mendapat **trial 14 hari** (500 pesan, 1 perangkat) tanpa bayar dulu.
 
-| Panduan | Untuk siapa | Isi |
+## Saya pengguna usaha, tidak menulis kode
+
+Baca berurutan:
+
+| Urutan | Panduan | Isinya |
 | --- | --- | --- |
-| [01 — Memulai untuk UMKM](01-memulai-umkm.md) | Pemilik usaha, admin, operator | Daftar akun, pilih paket, bayar, hubungkan WhatsApp, kirim pesan pertama |
-| [02 — Broadcast](02-broadcast.md) | Operator marketing | Kirim pesan massal, format CSV, variabel, spintax, opt-in, suppression, batas paket |
-| [03 — Auto-reply](03-auto-reply.md) | Operator CS | Semua jenis aturan, prioritas, jadwal, cooldown, rate limit, contoh siap pakai |
-| [04 — Media dan batas upload](04-media-dan-limit-upload.md) | Operator, developer | Format file, batas per paket, penyimpanan, kompresi gambar, batas WhatsApp |
-| [05 — API untuk developer](05-api-developer.md) | Developer | Autentikasi, scope, idempotency, semua endpoint, contoh cURL/Node.js/PHP, SDK mini |
-| [06 — Webhook](06-webhook.md) | Developer | Event, bentuk payload, verifikasi signature, retry, replay, keamanan |
-| [07 — Integrasi tanpa kode](07-integrasi-tanpa-kode.md) | Pemilik toko online | Plugin WordPress: Contact Form 7, WooCommerce, Elementor Form; konektor Google Forms |
-| [08 — Troubleshooting dan FAQ](08-troubleshooting-faq.md) | Semua | Arti status, error umum, kuota, perangkat terputus, 413, 429 |
-| [11 — Model autentikasi API](11-model-autentikasi-api.md) | Developer | Kapan memakai x-api-key, kapan cookie sesi dashboard, dan permintaan lintas-origin yang ditolak |
-| [12 — Menu Pengiriman](12-menu-pengiriman.md) | Operator, pemilik usaha | Isi menu Pengiriman: Antrian Pesan, Kirim Massal, Jadwal Kirim, Balasan Otomatis — dan kapan memakai yang mana |
-| [13 — Promo dan voucher](13-promo-dan-voucher.md) | Pemilik usaha, operator, SuperAdmin | Promo hanya pembelian pertama, perpanjangan pakai harga normal terkunci, jenis persen/harga tetap/kode voucher, dan aturannya |
+| 1 | [01 — Memulai untuk UMKM](01-memulai-umkm.md) | Daftar, trial, hubungkan WhatsApp, kirim pesan pertama, cara bayar |
+| 2 | [12 — Menu Pengiriman](12-menu-pengiriman.md) | Bedanya Antrian Pesan, Kirim Massal, Jadwal Kirim, Balasan Otomatis |
+| 3 | [02 — Broadcast](02-broadcast.md) | Kirim pesan massal yang aman: daftar penerima, jeda, opt-in |
+| 4 | [03 — Auto-reply](03-auto-reply.md) | Balasan otomatis kata kunci, jadwal, contoh siap pakai |
+| 5 | [04 — Media dan batas upload](04-media-dan-limit-upload.md) | Batas ukuran gambar, video, dokumen |
+| 6 | [13 — Promo dan voucher](13-promo-dan-voucher.md) | Potongan harga pembelian pertama dan cara pakai voucher |
+| 7 | [14 — Jadwal Kirim](14-jadwal-kirim.md) | Kirim sekali atau berulang pada jam yang ditentukan |
+| 8 | [15 — Tagihan dan pembayaran](15-tagihan-dan-pembayaran.md) | Pilih paket, transfer, unggah bukti, perpanjang |
+| 9 | [16 — Perangkat dan QR](16-perangkat-dan-qr.md) | Sambungkan WhatsApp, arti status, putus dan sambung lagi |
+| 10 | [17 — Keamanan akun](17-keamanan-akun.md) | Kata sandi, kunci rahasia, dan langkah kalau bocor |
+| Kapan pun ada masalah | [08 — Troubleshooting dan FAQ](08-troubleshooting-faq.md) | Perangkat putus, pesan gagal, kuota habis, OTP tidak datang |
 
-Panduan berikut **internal** — hanya terlihat oleh superadmin di `/docs`, tidak untuk pelanggan:
+Punya toko online atau formulir? Langsung ke [07 — Integrasi tanpa kode](07-integrasi-tanpa-kode.md): plugin WordPress untuk Contact Form 7, WooCommerce, Elementor, dan konektor Google Forms.
 
-| Panduan | Untuk siapa | Isi |
+## Saya developer
+
+Baca berurutan:
+
+| Urutan | Panduan | Isinya |
 | --- | --- | --- |
-| [09 — Paket, harga, dan margin](09-paket-dan-margin.md) | Pemilik bisnis (internal) | Matriks paket, biaya VPS/domain, titik impas, rekomendasi margin |
-| [10 — Panduan admin](10-panduan-admin.md) | Superadmin | Verifikasi pembayaran, assign paket, override, pemantauan |
+| 1 | [05 — API untuk developer](05-api-developer.md) | Kunci API, scope, kirim pesan, broadcast, contoh cURL/Node.js/PHP |
+| 2 | [06 — Webhook](06-webhook.md) | Terima event pesan masuk, verifikasi signature, retry |
+| 3 | [11 — Model autentikasi API](11-model-autentikasi-api.md) | Kapan pakai kunci API, kapan cookie login, aturan keamanan |
+| 4 | [04 — Media dan batas upload](04-media-dan-limit-upload.md) | Kirim gambar, video, dokumen lewat API |
+| Kapan pun ada error | [08 — Troubleshooting dan FAQ](08-troubleshooting-faq.md) | Arti error 401, 403, 429 dan webhook tidak sampai |
 
-## Alamat layanan
+Hal yang perlu diketahui sebelum mulai:
 
-| Keperluan | Alamat |
+- API dipanggil dari server Anda dengan header `x-api-key`. Jangan taruh kunci API di browser.
+- Trial boleh memakai API: maksimal 15 permintaan per menit per akun, 5.000 permintaan per bulan, kuota pesan tetap 500.
+- Pakai `Idempotency-Key` yang sama saat mengulang permintaan kirim, supaya pesan tidak terkirim dua kali.
+- Webhook wajib HTTPS, balas 2xx dengan cepat, dan abaikan event duplikat berdasarkan `X-PesanPro-Event-Id`.
+
+## Panduan internal
+
+Hanya untuk pengelola PesanPro, tidak untuk pelanggan:
+
+| Panduan | Isinya |
 | --- | --- |
-| Aplikasi gateway (dashboard + API) | `https://wagateway.kingofcoding.my.id` |
-| Website marketing dan halaman harga | `https://pesanpro.kingofcoding.my.id` |
-| Basis URL API | `https://wagateway.kingofcoding.my.id/api/v1` |
+| [09 — Paket, harga, dan margin](09-paket-dan-margin.md) | Matriks paket, biaya, titik impas |
+| [10 — Panduan admin](10-panduan-admin.md) | Verifikasi pembayaran, kelola pengguna, pemantauan |
 
-Jangan menukar kedua domain. Website marketing hanya menjelaskan produk; aplikasi gateway adalah tempat akun, perangkat, dan API benar-benar berjalan.
-
-## Istilah yang dipakai
+## Istilah yang dipakai di semua panduan
 
 | Istilah | Arti |
 | --- | --- |
-| **Perangkat / device / sesi** | Satu nomor WhatsApp yang terhubung ke PesanPro |
-| **Pesan terkirim** | Satu pesan keluar yang berhasil masuk antrean dan diproses |
-| **Broadcast** | Pengiriman satu pesan ke banyak penerima dengan jeda |
-| **Auto-reply** | Balasan otomatis ketika pesan masuk cocok dengan aturan |
-| **Webhook** | Permintaan HTTP yang PesanPro kirim ke sistem Anda saat ada event |
-| **API key** | Kunci rahasia `wag_...` untuk memanggil API |
-| **Integration token** | Kunci rahasia `ppint_...` khusus integrasi form/toko online |
-| **Entitlement** | Hak paket: batas perangkat, pesan, broadcast, dan sebagainya |
-| **Kuota** | Sisa hak paket pada periode berjalan |
+| **Perangkat** | Satu nomor WhatsApp yang terhubung ke PesanPro |
+| **Trial / masa coba** | 14 hari gratis untuk akun baru, 500 pesan, 1 perangkat |
+| **Broadcast / Kirim Massal** | Satu pesan dikirim ke banyak penerima dengan jeda antar pesan |
+| **Balasan Otomatis** | Balasan yang terkirim sendiri saat pesan masuk cocok dengan aturan |
+| **Kuota** | Sisa jatah paket pada periode berjalan, misalnya sisa pesan |
 | **Suppression** | Daftar nomor yang tidak boleh dikirimi broadcast |
+| **Kunci API** | Kunci rahasia `wag_...` untuk memanggil API dari server Anda |
+| **Token integrasi** | Kunci rahasia `ppint_...` khusus plugin WordPress dan Google Forms |
+| **Webhook** | Pemberitahuan otomatis dari PesanPro ke server Anda saat ada kejadian, misalnya pesan masuk |
+| **Scope** | Izin yang dimiliki kunci API, misalnya hanya boleh membaca atau boleh mengirim |
 
-## Aturan dasar yang berlaku di semua panduan
+## Aturan dasar
 
-1. **Satu nomor WhatsApp = satu perangkat.** Jangan menghubungkan nomor yang sama ke dua perangkat PesanPro.
-2. **Paket aktif diperlukan untuk mengirim.** Akun baru dengan bukti pembayaran yang masih diperiksa berhenti di halaman tunggu, bukan dashboard kerja. Setelah pembayaran disetujui, pengiriman, auto-reply, webhook, dan upload media terbuka.
-3. **Isi pesan disimpan maksimal 30 hari.** PesanPro menyimpan isi pesan untuk keperluan pengiriman dan debugging, lalu menghapusnya otomatis setelah 30 hari. Metadata pengiriman (status, waktu, penerima, kode error) juga dibatasi 30 hari.
-4. **Hormati penerima.** Gunakan opt-in untuk broadcast dan sediakan cara berhenti. Pesan massal tanpa izin berisiko diblokir WhatsApp.
-5. **Jangan bagikan secret.** API key dan integration token hanya ditampilkan sekali. Simpan di secret manager, bukan di kode atau repositori.
+1. **Satu nomor WhatsApp = satu perangkat.** Jangan hubungkan nomor yang sama di dua tempat.
+2. **Broadcast ke 50 orang memotong 50 kuota pesan**, bukan 1. Balasan Otomatis dan pesan API juga memotong kuota yang sama.
+3. **Isi pesan disimpan maksimal 30 hari**, media maksimal 24 jam. PesanPro bukan tempat menyimpan file.
+4. **Kirim hanya ke orang yang menunggu pesan Anda.** Broadcast tanpa izin berisiko nomor diblokir WhatsApp.
+5. **Jangan bagikan kunci rahasia.** Kunci API dan token integrasi hanya ditampilkan sekali. Simpan di tempat aman di server Anda, bukan di kode yang dibagikan.
 
-## Cara cepat memilih jalur
+## Masih bingung?
 
-- Saya hanya ingin mengirim pesan dan broadcast dari dashboard → mulai dari [01 — Memulai untuk UMKM](01-memulai-umkm.md).
-- Saya bingung isi menu Pengiriman dan kapan memakai yang mana → baca [12 — Menu Pengiriman](12-menu-pengiriman.md).
-- Saya ingin aplikasi saya mengirim WhatsApp otomatis → mulai dari [05 — API untuk developer](05-api-developer.md).
-- Saya ingin menerima notifikasi saat ada pesan masuk → mulai dari [06 — Webhook](06-webhook.md).
-- Saya punya toko WooCommerce, form Elementor, atau form Google → mulai dari [07 — Integrasi tanpa kode](07-integrasi-tanpa-kode.md).
-- Saya bingung soal kunci API, cookie login, dan aturan keamanan → baca [11 — Model autentikasi API](11-model-autentikasi-api.md).
-- Perbandingan paket dan harga untuk pelanggan → lihat halaman Tagihan di dashboard (`https://wagateway.kingofcoding.my.id`) atau halaman harga di website marketing (`https://pesanpro.kingofcoding.my.id`).
+Buka [08 — Troubleshooting dan FAQ](08-troubleshooting-faq.md) dan cari gejala Anda. Kalau tetap tidak ketemu, menu **Bantuan** di dashboard menghubungkan Anda ke admin.

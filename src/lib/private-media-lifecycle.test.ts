@@ -120,6 +120,20 @@ describe("private media lifecycle", () => {
     expect(mocks.deleteObject).not.toHaveBeenCalled();
   });
 
+  it("mengulang batch sampai backlog habis, bukan berhenti di 100 pertama", async () => {
+    const item = (id: string) => ({ ...media, id, storagePath: `private/${id}.png` });
+    mocks.findMany
+      .mockResolvedValueOnce([item("media-1"), item("media-2")])
+      .mockResolvedValueOnce([item("media-3")]);
+    mocks.findFirst.mockImplementation(async ({ where }: { where: { id: string } }) => item(where.id));
+
+    const result = await purgeExpiredPrivateMedia(new Date("2026-12-11T00:00:00.000Z"), 2);
+
+    expect(result).toEqual({ deleted: 3 });
+    expect(mocks.findMany).toHaveBeenCalledTimes(2);
+    expect(mocks.deleteObject).toHaveBeenCalledTimes(3);
+  });
+
   it("menahan penghapusan saat pesan terjadwal masih di dalam jendela 24 jam", async () => {
     mocks.scheduledMessageCount.mockResolvedValue(1);
 

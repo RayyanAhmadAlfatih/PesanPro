@@ -27,6 +27,12 @@ export async function POST(request: NextRequest) {
 
   const result = await consumePasswordReset(parsed.data.token, parsed.data.password);
   if (!result.success) {
+    if (result.reason === "password_reuse") {
+      return NextResponse.json(
+        { error: "Password baru harus berbeda dari password saat ini", code: "password_reuse" },
+        { status: 400 },
+      );
+    }
     return NextResponse.json({ error: "Reset link is invalid or expired" }, { status: 400 });
   }
 

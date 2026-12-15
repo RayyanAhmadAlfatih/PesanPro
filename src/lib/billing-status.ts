@@ -97,3 +97,14 @@ export function subscriptionStatusView(billing: BillingStatusInput): BillingStat
     surface: "border-[var(--pp-ink)] bg-[var(--pp-mint)]",
   };
 }
+
+/**
+ * Temuan audit 13 Des 2026 (#80): pembayaran pertama di tengah trial memulai
+ * masa aktif baru, bukan melanjutkan sisa trial. Tagihan memakai predikat ini
+ * untuk menampilkan peringatan sebelum bukti bayar dikirim, supaya keputusan
+ * membayar lebih awal tidak mengejutkan.
+ */
+export function losesRemainingTrialOnFirstPayment(billing: BillingStatusInput) {
+  if (!billing || billing.trialDenied) return false;
+  return billing.plan.code === "TRIAL" && billing.status === "TRIAL";
+}

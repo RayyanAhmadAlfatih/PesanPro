@@ -1,203 +1,80 @@
-# 04 — Media dan batas upload
+# Media dan Batas Ukuran File
 
-PesanPro bisa mengirim gambar, video, audio, dan dokumen sebagai lampiran pesan atau balasan auto-reply. Batas ukuran file ditentukan **jenis filenya** dan berlaku sama untuk semua paket.
+Anda bisa mengirim gambar, video, suara, dan dokumen lewat PesanPro: untuk broadcast, jadwal kirim, balasan otomatis, atau kirim satuan. Panduan ini menjelaskan batas ukurannya dan berapa lama file disimpan, supaya tidak kaget file hilang atau ditolak.
 
-> **Dua "upload" yang berbeda — jangan tertukar.**
->
-> 1. **Upload bukti transfer** — satu gambar kecil (maksimal 5 MB) yang Anda lampirkan di halaman **Tagihan** saat membeli atau memperpanjang paket, supaya admin memverifikasi pembayaran. Pendaftaran akun tidak menagih apa pun, jadi bukti transfer hanya muncul saat membeli. Ini bukan media pesan.
-> 2. **Upload media** — file (gambar/video/audio/dokumen) yang diunggah di dashboard untuk dikirim sebagai lampiran pesan atau balasan otomatis. Inilah yang dibahas di panduan ini: batas ukurannya per jenis file, dan filenya langsung ditulis ke disk selagi diunggah.
+Intinya satu kalimat: **file hanya dititipkan sebentar untuk dikirim, bukan disimpan sebagai galeri.** Ini yang disebut zero-media. Simpan file asli tetap di HP atau komputer Anda.
 
-## Ringkasan batas upload
+## Batas ukuran per jenis file
 
-| Jenis file | Ukuran maksimal | Catatan |
+Batas ini sama untuk semua paket, termasuk trial.
+
+| Jenis file | Maksimal | Format yang diterima |
 | --- | --- | --- |
-| Gambar (JPEG, PNG, WebP) | **100 MB** | |
-| Video MP4 | **64 MB** | Batas milik WhatsApp, bukan batas PesanPro |
-| Audio | **100 MB** | |
-| Dokumen | **500 MB** | |
+| Gambar | **100 MB** | JPG, PNG, WebP |
+| Video | **64 MB** | MP4 |
+| Suara / audio | **100 MB** | MP3, OGG, M4A, WAV |
+| Dokumen | **500 MB** | PDF, DOCX, XLSX, PPTX, TXT |
 
-Batas ini berlaku sama untuk semua paket. Yang membedakan antar paket adalah jumlah pesan, jumlah perangkat, kuota broadcast, dan kuota fitur lain.
+Video dibatasi 64 MB karena itu batas WhatsApp sendiri, bukan batas PesanPro. Video lebih besar dari itu memang ditolak WhatsApp, jadi PesanPro menolaknya lebih awal dengan pesan yang jelas.
 
-Angka di atas adalah batas yang ditegakkan server selagi file diunggah. File lebih besar ditolak lebih awal dengan kode `MEDIA_TOO_LARGE`; khusus video, ditolak dengan `MEDIA_VIDEO_TOO_LARGE` dan pesan yang menyebut batas WhatsApp.
+File diperiksa dari **isinya**, bukan hanya namanya. File yang namanya `.jpg` tapi isinya bukan gambar akan ditolak. Kalau ditolak, simpan ulang file-nya dengan format yang benar, jangan hanya mengganti nama belakangnya.
 
-> **Batas platform.** Operator bisa menurunkan semua batas lewat `MAX_UPLOAD_SIZE_MB` (default 500 MB). Nilai efektif per jenis adalah yang **paling kecil** antara batas jenis dan batas platform.
+## Ukuran yang enak dipakai sehari-hari
 
-## Format yang didukung
+Batas di atas adalah batas maksimal, bukan saran. File besar lambat diunggah, lambat diterima pelanggan, dan menghabiskan kuota internet dua pihak. Untuk kebutuhan toko, ukuran ini sudah lebih dari cukup:
 
-| Jenis | Format | Ekstensi |
-| --- | --- | --- |
-| Gambar | JPEG, PNG, WebP | `.jpg`, `.jpeg`, `.png`, `.webp` |
-| Video | MP4 | `.mp4` |
-| Audio | MP3, OGG, M4A, WAV | `.mp3`, `.ogg`, `.m4a`, `.wav` |
-| Dokumen | PDF, DOCX, XLSX, PPTX, TXT | `.pdf`, `.docx`, `.xlsx`, `.pptx`, `.txt` |
-
-File divalidasi dari **isi file**, bukan hanya nama atau MIME yang dikirim browser. File yang isinya tidak cocok dengan tipe yang diklaim ditolak dengan `MEDIA_SIGNATURE_MISMATCH`.
-
-## Penyimpanan saat upload
-
-File langsung ditulis ke disk selagi diunggah, jadi memori server tetap stabil walau filenya besar. File disimpan apa adanya — tidak ada konversi atau kompresi otomatis pada media pesan. WhatsApp sendiri mengompres gambar dan video saat mengirim.
-
-## Batas WhatsApp yang perlu Anda tahu
-
-Server menolak video di atas 64 MB sejak awal karena WhatsApp sendiri menolaknya; pesan errornya menyebut WhatsApp, bukan batas PesanPro. Untuk jenis lain, WhatsApp juga punya batas internalnya sendiri — file yang diterima server tetap bisa gagal dikirim kalau WhatsApp menolaknya.
-
-- Video besar: kompres dulu ke bawah 64 MB sebelum upload.
-- Dokumen besar sampai 500 MB diterima server; kirim sebagai dokumen, bukan video.
-
-Kalau Anda butuh video lebih kecil, kompres dengan aplikasi video editor atau `ffmpeg`:
-
-```bash
-ffmpeg -i input.mp4 -vf "scale=-2:720" -c:v libx264 -crf 28 -preset medium -c:a aac -b:a 96k output.mp4
-```
-
-Perintah di atas menurunkan resolusi ke 720p dan mengompres audio. Ukuran biasanya turun 50–80%.
-
-## Upload lewat dashboard
-
-1. Buka halaman yang memakai lampiran: **Kirim Massal**, **Jadwal Kirim**, atau **Balasan Otomatis**.
-2. Cari bagian **Media (opsional)** di formulir.
-3. Klik **Pilih file**, lalu pilih file. Petunjuk di sebelah tombol menampilkan batas per jenis file.
-4. Tunggu sampai nama file muncul; tombolnya berubah menjadi **Ganti**.
-5. Kalau file terlalu besar, pesan error muncul sebelum upload dikirim ke server.
-
-Kalau paket belum aktif, tombol **upload media** di dashboard dinonaktifkan dan muncul pesan "Paket Anda belum aktif. Pilih paket di halaman Billing untuk mengunggah media."
-
-## Upload lewat API
-
-### 1. Upload file
-
-```bash
-curl -X POST "https://pesanpro.kingofcoding.my.id/api/v1/media" \
-  -H "x-api-key: wag_xxxxxxxxxxxxxxxx" \
-  -F "file=@katalog.pdf" \
-  -F "sessionId=cs-utama"
-```
-
-`sessionId` opsional. Kalau diisi, media dikaitkan ke perangkat tersebut. Respons berisi `id` media yang dipakai untuk mengirim pesan.
-
-Contoh respons:
-
-```json
-{
-  "requestId": "2f1c...",
-  "data": {
-    "id": "med_01J...",
-    "originalName": "katalog.pdf",
-    "mimeType": "application/pdf",
-    "mediaType": "DOCUMENT",
-    "sizeBytes": "842133",
-    "status": "ACTIVE",
-    "expiresAt": "2026-11-30T08:00:00.000Z"
-  }
-}
-```
-
-### 2. Kirim media
-
-```bash
-curl -X POST "https://pesanpro.kingofcoding.my.id/api/v1/messages/media" \
-  -H "x-api-key: wag_xxxxxxxxxxxxxxxx" \
-  -H "Content-Type: application/json" \
-  -H "Idempotency-Key: kirim-katalog-001" \
-  -d '{
-    "sessionId": "cs-utama",
-    "recipient": "628123456789",
-    "type": "DOCUMENT",
-    "mediaId": "med_01J...",
-    "caption": "Katalog terbaru kami",
-    "fileName": "katalog.pdf",
-    "mimeType": "application/pdf"
-  }'
-```
-
-### 3. Kirim dari URL publik
-
-```bash
-curl -X POST "https://pesanpro.kingofcoding.my.id/api/v1/messages/media" \
-  -H "x-api-key: wag_xxxxxxxxxxxxxxxx" \
-  -H "Content-Type: application/json" \
-  -H "Idempotency-Key: kirim-gambar-001" \
-  -d '{
-    "sessionId": "cs-utama",
-    "recipient": "628123456789",
-    "type": "IMAGE",
-    "imageUrl": "https://cdn.example.com/produk.jpg",
-    "caption": "Produk baru"
-  }'
-```
-
-Aturan URL:
-
-- Harus publik, HTTP/HTTPS.
-- Tidak boleh mengarah ke alamat internal/private (SSRF protection).
-- Maksimal 2.048 karakter.
-- Untuk `type` `IMAGE`, isi `imageUrl`; `VIDEO` → `videoUrl`; `AUDIO` → `audioUrl`; `DOCUMENT` → `documentUrl`.
-- Isi **salah satu**: `mediaId` atau URL yang sesuai. Jangan keduanya.
-
-> Untuk file yang ukurannya harus dijamin, gunakan `mediaId` (upload dulu). URL publik diunduh oleh klien WhatsApp, sehingga batas ukuran mengikuti WhatsApp, bukan paket Anda.
-
-### 4. Impor media dari URL
-
-Kalau ingin file dari URL diunduh dan disimpan sebagai media tenant (terkena batas jenis file dan retensi yang sama):
-
-```bash
-curl -X POST "https://pesanpro.kingofcoding.my.id/api/v1/media/import" \
-  -H "x-api-key: wag_xxxxxxxxxxxxxxxx" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "url": "https://cdn.example.com/katalog.pdf",
-    "sessionId": "cs-utama",
-    "fileName": "katalog.pdf"
-  }'
-```
-
-### 5. Lihat dan hapus media
-
-```bash
-# Daftar media
-curl "https://pesanpro.kingofcoding.my.id/api/v1/media?limit=50" \
-  -H "x-api-key: wag_xxxxxxxxxxxxxxxx"
-
-# Metadata satu media
-curl "https://pesanpro.kingofcoding.my.id/api/v1/media/MEDIA_ID?metadata=1" \
-  -H "x-api-key: wag_xxxxxxxxxxxxxxxx"
-
-# Hapus media
-curl -X DELETE "https://pesanpro.kingofcoding.my.id/api/v1/media/MEDIA_ID" \
-  -H "x-api-key: wag_xxxxxxxxxxxxxxxx"
-```
-
-Media yang masih dipakai workflow aktif (broadcast berjalan, jadwal aktif, aturan auto-reply) tidak bisa dihapus. Anda akan menerima `MEDIA_IN_USE`.
-
-## Retensi media
-
-- Media disimpan privat, bukan di folder publik.
-- Setiap file milik tenant tertentu; tenant lain tidak bisa mengaksesnya.
-- Retensi default **24 jam** sejak upload, lalu dihapus otomatis.
-- Media milik aturan balasan otomatis bertahan **selama aturannya ada** — termasuk saat aturannya dimatikan.
-- Media milik pesan terjadwal bertahan **sampai jadwal kirinya lewat 24 jam**.
-- Media yang dipakai workflow aktif (pesan dalam antrean, broadcast berjalan, kampanye) dilindungi sampai workflow selesai.
-- Tidak ada kuota penyimpanan yang perlu dipantau; penghapusan berjalan otomatis.
-
-## Ukuran praktis untuk UMKM
-
-| Kebutuhan | Saran |
+| Kebutuhan | Saran ukuran |
 | --- | --- |
-| Foto produk | JPEG/PNG, sisi terpanjang 1.080–1.600 px, biasanya < 1 MB |
-| Katalog PDF | Kompres PDF, target < 5 MB |
-| Video promo | 720p, 15–30 detik, target < 10 MB |
-| Bukti transfer | JPG/PNG, < 2 MB |
-| Dokumen invoice | PDF, < 1 MB |
+| Foto produk | Di bawah 1 MB |
+| Katalog PDF | Di bawah 5 MB |
+| Video promo 15–30 detik | Di bawah 10 MB, resolusi 720p |
+| Invoice / dokumen | Di bawah 1 MB |
 
-## Error umum
+## Soal kompresi, jujur saja
 
-| Kode | Arti | Perbaikan |
-| --- | --- | --- |
-| `MEDIA_TOO_LARGE` | Melebihi batas jenis file | Kecilkan file |
-| `MEDIA_VIDEO_TOO_LARGE` | Video melebihi 64 MB | Kompres video; batasnya milik WhatsApp |
-| `UNSUPPORTED_MEDIA_TYPE` | Format tidak didukung | Konversi ke format yang didukung |
-| `MEDIA_SIGNATURE_MISMATCH` | Isi file tidak cocok dengan tipe | Simpan ulang dengan format yang benar |
-| `EMPTY_MEDIA` | File kosong | Pilih file lain |
-| `MEDIA_UPLOAD_BUSY` | Terlalu banyak upload bersamaan | Coba lagi beberapa detik |
-| `MEDIA_IN_USE` | Media dipakai workflow aktif | Hentikan workflow dulu |
-| `MEDIA_NOT_FOUND` | Media tidak ada atau milik tenant lain | Periksa ID dan kepemilikan |
+PesanPro **tidak mengompres gambar atau video pesan Anda**. File dikirim apa adanya, lalu WhatsApp yang mengompresnya di perjalanan seperti biasa. Jadi kalau foto Anda 20 MB, yang diunggah tetap 20 MB. Kecilkan dulu di HP sebelum upload kalau ingin cepat: turunkan resolusi foto, atau kompres video ke 720p.
+
+Satu pengecualian: gambar bukti pembayaran di halaman Tagihan dikompres otomatis. Itu file yang berbeda, batasnya 5 MB, dan tidak dibahas di panduan ini.
+
+## Berapa lama file disimpan
+
+- File yang baru diunggah disimpan **maksimal 24 jam**, lalu dihapus otomatis.
+- File yang dipakai **aturan Balasan Otomatis** disimpan selama aturannya ada, termasuk saat aturan dimatikan sementara. Aturan dihapus, file ikut dibersihkan.
+- File untuk **pesan terjadwal** disimpan sampai jadwal kirimnya lewat, lalu diberi waktu tambahan 24 jam.
+- File broadcast dihapus sesudah pengiriman selesai, paling lama 24 jam.
+- File yang tidak jadi dipakai dihapus sesudah 24 jam.
+
+Artinya: jangan mengandalkan PesanPro sebagai tempat menyimpan katalog satu-satunya. Kalau besok mau kirim lagi file yang sama dan sudah lewat 24 jam, unggah ulang dari HP atau komputer Anda. Itu memang disengaja, supaya file pelanggan dan file Anda tidak menumpuk di server.
+
+File disimpan privat atas nama akun Anda. Pengguna lain tidak bisa membuka file Anda, dan file tidak bisa dibuka dari tautan publik.
+
+## Langkah mengirim file
+
+1. Buka halaman yang Anda pakai: **Kirim Massal**, **Jadwal Kirim**, atau **Balasan Otomatis**.
+2. Cari bagian media di formulir, klik tombol pilih file.
+3. Pilih file dari HP atau komputer. Tunggu sampai nama file muncul, tanda unggahan selesai.
+4. Tulis keterangan gambar bila perlu, lalu kirim seperti biasa.
+
+Kalau file terlalu besar, pesan penolakan muncul sebelum unggahan berjalan jauh, jadi kuota internet Anda tidak terbuang percuma.
+
+## Kesalahan umum
+
+- **Video ditolak padahal baru 70 MB.** Batas video 64 MB dari WhatsApp. Kompres ke 720p, biasanya langsung turun jauh di bawah batas.
+- **File hilang dari daftar media.** Sudah lewat 24 jam dan tidak dipakai aturan atau jadwal. Unggah ulang.
+- **Nama file `.jpg` tapi ditolak.** Isinya bukan gambar, mungkin hasil ganti nama dari format lain. Simpan ulang sebagai JPG sungguhan.
+- **Upload terasa lama.** File-nya besar atau internet lambat. Kecilkan file dulu, foto produk di bawah 1 MB sudah tajam di layar HP.
+- **Mengira ada galeri media.** Tidak ada. Setiap kirim broadcast dengan file yang sama di hari berbeda, unggah ulang. Yang bertahan hanya file aturan Balasan Otomatis dan jadwal kirim.
+
+## Tanya jawab
+
+**Apakah file besar memakan kuota pesan lebih banyak?**
+Tidak. Satu kiriman file terhitung satu pesan, berapa pun ukurannya. Yang habis adalah waktu dan kuota internet, bukan kuota pesan.
+
+**Bisa kirim dokumen 500 MB ke pelanggan?**
+Server menerimanya, tapi pikirkan pelanggan Anda: file sebesar itu berat diunduh di HP. Untuk dokumen besar, lebih enak kirim tautan unduhan dan jadikan pesan WhatsApp sebagai pengantarnya.
+
+**File aturan Balasan Otomatis aman berapa lama?**
+Selama aturannya ada, file-nya disimpan. Mengganti file di aturan yang sama akan mengganti lampirannya.
+
+**Bukti pembayaran ikut aturan ini?**
+Tidak. Bukti pembayaran di halaman Tagihan maksimal 5 MB dan dikompres otomatis. Itu jalur terpisah dari media pesan.

@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
     const parsed = passwordChangeSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) {
         return NextResponse.json(
-            { error: "Password baru minimal 8 karakter dan password saat ini wajib diisi" },
+            { error: "Password baru minimal 10 karakter dengan huruf besar, huruf kecil, dan angka. Password saat ini wajib diisi." },
             { status: 400 },
         );
     }
@@ -51,8 +51,21 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "Password saat ini salah" }, { status: 400 });
     }
 
-    const hashed = await bcrypt.hash(parsed.data.newPassword, 10);
-    await prisma.user.update({ where: { id: user.id }, data: { password: hashed } });
+    if (parsed.data.newPassword === parsed.data.currentPassword) {
+        return NextResponse.json(
+            { error: "Password baru harus berbeda dari password saat ini" },
+            { status: 400 },
+        );
+    }
+
+    const hashed = await bcrypt.hash(parsed.data.newPassword, 12);
+    // sessionVersion naik: semua sesi lama (termasuk perangkat lain) langsung
+    // tidak berlaku di callback JWT dan pemeriksaan api-auth. Sesi ini pun
+    // ikut berakhir, formulir mengarahkan pengguna login ulang.
+    await prisma.user.update({
+        where: { id: user.id },
+        data: { password: hashed, sessionVersion: { increment: 1 } },
+    });
 
     await recordAudit({
         userId: user.id,
@@ -65,5 +78,5 @@ export async function POST(request: NextRequest) {
         meta: {},
     });
 
-    return NextResponse.json({ status: true, message: "Password berhasil diubah" });
+    return NextResponse.json({ status: true, message: "Password berhasil diubah. Semua sesi dikeluarkan, silakan login lagi." });
 }

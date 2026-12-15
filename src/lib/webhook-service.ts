@@ -7,7 +7,7 @@ import { prisma } from "./prisma";
 import { getClientIp } from "./rate-limit";
 import { WEBHOOK_EVENT_TYPES, type WebhookEventType } from "./webhook-contract";
 import { encryptWebhookSecret, generateWebhookSecret, secretPreview } from "./webhook-crypto";
-import { createWebhookOutboxEvent } from "./webhook-outbox";
+import { createWebhookOutboxEvent, WEBHOOK_DEFAULT_MAX_ATTEMPTS } from "./webhook-outbox";
 import { resolveWebhookTarget } from "./webhook-transport";
 import { QuotaExceededError } from "./usage";
 
@@ -142,7 +142,7 @@ export async function createWebhookEndpoint(actor: WebhookActor, sessionPublicId
         secretTag: encrypted.tag,
         secretRotatedAt: new Date(),
         events,
-        maxAttempts: input.maxAttempts ?? 8,
+        maxAttempts: input.maxAttempts ?? WEBHOOK_DEFAULT_MAX_ATTEMPTS,
         timeoutMs: input.timeoutMs ?? 10_000,
         isActive: input.isActive ?? true,
         subscriptions: { create: events.map((eventType) => ({ eventType })) },

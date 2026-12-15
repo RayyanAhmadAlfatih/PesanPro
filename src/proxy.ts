@@ -135,7 +135,7 @@ export async function proxy(request: NextRequest) {
                 }
                 throw error;
             }
-            const rateLimit = await checkPersistentRateLimit(`developer-api:${apiKeyUser.apiKeyId ?? apiKeyUser.id}`, packageRateLimit, 60_000);
+            const rateLimit = await checkPersistentRateLimit(`developer-api:${apiKeyUser.id}`, packageRateLimit, 60_000);
             if (!rateLimit.success) {
                 return NextResponse.json({ error: "Developer API rate limit exceeded", code: "RATE_LIMITED" }, {
                     status: 429,

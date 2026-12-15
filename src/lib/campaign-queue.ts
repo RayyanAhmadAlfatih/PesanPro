@@ -4,6 +4,7 @@ import { EntitlementDeniedError, requireEntitlement, SubscriptionInactiveError }
 import { calculateCampaignProgress, selectCampaignDevice } from "./campaign-progress";
 import { MessageJobError } from "./message-job-errors";
 import { prisma } from "./prisma";
+import { consumeUsage, QuotaExceededError } from "./usage";
 
 export const DEFAULT_CAMPAIGN_LEASE_MS = 30_000;
 export const MAX_CAMPAIGN_MATERIALIZE_ATTEMPTS = 8;
@@ -122,6 +123,19 @@ export async function materializeClaimedCampaign(claim: ClaimedCampaign) {
     };
   });
   const skipped = recipients.filter((recipient) => recipient.status === "SKIPPED").length;
+  // Campaign memotong kuota pesan per penerima yang benar-benar masuk antrean,
+  // sama seperti broadcast. Idempotency key per versi campaign membuat retry
+  // materialisasi tidak memotong dua kali; penerima SKIPPED tidak dihitung.
+  const pendingCount = recipients.length - skipped;
+  if (pendingCount > 0) {
+    await consumeUsage({
+      userId: claim.campaign.creator.id,
+      feature: "MESSAGES_MONTHLY",
+      amount: BigInt(pendingCount),
+      idempotencyKey: `campaign-messages:${claim.campaign.id}:v${version.version}`,
+      meta: { campaignId: claim.campaign.id, version: version.version },
+    });
+  }
   try {
     const broadcast = await prisma.$transaction(async (tx) => {
       const owned = await tx.campaign.updateMany({
@@ -186,8 +200,9 @@ export async function materializeClaimedCampaign(claim: ClaimedCampaign) {
 
 export async function failClaimedCampaign(claim: ClaimedCampaign, error: unknown) {
   const entitlementFailure = error instanceof EntitlementDeniedError || error instanceof SubscriptionInactiveError;
-  const retryable = entitlementFailure ? false : error instanceof MessageJobError ? error.retryable : true;
-  const code = entitlementFailure ? "ENTITLEMENT_DENIED" : error instanceof MessageJobError ? error.code : "CAMPAIGN_MATERIALIZE_FAILED";
+  const quotaFailure = error instanceof QuotaExceededError;
+  const retryable = entitlementFailure || quotaFailure ? false : error instanceof MessageJobError ? error.retryable : true;
+  const code = entitlementFailure ? "ENTITLEMENT_DENIED" : quotaFailure ? "QUOTA_EXCEEDED" : error instanceof MessageJobError ? error.code : "CAMPAIGN_MATERIALIZE_FAILED";
   const message = error instanceof Error ? error.message.slice(0, 1000) : "Campaign materialization failed";
   const terminal = !retryable || claim.campaign.materializeAttempts >= MAX_CAMPAIGN_MATERIALIZE_ATTEMPTS;
   const now = new Date();

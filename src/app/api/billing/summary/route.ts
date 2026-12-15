@@ -12,7 +12,7 @@ export async function GET() {
   const billing = await getBillingSnapshot(session.user.id);
   if (!billing) return NextResponse.json({ error: "Billing subscription not found" }, { status: 404 });
 
-  const [usage, profile] = await Promise.all([
+  const [usage, profile, deviceCount] = await Promise.all([
     prisma.usageCounter.findMany({
       where: { tenantId: billing.tenantId, periodEnd: { gt: new Date() } },
       select: { feature: true, consumed: true, reserved: true, periodStart: true, periodEnd: true },
@@ -24,12 +24,15 @@ export async function GET() {
       where: { id: session.user.id },
       select: { whatsappNumber: true },
     }),
+    // Untuk indikator pemakaian navbar (#76): perangkat terdaftar milik tenant ini.
+    prisma.session.count({ where: { userId: billing.tenantId } }),
   ]);
 
   return NextResponse.json({
     data: {
       ...billing,
       whatsappNumber: profile?.whatsappNumber ?? null,
+      deviceCount,
       usage: usage.map((item) => ({
         ...item,
         consumed: item.consumed.toString(),

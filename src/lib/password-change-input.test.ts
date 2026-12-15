@@ -5,23 +5,33 @@ describe("password change input", () => {
   it("accepts a valid current and new password", () => {
     const parsed = passwordChangeSchema.safeParse({
       currentPassword: "password-lama",
-      newPassword: "password-baru-2026",
+      newPassword: "PasswordBaru2026",
     });
     expect(parsed.success).toBe(true);
   });
 
-  it("rejects a new password shorter than 8 characters", () => {
+  it("rejects a new password shorter than 10 characters", () => {
     const parsed = passwordChangeSchema.safeParse({
       currentPassword: "password-lama",
-      newPassword: "pendek",
+      newPassword: "Pendek1",
     });
     expect(parsed.success).toBe(false);
+  });
+
+  it("rejects a new password without uppercase, lowercase, or a number", () => {
+    for (const newPassword of ["passwordbaru2026", "PASSWORDBARU2026", "PasswordBaruSaja"]) {
+      const parsed = passwordChangeSchema.safeParse({
+        currentPassword: "password-lama",
+        newPassword,
+      });
+      expect(parsed.success).toBe(false);
+    }
   });
 
   it("rejects an empty current password", () => {
     const parsed = passwordChangeSchema.safeParse({
       currentPassword: "",
-      newPassword: "password-baru-2026",
+      newPassword: "PasswordBaru2026",
     });
     expect(parsed.success).toBe(false);
   });
@@ -29,7 +39,7 @@ describe("password change input", () => {
   it("rejects unknown extra fields", () => {
     const parsed = passwordChangeSchema.safeParse({
       currentPassword: "password-lama",
-      newPassword: "password-baru-2026",
+      newPassword: "PasswordBaru2026",
       username: "bukan-bagian-skema",
     });
     expect(parsed.success).toBe(false);

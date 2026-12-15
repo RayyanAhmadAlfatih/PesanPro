@@ -5,6 +5,8 @@ import { getAuthenticatedUser, isAdmin } from "@/lib/api-auth";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { getClientIp } from "@/lib/rate-limit";
+import { logger } from "@/lib/logger";
+import { deleteStoredPaymentProof } from "@/lib/payment-proof";
 import {
   PaymentVerificationReviewError,
   reviewPaymentVerificationInTransaction,
@@ -14,6 +16,9 @@ import {
 const reviewSchema = z.object({
   status: z.enum(["APPROVED", "REJECTED", "CANCELLED"]),
   reviewNote: z.string().trim().min(3).max(2000),
+  // Keputusan pemilik (#77): bukti bayar hanya dihapus kalau admin
+  // mencentang kotak per kasus. Tidak ada penghapusan otomatis.
+  deleteProof: z.boolean().default(false),
 });
 
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -31,6 +36,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       reviewNote: parsed.data.reviewNote,
       reviewerEmail: actor.email,
       reviewedAt,
+      deleteProof: parsed.data.deleteProof,
     }), { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   } catch (error) {
     if (error instanceof PaymentVerificationReviewError) {
@@ -39,6 +45,20 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     }
     throw error;
   }
+
+  // File fisik dihapus setelah keputusan commit. Kalau penyimpanan gagal
+  // menghapusnya, baris database sudah tidak menunjuk ke file itu dan endpoint
+  // bukti menolak membukanya, jadi file yatim tidak bisa diakses lewat API.
+  let proofDeleted = false;
+  if (!result.idempotent && result.deletedProofStoragePath) {
+    try {
+      await deleteStoredPaymentProof(result.deletedProofStoragePath, id);
+      proofDeleted = true;
+    } catch (error) {
+      logger.error("Billing", "Payment proof file deletion failed after review", error);
+    }
+  }
+
   if (!result.idempotent) {
     await recordAudit({
       userId: actor.id,
@@ -53,14 +73,20 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         planId: result.verification.planId,
         subscriptionId: result.subscription?.id ?? null,
         subscriptionActivated: Boolean(result.subscription),
+        // Hanya status penghapusan yang dicatat, bukan isi bukti.
+        proofDeleteRequested: parsed.data.deleteProof,
+        proofDeleted,
       },
     });
   }
   return NextResponse.json({
-    data: serializeReviewResponse({
-      verification: result.verification,
-      subscription: result.subscription,
-      idempotent: result.idempotent,
-    }),
+    data: {
+      ...serializeReviewResponse({
+        verification: result.verification,
+        subscription: result.subscription,
+        idempotent: result.idempotent,
+      }),
+      proofDeleted,
+    },
   });
 }

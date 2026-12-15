@@ -230,7 +230,9 @@ export async function materializeClaimedWebhookEvent(claim: ClaimedWebhookEvent)
   return result;
 }
 
-export function calculateWebhookBackoffMs(attempt: number, seed: string, baseMs = 2_000, maxMs = 15 * 60_000) {
+export const WEBHOOK_DEFAULT_MAX_ATTEMPTS = 10;
+
+export function calculateWebhookBackoffMs(attempt: number, seed: string, baseMs = 60_000, maxMs = 30 * 60_000) {
   const exponent = Math.max(0, Math.min(12, attempt - 1));
   const raw = Math.min(maxMs, baseMs * (2 ** exponent));
   const jitter = parseInt(crypto.createHash("sha256").update(`${seed}:${attempt}`).digest("hex").slice(0, 8), 16) / 0xffffffff;
@@ -447,7 +449,10 @@ function deliveryFailure(error: unknown) {
 
 export async function failClaimedWebhookDelivery(claim: ClaimedWebhookDelivery, error: unknown) {
   const failure = deliveryFailure(error);
-  const terminal = !failure.retryable || claim.delivery.attempts >= claim.delivery.maxAttempts;
+  // Destination rate limiting is our own throttle, not a receiver failure:
+  // refund the attempt so it never burns the retry budget.
+  const rateLimited = failure.code === "DESTINATION_RATE_LIMITED";
+  const terminal = !rateLimited && (!failure.retryable || claim.delivery.attempts >= claim.delivery.maxAttempts);
   const now = new Date();
   const retryDelay = failure.retryAfterMs ?? calculateWebhookBackoffMs(claim.delivery.attempts, claim.delivery.id);
   const retryAt = new Date(now.getTime() + retryDelay);
@@ -464,6 +469,7 @@ export async function failClaimedWebhookDelivery(claim: ClaimedWebhookDelivery, 
         heartbeatAt: null,
       } : {
         status: "RETRYING",
+        ...(rateLimited ? { attempts: Math.max(0, claim.delivery.attempts - 1) } : {}),
         availableAt: retryAt,
         safeErrorCode: failure.code,
         safeErrorMessage: failure.message,
