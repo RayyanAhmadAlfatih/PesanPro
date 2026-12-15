@@ -1,35 +1,74 @@
 # 12 — Menu Pengiriman: pilih alat yang tepat
 
-> Untuk siapa: operator dan pemilik usaha yang memakai dashboard.
-> Tidak perlu bisa kode. Contoh di sini memakai menu yang benar-benar ada di aplikasi.
+Di dashboard PesanPro ada lima menu untuk urusan mengirim dan membalas pesan: Kirim Massal, Balasan Otomatis, Jadwal Kirim, Antrian Pesan, dan Integrasi. Panduan ini membantu Anda memilih menu yang benar untuk kebutuhan Anda, dan membaca status pesan tanpa perlu bertanya ke admin.
 
-Di sidebar dashboard, menu **Pengiriman** adalah grup yang membuka empat submenu. Klik tulisan **PENGIRIMAN** untuk membuka atau menutup daftarnya (tanda panah kecil berputar menunjukkan kondisinya). Tidak ada halaman khusus "Pengiriman" — empat submenu itulah isinya.
+## Lima menu dan gunanya
 
-## Isi menu Pengiriman
-
-| Submenu | Untuk apa | Kapan memakainya |
+| Menu | Untuk apa | Pakai saat |
 | --- | --- | --- |
-| **Antrian Pesan** | Melihat status setiap pesan keluar: dari API, kirim tunggal, broadcast, jadwal, atau auto-reply | Ingin tahu "pesankam sudah dikirim/dibaca?" atau mencari pesan yang gagal |
-| **Kirim Massal** | Mengirim satu pesan ke banyak nomor dengan jeda, personalisasi CSV, spintax, dan daftar jangan-kirim | Promosi, pengingat tagihan, kabar promo ke banyak pelanggan sekaligus |
-| **Jadwal Kirim** | Menjadwalkan pesan sekali kirim atau berulang (cron) | Pengingat rutin, sapaan hari kerja, notifikasi terjadwal |
-| **Balasan Otomatis** | Aturan balasan otomatis untuk pesan masuk yang cocok | Auto-reply di luar jam kerja, jawaban cepat untuk kata kunci tertentu |
+| **Kirim Massal** | Satu pesan ke banyak nomor dengan jeda | Promo, pengumuman, pengingat ke banyak pelanggan |
+| **Balasan Otomatis** | Membalas pesan masuk secara otomatis | Pelanggan bertanya harga, alamat, jam buka di luar jam kerja |
+| **Jadwal Kirim** | Pesan dikirim pada waktu tertentu, sekali atau berulang | Pengingat tagihan, ucapan, pengumuman terjadwal |
+| **Antrian Pesan** | Melihat status setiap pesan keluar | Memastikan pesan terkirim, mencari yang gagal |
+| **Integrasi** | Menghubungkan website atau aplikasi lain ke PesanPro | Form website, toko online, atau sistem Anda sendiri yang mengirim pesan |
 
-## Cara cepat memilih
+Semua menu itu mengirim lewat perangkat WhatsApp yang sama dan antrean yang sama. Menutup browser tidak menghentikan pengiriman; prosesnya berjalan di server PesanPro.
 
-- "Saya mau kirim 1 pesan sekarang" → kirim dari perangkat di **Perangkat & QR**, atau lewat API. Hasilnya pantau di **Antrian Pesan**.
-- "Saya mau kirim ke 200 pelanggan" → **Kirim Massal**.
-- "Saya mau pengingat tiap Senin jam 08.00" → **Jadwal Kirim**.
-- "Pesan masuk harus dibalas otomatis" → **Balasan Otomatis**.
-- "Kok pesannya belum dibaca?" → cek statusnya di **Antrian Pesan** (lihat arti status di [08 — Troubleshooting dan FAQ](08-troubleshooting-faq.md)).
+## Cara memilih dalam 10 detik
 
-## Menghapus riwayat
+1. Mau kirim ke banyak pelanggan sekarang juga: **Kirim Massal**.
+2. Mau pesan keluar nanti pada jam tertentu: **Jadwal Kirim**.
+3. Mau pelanggan dibalas otomatis saat chat masuk: **Balasan Otomatis**.
+4. Mau tahu pesan sudah sampai atau belum: **Antrian Pesan**.
+5. Mau website Anda yang memicu pesan: **Integrasi**.
 
-- Di **Antrian Pesan**, pesan yang sudah selesai (`SENT`, `DELIVERED`, `READ`, `FAILED`, `CANCELLED`) punya tombol **Hapus** dengan dialog konfirmasi. Menghapus hanya membersihkan riwayat dari daftar — pesan yang sudah terkirim tidak bisa ditarik.
-- Di **Kirim Massal** tab Riwayat, broadcast berstatus `COMPLETED` atau `CANCELLED` bisa dihapus dengan tombol **Hapus**.
-- Pesan yang masih `QUEUED` hanya bisa **Cancel**, dan pesan `FAILED` bisa **Retry**. Tidak ada tombol hapus untuk pesan yang sedang diproses — supaya pengiriman yang sedang berjalan tidak hilang tanpa sengaja.
+Untuk mengirim satu pesan tes ke nomor sendiri, pakai Kirim Massal dengan satu penerima. Itu cara tercepat memastikan perangkat Anda sehat.
 
-## Catatan singkat
+## Membaca status di Antrian Pesan
 
-1. Semua kiriman dari keempat submenu memakai antrean yang sama dan tahan restart — matikan browser, proses tetap jalan di server.
-2. Kuota paket berlaku: jumlah pesan per bulan, jumlah perangkat, dan penyimpanan media. Cek di **Tagihan**.
-3. Nomor yang masuk daftar **Jangan kirim** (suppression) dilewati oleh semua broadcast, termasuk yang dijadwalkan.
+Buka **Antrian Pesan** untuk melihat semua pesan keluar dari broadcast, jadwal, balasan otomatis, dan integrasi.
+
+| Status | Arti | Yang perlu Anda lakukan |
+| --- | --- | --- |
+| **QUEUED** | Menunggu giliran kirim | Tunggu, apalagi bila jeda broadcast panjang |
+| **PROCESSING** | Sedang dikirim | Tunggu sebentar |
+| **SENT** | Sudah terkirim ke WhatsApp | Tidak ada |
+| **DELIVERED** | Sampai ke ponsel penerima | Tidak ada |
+| **READ** | Sudah dibaca penerima | Tidak ada |
+| **FAILED** | Gagal terkirim | Baca penyebabnya di bawah |
+| **CANCELLED** | Dibatalkan sebelum terkirim | Tidak ada |
+
+Pesan yang gagal bisa dicoba lagi dengan tombol **Retry** sesudah penyebabnya diperbaiki. Pesan yang sudah selesai bisa dihapus dari daftar untuk merapikan riwayat; menghapus riwayat tidak menarik pesan yang sudah terkirim.
+
+## Kalau pesan gagal, periksa empat hal ini
+
+1. **Perangkat masih Connected?** Buka **Perangkat & QR**. Kalau terputus, sambungkan lagi; ponsel harus menyala dan online.
+2. **Nomor penerima benar?** Nomor harus aktif di WhatsApp dan formatnya benar, misalnya `628123456789`.
+3. **Kuota masih ada?** Lihat indikator persen di atas dashboard atau menu **Tagihan**. Kuning berarti lewat 80 persen, merah di atas 95 persen.
+4. **Nomor masuk daftar jangan kirim?** Pelanggan yang pernah membalas STOP otomatis dilewati. Periksa tab **Jangan kirim** di menu Kirim Massal.
+
+## Contoh nyata
+
+Sebuah klinik ingin mengingatkan pasien kontrol besok. Admin klinik memakai **Jadwal Kirim** untuk pengingat jam 08.00 ke pasien yang terdaftar. Pasien yang membalas `jadwal` di luar jam kerja dijawab **Balasan Otomatis** dengan jam praktik. Sekali sebulan klinik mengirim promo pemeriksaan lewat **Kirim Massal** ke pasien yang setuju, jeda 20–30 detik. Setiap pagi admin membuka **Antrian Pesan** untuk memastikan tidak ada pengingat yang FAILED.
+
+## Kesalahan umum dan solusinya
+
+1. **Salah menu: promo dikirim lewat Jadwal Kirim satu per satu.** Untuk banyak penerima sekaligus pakai Kirim Massal; Jadwal Kirim untuk waktu kirimnya, bukan jumlah penerimanya.
+2. **Balasan Otomatis membalas semua orang di grup.** Atur aturan hanya untuk chat pribadi, bukan grup, dan uji dulu dengan fitur preview sebelum diaktifkan.
+3. **Status lama di QUEUED.** Biasanya jeda broadcast memang panjang, atau perangkat terputus. Periksa status perangkat dulu sebelum membuat broadcast baru.
+4. **Mengira COMPLETED berarti semua dibaca.** COMPLETED artinya broadcast selesai diantrekan. Bukti sampai dan dibaca ada di Antrian Pesan per penerima: DELIVERED dan READ.
+5. **Mencari pesan masuk di Antrian Pesan.** Menu itu hanya pesan keluar. Pesan masuk dibaca di WhatsApp Anda; Balasan Otomatis yang menanganinya secara otomatis.
+
+## Tanya jawab singkat
+
+**Apakah pengiriman berhenti kalau saya tutup browser?**
+Tidak. Antrean berjalan di server. Anda bisa tutup browser dan kembali lagi untuk melihat hasilnya.
+
+**Menu mana untuk pengingat berulang tiap minggu?**
+Jadwal Kirim, pilih pengulangan mingguan dan zona waktu Anda, biasanya Asia/Jakarta.
+
+**Di mana melihat sisa kuota?**
+Indikator persen di atas dashboard, atau menu **Tagihan** untuk rincian paket.
+
+**Isi pesan saya disimpan berapa lama?**
+Maksimal 30 hari untuk antrean dan riwayat, lalu dihapus. File media yang diunggah dihapus maksimal 24 jam.

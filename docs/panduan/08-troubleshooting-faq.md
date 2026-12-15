@@ -1,473 +1,287 @@
 # 08 — Troubleshooting dan FAQ
 
-Halaman ini membantu Anda menemukan penyebab masalah umum. Mulai dari gejala, lalu ikuti bagian yang sesuai.
+> Untuk siapa: semua pengguna PesanPro.
+> Ringkasan: cari gejala yang Anda alami, ikuti langkah perbaikannya dari atas. Hampir semua masalah selesai tanpa menghubungi admin.
 
-## Akun dan pembayaran
+Alamat PesanPro: `https://pesanpro.kingofcoding.my.id`
 
-### Saya baru daftar, tapi tidak bisa mengirim pesan
+## Daftar isi
 
-Itu normal. PesanPro tidak punya paket trial. Akun baru berada di paket **Belum aktif**.
+- [Akun, trial, dan pembayaran](#akun-trial-dan-pembayaran)
+- [Kode OTP tidak datang](#kode-otp-tidak-datang)
+- [Perangkat WhatsApp putus](#perangkat-whatsapp-putus)
+- [Pesan gagal atau kuota habis](#pesan-gagal-atau-kuota-habis)
+- [Media hilang](#media-hilang)
+- [Privasi: berapa lama data disimpan](#privasi-berapa-lama-data-disimpan)
+- [API error 401, 403, 429](#api-error-401-403-429)
+- [Webhook tidak sampai](#webhook-tidak-sampai)
+- [Kapan menghubungi admin](#kapan-menghubungi-admin)
 
-Perbaikan:
+## Akun, trial, dan pembayaran
 
-1. Buka **Tagihan**.
-2. Pilih paket.
-3. Kirim bukti pembayaran.
-4. Tunggu admin menyetujui.
-5. Setelah status menjadi **ACTIVE**, pengiriman aktif.
+### Saya baru daftar. Apa yang saya dapat?
 
-### Bukti pembayaran saya ditolak
+Akun baru langsung mendapat **masa coba (trial) 14 hari**, tanpa bayar dulu:
 
-Penyebab umum:
+| Fasilitas trial | Batas |
+| --- | --- |
+| Pesan | 500 pesan |
+| Perangkat WhatsApp | 1 |
+| Aturan Balasan Otomatis | 10 |
+| Broadcast | 4 kali, maksimal 50 penerima per broadcast |
+| API | Boleh, maksimal 15 permintaan per menit |
 
-- Nominal tidak sesuai harga paket.
-- Bukti tidak terbaca (buram, terpotong).
-- Referensi pembayaran tidak cocok.
-- File bukan JPG/PNG/WebP/PDF, atau lebih dari 5 MB.
+Sisa hari dan pemakaian pesan terlihat di kartu masa coba pada dashboard dan indikator persen di navbar. Indikator berubah kuning bila pemakaian lewat 80%, merah bila 95% ke atas.
 
-Perbaikan: kirim ulang dengan bukti yang jelas dan nominal yang sesuai. Catatan penolakan terlihat di riwayat pembayaran.
+Satu nomor WhatsApp hanya bisa memakai trial **satu kali**. Yang dihitung adalah nomor perangkat pertama yang terhubung, bukan nomor yang ditulis di formulir daftar.
 
-### Saya sudah bayar, tapi status masih Belum aktif
+### Trial saya habis. Apa yang terjadi?
 
-Pembayaran diverifikasi **manual**. Kalau lebih dari 1×24 jam kerja, hubungi admin dengan menyertakan:
+Anda tetap bisa masuk dashboard, tetapi halaman lain terkunci. Yang tetap terbuka hanya **Tagihan**, **Pengaturan**, dan **Bantuan**. Data Anda tidak hilang.
 
-- Email akun.
-- Tanggal dan nominal transfer.
-- Referensi pembayaran.
-- Tangkapan layar bukti.
+Untuk lanjut, buka **Tagihan**, pilih paket, transfer, lalu kirim bukti pembayaran. Begitu pembayaran disetujui admin, akun langsung aktif lagi.
 
-Saat satu bukti masih diperiksa, form pengiriman bukti terkunci. Kirim bukti baru setelah bukti sebelumnya mendapat keputusan, supaya tidak ada pembayaran ganda.
+Perhatian: kalau Anda membayar **sebelum** trial habis, sisa hari trial **hangus**. Masa paket berbayar dimulai saat pembayaran disetujui, bukan ditambah dari akhir trial. Halaman Tagihan menampilkan peringatan ini sebelum Anda mengirim bukti. Jadi bayarlah saat sudah siap, tidak perlu buru-buru di awal trial.
 
-### Kalau saya perpanjang lebih awal, apakah sisa hari hilang?
+### Saya sudah transfer. Kapan akun aktif?
 
-Tidak. Perpanjangan untuk paket yang sama dihitung dari tanggal berakhirnya paket sekarang. Contoh: paket aktif sampai 10 November, Anda bayar perpanjangan pada 5 November, maka paket berlanjut sampai 10 Desember. Ganti ke paket lain baru dimulai pada hari pembayaran disetujui.
+Pembayaran diverifikasi **manual oleh admin**, bukan otomatis. Setelah bukti dikirim, tunggu persetujuan. Selama satu bukti masih diperiksa, Anda tidak bisa mengirim bukti kedua. Ini mencegah pembayaran ganda.
 
-### Apakah ada refund?
+Kalau lebih dari 1×24 jam kerja belum ada keputusan, hubungi admin lewat menu **Bantuan** dan sertakan email akun, tanggal dan nominal transfer, serta tangkapan layar bukti.
 
-Kebijakan refund mengikuti ketentuan layanan. Hubungi admin sebelum melakukan pembayaran ulang.
+### Bukti pembayaran saya ditolak. Kenapa?
 
----
+Penyebab paling umum:
 
-## Perangkat WhatsApp
+- Nominal transfer tidak sama dengan harga yang tertera di halaman Tagihan.
+- Bukti buram, terpotong, atau tidak terbaca.
+- File bukan JPG, PNG, WebP, atau PDF, atau ukurannya lebih dari 5 MB.
+
+Alasan penolakan terlihat di riwayat pembayaran. Perbaiki, lalu kirim bukti baru.
+
+### Perpanjang lebih awal, sisa hari hilang?
+
+Tidak. Perpanjangan paket yang sama dihitung dari tanggal berakhir paket sekarang. Contoh: paket berakhir 10 November, Anda bayar 5 November, paket lanjut sampai 10 Desember.
+
+Kalau ganti ke paket lain, masa paket baru dimulai pada hari pembayaran disetujui.
+
+## Kode OTP tidak datang
+
+Kode OTP dikirim ke email saat daftar dan saat masuk dengan OTP. Kode berlaku **10 menit**. Minta kode baru hanya bisa setelah jeda **60 detik**.
+
+Kalau tidak datang:
+
+1. Periksa folder **Spam** atau **Promosi** di email Anda.
+2. Pastikan alamat email yang diketik benar, tidak ada salah huruf.
+3. Tunggu 60 detik, lalu tekan kirim ulang **satu kali**. Menekan berkali-kali tidak mempercepat dan bisa kena batas pengiriman.
+4. Pakai kode dari email **paling baru**. Kode lama otomatis tidak berlaku setelah kode baru dikirim.
+5. Salah memasukkan kode 3 kali membuat kode itu hangus. Minta kode baru.
+
+Subjek email OTP tidak memuat kode. Kode hanya ada di isi email, supaya tidak bocor lewat notifikasi.
+
+## Perangkat WhatsApp putus
+
+Status perangkat ada di menu **Perangkat**. Arti status:
+
+| Status | Arti | Yang harus dilakukan |
+| --- | --- | --- |
+| `CONNECTED` | Terhubung, siap kirim | Tidak ada |
+| `QR_REQUIRED` | Menunggu dipindai | Pindai QR dari WhatsApp di HP |
+| `DISCONNECTED` | Putus sementara | Tekan **Start**, tunggu 1 menit |
+| `LOGGED_OUT` | Sesi berakhir | Hubungkan ulang dengan QR baru |
+| `STOPPED` | Berhenti | Tekan **Start** |
 
 ### QR tidak muncul
 
-1. Pastikan paket aktif.
-2. Pastikan jumlah perangkat belum mencapai batas paket.
-3. Muat ulang halaman perangkat.
-4. Klik **Start** atau **Restart**.
-5. Kalau tetap kosong, hubungi admin.
+1. Pastikan trial atau paket masih aktif dan jumlah perangkat belum mencapai batas paket.
+2. Muat ulang halaman Perangkat.
+3. Tekan **Start** atau **Restart**.
+4. QR hanya berlaku sebentar. Kalau sudah lama terbuka, minta QR baru.
 
-QR berlaku sekitar **1 jam**. Kalau kedaluwarsa, minta QR baru.
+Cara pindai: buka WhatsApp di HP → **Pengaturan** → **Perangkat tertaut** → **Tautkan perangkat** → arahkan kamera ke QR di dashboard.
 
-Pakai kode pairing (tautan dengan nomor HP)? Tulis nomor dengan kode negara, contoh `6281234567890`. Format `08…` dan tanda baca seperti strip otomatis dirapikan, tapi paling aman pakai format `62…`. Kalau server baru saja di-restart saat Anda sedang memasangkan, status perangkat kembali ke STOPPED dan QR lama dibatalkan; tekan **Start** lagi untuk QR baru.
+Bisa juga pakai kode pairing: tulis nomor dengan kode negara, contoh `6281234567890`. Format `08...` juga diterima dan dirapikan otomatis.
 
-### QR sudah dipindai, tetapi status tidak menjadi CONNECTED
+### Sudah dipindai, status tidak berubah
 
-1. Tunggu 30–60 detik.
-2. Pastikan ponsel punya koneksi internet.
-3. Pastikan WhatsApp di ponsel tidak sedang memakai fitur yang mengunci sesi.
-4. Klik **Restart**.
-5. Kalau tetap gagal, logout lalu pindai ulang.
+1. Tunggu 30–60 detik. Jangan tekan apa pun dulu.
+2. Pastikan HP punya internet dan WhatsApp-nya terbuka.
+3. Kalau tetap `QR_REQUIRED`, tekan **Restart** lalu pindai QR baru.
 
-### Perangkat tiba-tiba DISCONNECTED
+### Perangkat sering putus sendiri
 
-Penyebab umum:
-
-- Ponsel kehilangan internet.
-- WhatsApp di ponsel diperbarui.
-- Nomor dipakai di perangkat lain.
-- Sesi WhatsApp berakhir.
-- Server restart.
+Penyebab paling umum: HP kehilangan internet, WhatsApp di HP diperbarui, nomor yang sama dipakai di gateway lain, atau sesi WhatsApp berakhir.
 
 Perbaikan:
 
-1. Buka halaman perangkat.
-2. Klik **Start**.
-3. Kalau status menjadi `LOGGED_OUT`, pindai QR ulang.
-4. Kalau sering terjadi, periksa stabilitas internet ponsel dan hindari memakai nomor yang sama di dua gateway.
+1. Pastikan HP selalu online dan baterainya tidak menghemat daya secara agresif untuk WhatsApp.
+2. Satu nomor hanya untuk satu perangkat PesanPro. Jangan hubungkan nomor yang sama di dua tempat.
+3. Kalau status `LOGGED_OUT`, tidak ada jalan pintas: pindai QR ulang.
 
-### Muncul LOGGED_OUT
+Pesan yang sudah antre tidak hilang saat perangkat putus. Pesan diproses lagi setelah perangkat terhubung, selama belum kedaluwarsa dari antrean.
 
-Sesi WhatsApp benar-benar berakhir. Anda harus menghubungkan ulang:
+## Pesan gagal atau kuota habis
 
-1. Buka halaman perangkat.
-2. Klik **Logout** (kalau masih tersedia) atau **Restart**.
-3. Pindai QR baru dari ponsel.
+### Arti status pesan
 
-### Batas perangkat
-
-| Paket | Perangkat |
+| Status | Arti dalam bahasa sehari-hari |
 | --- | --- |
-| Starter | 1 |
-| Bisnis | 3 |
-| Pro | 5 |
+| `QUEUED` | Masih antre di PesanPro, belum diserahkan ke WhatsApp |
+| `PROCESSING` | Sedang dikirim sekarang |
+| `SENT` | Sudah diserahkan ke WhatsApp. Belum tentu sampai ke HP penerima |
+| `DELIVERED` | Sudah sampai di HP penerima (centang dua) |
+| `READ` | Sudah dibuka penerima (centang dua biru) |
+| `FAILED` | Gagal. Lihat kode error di baris pesan |
+| `CANCELLED` | Dibatalkan sebelum terkirim |
 
-Kalau sudah penuh, hapus perangkat yang tidak dipakai atau naik paket.
+`SENT` tetapi tidak diterima biasanya karena nomor penerima salah, penerima memblokir nomor Anda, atau HP penerima lama tidak online.
 
----
-
-## Pengiriman pesan
-
-### Pesan berstatus PENDING lama
-
-1. Periksa perangkat `CONNECTED`.
-2. Periksa antrean di **Antrian Pesan**.
-3. Kalau perangkat terputus, sambungkan lagi; pesan akan diproses setelah perangkat siap.
-4. Kalau lebih dari 15 menit, hubungi admin.
-
-### Pesan FAILED
-
-Lihat kode error pada detail pesan.
+### Kode error yang sering muncul
 
 | Kode | Arti | Perbaikan |
 | --- | --- | --- |
-| `RECIPIENT_NOT_ON_WHATSAPP` | Nomor tidak terdaftar di WhatsApp | Periksa nomor |
-| `INVALID_RECIPIENT` | Format nomor salah | Gunakan `08...`, `62...`, atau `+62...` |
-| `SESSION_NOT_CONNECTED` | Perangkat tidak terhubung | Sambungkan perangkat |
-| `SESSION_LOGGED_OUT` | Sesi berakhir | Pindai QR ulang |
-| `QUOTA_EXCEEDED` | Kuota pesan atau penyimpanan media habis | Lihat pesan errornya: kalau tentang media, hapus media tidak terpakai atau naik paket; kalau tentang pesan, tunggu periode baru atau naik paket |
-| `ENTITLEMENT_DENIED` | Paket tidak aktif / fitur tidak tersedia | Selesaikan pembayaran |
-| `MEDIA_TOO_LARGE` | Media melebihi batas | Kecilkan file |
-| `RATE_LIMITED` | Terlalu cepat | Beri jeda, coba lagi |
+| `RECIPIENT_NOT_ON_WHATSAPP` | Nomor tidak terdaftar di WhatsApp | Periksa nomor penerima |
+| `INVALID_RECIPIENT` | Format nomor salah | Pakai `08...`, `62...`, atau `+62...` |
+| `SESSION_NOT_CONNECTED` | Perangkat tidak terhubung | Sambungkan perangkat dulu |
+| `SESSION_LOGGED_OUT` | Sesi WhatsApp berakhir | Pindai QR ulang |
+| `QUOTA_EXCEEDED` | Kuota pesan periode ini habis | Tunggu periode baru atau naik paket |
+| `ENTITLEMENT_DENIED` | Paket/trial tidak aktif atau fitur tidak termasuk | Periksa halaman Tagihan |
+| `MEDIA_TOO_LARGE` | File melebihi batas | Kecilkan file, lihat bagian Media |
+| `RATE_LIMITED` | Mengirim terlalu cepat | Beri jeda, coba lagi |
 
-### Pesan SENT tetapi tidak diterima
+### Kuota habis padahal merasa baru kirim sedikit
 
-`SENT` berarti WhatsApp menerima perintah, bukan berarti pesan sampai. Periksa:
+Yang dihitung sebagai pesan:
 
-1. Status berikutnya (`DELIVERED` atau `READ`).
-2. Nomor penerima benar.
-3. Penerima tidak memblokir nomor Anda.
-4. Penerima tidak memakai WhatsApp versi modifikasi.
-5. Pesan tidak mengandung link yang diblokir.
+- Broadcast ke 50 orang = **50 pesan**, bukan 1. Ditambah 1 jatah broadcast.
+- Balasan Otomatis yang terkirim juga memotong kuota.
+- Pesan lewat API dan integrasi WordPress/Google Forms juga memotong kuota yang sama.
+- Nomor ganda dalam satu broadcast hanya dikirim dan dihitung satu kali.
 
-### Arti status pesan, dalam bahasa sehari-hari
-
-| Status | Artinya |
-| --- | --- |
-| `QUEUED` | Pesan masih mengantri di PesanPro, belum diserahkan ke WhatsApp. |
-| `PROCESSING` | Sedang diproses sekarang. |
-| `SENT` | Pesan sudah diserahkan ke WhatsApp. Belum tentu sampai ke HP penerima. |
-| `DELIVERED` | Pesan sudah **sampai di HP penerima** (ada centang dua). Penerima belum tentu melihatnya — bisa juga HP sedang mati atau notifikasi belum dibuka. |
-| `READ` | Penerima **sudah membuka pesan itu** di WhatsApp (centang dua biru). |
-| `FAILED` | Gagal terkirim. Periksa kode error pada baris tersebut. |
-| `CANCELLED` | Dibatalkan sebelum sempat dikirim. |
-
-Penting untuk operator: `READ` hanya berarti pesan dibuka di aplikasi WhatsApp, bukan berarti permintaan pelanggan sudah ditangani manusia. Pesan yang tidak pernah dibuka penerimanya akan berhenti di `DELIVERED` — itu bukan gagal kirim.
+Lihat angka pastinya di indikator navbar atau halaman **Tagihan**. Kuota dihitung per periode langganan, bukan per tanggal kalender. Periode mulai dari tanggal aktivasi paket atau trial.
 
 ### Pesan terkirim dua kali
 
-Penyebab umum:
+Hampir selalu karena permintaan dikirim ulang. Untuk API dan integrasi, pakai `Idempotency-Key` yang **sama** saat mengulang permintaan yang sama, contoh `order-1042-notify`. Dengan key yang sama, pengulangan tidak membuat pesan kedua dan tidak memotong kuota lagi.
 
-- Request API dikirim ulang tanpa `Idempotency-Key` yang sama.
-- Integrasi membuat key baru setiap retry.
-- Dua sistem mengirim pesan yang sama.
+### Broadcast lambat atau berhenti
 
-Perbaikan: gunakan key stabil, misalnya `order-1042-notify`, dan pakai key yang sama saat retry.
+Broadcast memakai jeda antar pesan yang Anda tentukan. Contoh 1.000 penerima dengan jeda 10–20 detik butuh sekitar 2,5–5,5 jam. Itu normal dan disengaja supaya nomor tidak mudah diblokir WhatsApp. Jangan menurunkan jeda demi cepat.
 
----
+Kalau berhenti di tengah, periksa berurutan: perangkat masih `CONNECTED`, kuota masih ada, dan status broadcast bukan `PAUSED` karena dijeda manual. Penerima yang dilewati biasanya karena nomor tidak valid, ganda, belum opt-in, atau ada di daftar suppression.
 
-## Kuota dan paket
+## Media hilang
 
-### Quota exceeded padahal baru kirim sedikit
+### Batas ukuran file
 
-Periksa:
+Sama untuk semua paket, termasuk trial:
 
-1. **Tagihan** → kartu **Pemakaian periode ini** untuk melihat angka terpakai.
-2. Broadcast besar yang baru dijalankan.
-3. Pesan terjadwal yang dieksekusi bersamaan.
-4. Retry yang mengirim ulang pesan gagal.
-
-Kuota dihitung per periode langganan, bukan per tanggal kalender. Periode dimulai dari tanggal aktivasi paket.
-
-### Fitur terkunci padahal paket aktif
-
-1. Pastikan status paket `ACTIVE`, bukan `GRACE_PERIOD` atau `EXPIRED`.
-2. Periksa apakah fitur termasuk paket di halaman **Tagihan** di dashboard (daftar hak paket dan kuota tampil di sana).
-3. Kalau baru upgrade, tunggu beberapa detik lalu muat ulang.
-4. Kalau memakai API, pastikan scope API key mencakup fitur tersebut.
-
-### Apa yang terjadi kalau paket kedaluwarsa?
-
-- Status menjadi `GRACE_PERIOD` (masa tenggang) bila dikonfigurasi.
-- Selama grace period, akses baca dan API observability tetap ada, tetapi pengiriman baru, broadcast, jadwal, auto-reply, webhook, dan upload dibekukan.
-- Setelah grace period, status menjadi `EXPIRED` dan pengiriman berhenti.
-
-Perpanjang dari **Tagihan** sebelum masa tenggang habis.
-
----
-
-## Media
-
-### Upload gagal 413
-
-File melebihi batas jenis filenya atau batas server.
-
-1. Periksa batas jenis file: gambar 100 MB, video 64 MB, audio 100 MB, dokumen 500 MB — sama untuk semua paket.
-2. Kecilkan file.
-3. Untuk video, kompres ke bawah 64 MB (batas milik WhatsApp; pesan errornya menyebut WhatsApp).
-4. Kalau memakai Nginx, pastikan `client_max_body_size` cukup besar (misalnya `505m` untuk dokumen 500 MB).
-
-### Upload gagal 415
-
-Format tidak didukung. Gunakan JPEG/PNG/WebP, MP4, MP3/OGG/M4A/WAV, PDF/DOCX/XLSX/PPTX/TXT.
-
-### Upload berhasil, tetapi kirim media gagal
-
-1. Ulangi cek batas: server menerima video sampai 64 MB, tetapi WhatsApp bisa menolak lebih awal. Kecilkan file atau kirim sebagai dokumen.
-2. Periksa tipe media sesuai field URL.
-3. Pastikan `mediaId` milik tenant Anda.
-4. Coba kirim sebagai dokumen kalau gambar/video gagal.
-
-### Media hilang setelah 24 jam
-
-Retensi default media adalah 24 jam sejak diunggah. Kalau masih dibutuhkan, unduh atau upload ulang. Media yang dipakai workflow aktif dilindungi sampai workflow selesai.
-
----
-
-## Broadcast
-
-### Broadcast berhenti di tengah
-
-Penyebab umum:
-
-- Perangkat terputus.
-- Kuota pesan habis.
-- Terlalu banyak penerima tidak valid.
-- Broadcast dijeda manual.
-
-Perbaikan:
-
-1. Buka detail broadcast.
-2. Periksa status dan error.
-3. Sambungkan perangkat.
-4. Klik **Resume** kalau status `PAUSED`.
-5. Perbaiki daftar penerima kalau banyak yang gagal.
-
-### Banyak penerima dilewati
-
-| Alasan | Arti |
+| Jenis | Batas |
 | --- | --- |
-| `RECIPIENT_SUPPRESSED` | Nomor ada di suppression |
-| `OPT_IN_REQUIRED` | Kontak belum opt-in |
-| `INVALID_RECIPIENT` | Nomor tidak valid |
-| `DUPLICATE_RECIPIENT` | Nomor ganda |
+| Gambar | 100 MB |
+| Video | 64 MB (batas dari WhatsApp sendiri) |
+| Audio | 100 MB |
+| Dokumen | 500 MB |
 
-Perbaiki daftar sebelum mengirim ulang.
+Format yang diterima: JPEG, PNG, WebP, MP4, MP3, OGG, M4A, WAV, PDF, DOCX, XLSX, PPTX, TXT. Isi file diperiksa, jadi mengganti nama file saja tidak akan lolos.
 
-### CSV ditolak
+Upload gagal dengan kode 413 berarti file terlalu besar. Kode 415 berarti format tidak didukung.
 
-- Ukuran > 2 MB.
-- Lebih dari 20 kolom.
-- Tidak ada kolom nomor yang dikenali.
-- Encoding bukan UTF-8.
-- Template memakai variabel yang tidak ada di CSV.
+### Kenapa media saya hilang?
 
-Perbaiki file dan import ulang.
+PesanPro **tidak menyimpan media sebagai pustaka**. File yang diunggah hanya disimpan sementara untuk dikirim:
 
-### Broadcast lambat
+- Media broadcast dihapus setelah terkirim, maksimal 24 jam.
+- Media terjadwal disimpan sampai jadwalnya terkirim.
+- Upload yang tidak dipakai dihapus setelah 24 jam.
+- Media Balasan Otomatis disimpan selama aturannya ada, lalu dihapus 24 jam setelah aturan dihapus.
 
-Broadcast memakai jeda yang Anda tentukan. Untuk 1.000 penerima dengan jeda 10–20 detik, waktu kirim sekitar 2,5–5,5 jam. Ini normal dan disengaja untuk mengurangi risiko diblokir.
+Jadi jangan jadikan PesanPro tempat menyimpan file. Simpan file asli di tempat Anda sendiri, unggah ulang bila perlu kirim lagi.
 
----
+## Privasi: berapa lama data disimpan
 
-## Auto-reply
+Jawaban jujurnya:
 
-### Auto-reply tidak membalas
+- **Isi pesan disimpan maksimal 30 hari** untuk keperluan antrean pengiriman, riwayat status, dan penelusuran error. Lewat 30 hari, isi pesan dihapus otomatis.
+- **Media disimpan maksimal 24 jam** seperti dijelaskan di atas, kecuali media Balasan Otomatis selama aturannya aktif.
+- **Bukti pembayaran** disimpan sampai admin memeriksanya. Admin bisa memilih menghapus bukti saat menyetujui atau menolak pembayaran.
+- Data akun dan langganan disimpan selama akun Anda ada.
 
-Periksa berurutan:
-
-1. Perangkat `CONNECTED`.
-2. Aturan `isEnabled = true`.
-3. Kata kunci cocok. Ingat: `EXACT` harus sama persis (tanpa membedakan huruf besar/kecil).
-4. `triggerType` sesuai: `PRIVATE` hanya untuk chat pribadi, `GROUP` hanya grup.
-5. Jadwal aktif (hari dan jam).
-6. Cooldown belum aktif.
-7. Rate limit kontak belum tercapai.
-8. Chain depth belum tercapai.
-9. Kuota pesan masih ada.
-10. Log auto-reply menunjukkan alasan.
-
-### Auto-reply membalas terlalu sering
-
-Naikkan `cooldownSeconds`, turunkan `rateLimitCount`, atau turunkan `maxChainDepth`.
-
-### Regex ditolak
-
-PesanPro membatasi regex untuk keamanan. Yang tidak boleh:
-
-- Lookaround `(?=...)`
-- Named group `(?<...>...)`
-- Backreference `\1`
-- Group `(...)`
-- Alternasi `|`
-- `*` dan `+`
-- Rentang `{2,}` atau `{2,5}`
-
-Gunakan pola sederhana seperti `^INV-[0-9]{4}$`.
-
-### Aturan bentrok
-
-Dua aturan dengan kata kunci, jenis, dan prioritas sama. Ubah prioritas salah satunya. Aturan dengan prioritas lebih besar menang; kalau sama, aturan yang lebih lama menang.
-
-### Balasan keluar di luar jam kerja (atau tidak keluar di luar jam kerja)
-
-Jadwal aturan dihitung dengan `Timezone` aturan, bukan jam perangkat. Periksa:
-
-1. `Hari aktif ISO` dan `Mulai`/`Selesai` pada aturan.
-2. `Timezone` sudah benar (misalnya `Asia/Jakarta`, bukan UTC).
-3. Jadwal yang melewati tengah malam (mis. `22:00`–`02:00`) memang didukung; jadwal kosong berarti aktif sepanjang hari.
-
-Di luar jadwal, pesan masuk dicatat di log dengan alasan `OUTSIDE_SCHEDULE` dan tidak dibalas aturan itu. Kalau Anda ingin tetap membalas di luar jam kerja, buat aturan terpisah dengan jadwal malam atau aturan Fallback dengan jadwal malam.
-
-### Fallback jalan padahal seharusnya tidak
-
-Aturan `Fallback` hanya dipakai kalau **tidak ada aturan biasa yang cocok**. Kalau fallback terpicu padahal ada aturan lain yang seharusnya cocok:
-
-1. Cek kata kunci aturan biasa — mungkin `Match type`-nya terlalu ketat (mis. `Exact` padahal pelanggan menulis tambahan).
-2. Cek `Audience` — aturan `Group` tidak akan cocok untuk chat pribadi, dan sebaliknya (`AUDIENCE_MISMATCH` di log).
-3. Cek jadwal aturan biasa — kalau semua aturan biasa di luar jadwal, fallback (yang aktif) yang jalan.
-
-### Sapaan (welcome message) terkirim dua kali
-
-Welcome message perangkat didesain maksimal satu kali per kontak; penandanya tersimpan di data kontak dan tidak ikut terhapus saat pesan lama dibersihkan. Kalau kontak tampak menerima sapaan dua kali, kemungkinan yang terjadi adalah dua hal berbeda: welcome message perangkat **dan** aturan auto-reply sapaan buatan Anda sendiri. Solusinya: matikan salah satu, atau ubah isi salah satunya.
-
-### Sapaan tidak terkirim sama sekali
-
-Kemungkinan penyebab (sesuai kode):
-
-1. Kontak sudah pernah menerima sapaan sebelumnya — penanda satu-kali-per-kontak sudah terisi. Sapaan tidak akan dikirim ulang ke kontak yang sama.
-2. Pesan berasal dari grup atau status — sapaan hanya untuk chat pribadi.
-3. Pesan dikirim oleh nomor Anda sendiri — sapaan hanya untuk pesan masuk.
-4. Isi welcome message pada pengaturan perangkat kosong — sapaan tidak akan dikirim.
-
-Cara mengisi isi welcome message **tidak ditemukan di kode yang diperiksa**; lihat catatan di [03 — Auto-reply](03-auto-reply.md).
-
-### Batas aturan tercapai
-
-Jumlah aturan dibatasi paket: Starter 10, Bisnis 50, Pro tanpa batas. Kalau tercapai, muncul `AUTOREPLY_RULE_LIMIT_REACHED`. Hapus aturan yang tidak dipakai (tombol **Hapus** di kartu aturan) atau naik paket.
-
----
-
-## Webhook
-
-### Webhook tidak masuk
-
-1. Periksa URL bisa diakses publik.
-2. Pastikan HTTPS valid.
-3. Periksa event yang dipilih.
-4. Periksa delivery history di dashboard.
-5. Pastikan server membalas `2xx`.
-6. Pastikan tidak memblokir IP/User-Agent PesanPro.
-
-### Signature tidak valid
-
-1. Gunakan **raw body**, bukan JSON hasil parse ulang.
-2. Rumus: `HMAC_SHA256(secret, timestamp + "." + eventId + "." + rawBody)`.
-3. Timestamp 10 digit detik.
-4. Bandingkan tanpa prefix `v1=`.
-5. Pastikan secret yang dipakai adalah secret endpoint yang benar.
-
-### Webhook diterima dua kali
-
-Itu bisa terjadi saat retry. Simpan `x-pesanpro-event-id` dan abaikan duplikat selama minimal 10 menit.
-
-### Webhook timeout
-
-Server Anda terlalu lama membalas. Balas `2xx` dulu, proses event secara asinkron.
-
----
-
-## API
-
-### 401 Unauthorized
-
-- Header `x-api-key` tidak ada.
-- Key salah atau sudah dicabut.
-- Key kedaluwarsa.
-- IP Anda tidak ada di allowlist.
-
-### 403 ENTITLEMENT_DENIED
-
-- Paket belum aktif.
-- Fitur tidak termasuk paket.
-- Paket dalam grace period dan fitur dibekukan.
-- Scope API key tidak mencukupi.
-
-### 422 VALIDATION_ERROR
-
-Baca `error.details`. Contoh penyebab:
-
-- `recipient` kosong atau format salah.
-- `text` lebih dari 4.096 karakter.
-- `delayMaxMs` lebih kecil dari `delayMinMs`.
-- `type` media tidak sesuai field URL.
-- `cronExpression` tidak diisi untuk jadwal berulang.
-
-### 429
-
-- Kuota pesan habis (`QUOTA_EXCEEDED`).
-- Rate limit per menit (`RATE_LIMITED`).
-- Rate limit IP.
-
-Gunakan exponential backoff. Jangan retry agresif.
-
-### 500 INTERNAL_ERROR
-
-Kesalahan server. Retry dengan backoff. Kalau berulang, hubungi admin dengan `requestId`.
-
----
-
-## Keamanan dan privasi
-
-### Apakah PesanPro menyimpan isi pesan?
-
-Tidak. PesanPro menyimpan metadata pengiriman (status, waktu, penerima, kode error), bukan isi pesan. Webhook `message.received` meneruskan isi pesan secara live ke sistem Anda; sistem Andalah yang menentukan retensinya.
+Media dan pesan Anda hanya bisa diakses akun Anda sendiri, bukan tenant lain.
 
 ### Apakah nomor saya bisa diblokir WhatsApp?
 
-Bisa, terutama kalau:
+Bisa. Risiko naik kalau mengirim massal tanpa izin penerima, terlalu cepat, isi pesan sama persis berulang, atau banyak penerima melaporkan spam. PesanPro membantu dengan jeda broadcast, variasi teks, opt-in, dan suppression, tetapi tidak ada yang bisa menjamin nomor aman dari blokir WhatsApp. Kirim hanya ke orang yang memang menunggu pesan Anda.
 
-- Mengirim massal tanpa izin.
-- Mengirim terlalu cepat.
-- Pesan identik berulang.
-- Banyak penerima melaporkan/block.
+## API error 401, 403, 429
 
-PesanPro menyediakan jeda, spintax, opt-in, dan suppression untuk mengurangi risiko, tetapi tidak bisa menjamin nomor tidak diblokir. Gunakan WhatsApp Business dan patuhi kebijakan WhatsApp.
+Bagian ini untuk developer. Alamat dasar API: `https://pesanpro.kingofcoding.my.id/api/v1`. Kunci API dikirim lewat header `x-api-key`. Detail lengkap ada di [05 — API untuk developer](05-api-developer.md).
 
-### Siapa yang bisa melihat media saya?
+### 401 — kunci tidak diterima
 
-Hanya tenant Anda. Media disimpan privat dan tidak bisa diakses tenant lain. Admin platform dapat mengakses untuk keperluan operasional dan dukungan.
+Artinya kunci API tidak ada, salah, kedaluwarsa, sudah dicabut, atau IP Anda tidak ada di allowlist kunci itu. Periksa header `x-api-key` terisi kunci yang benar dan belum dicabut di dashboard. Kunci hanya ditampilkan sekali saat dibuat; kalau hilang, buat kunci baru dan cabut yang lama.
 
-### Bagaimana cara menghapus data?
+### 403 — kunci benar, tetapi tidak boleh
 
-- Hapus media dari dashboard/API.
-- Hapus aturan auto-reply yang tidak dipakai.
-- Hubungi admin untuk penghapusan akun dan data terkait.
+Dua penyebab:
 
----
+- **Scope kurang** (`SCOPE_FORBIDDEN`): kunci Anda tidak punya izin untuk operasi itu. Contoh kunci hanya boleh baca dipakai mengirim. Buat kunci dengan scope yang sesuai, sesempit kebutuhan.
+- **Paket tidak mengizinkan** (`ENTITLEMENT_DENIED`): trial/paket habis, atau fitur tidak termasuk paket.
 
-## Kapan harus menghubungi admin
+QR pairing termasuk operasi tulis. Kunci yang hanya boleh baca tidak bisa mengambil QR.
 
-Hubungi admin kalau:
+### 429 — terlalu cepat atau kuota habis
 
-1. Pembayaran tidak aktif setelah 1×24 jam kerja.
-2. Perangkat tidak bisa terhubung setelah 3 kali percobaan.
-3. Error `500` berulang dengan `requestId` yang sama.
-4. Kuota terlihat tidak sesuai padahal penggunaan wajar.
-5. Webhook gagal terus padahal server Anda membalas `2xx`.
-6. Anda mencurigai kebocoran API key.
+Baca field `code` di respons:
 
-Sertakan:
+- `RATE_LIMITED`: permintaan per menit melewati batas paket. Trial maksimal **15 permintaan per menit**, dihitung per akun, bukan per kunci. Membuat banyak kunci tidak menaikkan batas. Tunggu, lalu ulangi dengan jeda yang makin panjang. Header `Retry-After` memberi tahu berapa lama menunggu.
+- `QUOTA_EXCEEDED`: kuota bulanan habis, bisa kuota permintaan API (trial 5.000 per bulan) atau kuota pesan (trial 500). Naik paket atau tunggu periode baru.
 
-- Email akun.
-- Waktu kejadian (zona waktu).
-- `requestId` atau ID pesan.
-- Tangkapan layar.
-- Langkah yang sudah dicoba.
+Jangan mengulang permintaan secara agresif. Pakai `Idempotency-Key` yang sama untuk pengulangan kirim pesan supaya tidak terkirim dua kali.
 
-## Cara menghubungi admin
+### 422 dan 500
 
-Buka menu **Bantuan** di dashboard. Halaman itu menampilkan tombol **Chat lewat WhatsApp** ke nomor yang diatur superadmin.
+- `422 VALIDATION_ERROR`: isi permintaan salah. Baca `error.details`, biasanya nomor kosong, teks lebih dari 4.096 karakter, atau format field salah.
+- `500`: kesalahan server. Ulangi dengan jeda. Kalau berulang, hubungi admin dan sertakan `requestId` dari respons.
 
-Kalau tombolnya tidak muncul, admin belum mengisi nomor bantuan. Sampaikan kendala lewat email yang dipakai saat mendaftar, atau minta admin mengisi **Settings → Support contact**.
+API dipanggil dari server Anda, bukan dari browser. Kunci API tidak boleh ditaruh di JavaScript halaman web karena siapa pun bisa melihatnya.
+
+## Webhook tidak sampai
+
+Webhook adalah pemberitahuan otomatis dari PesanPro ke server Anda, misalnya saat pesan masuk. Detail lengkap ada di [06 — Webhook](06-webhook.md).
+
+Periksa berurutan:
+
+1. **Alamat tujuan harus HTTPS dan bisa diakses publik.** Alamat lokal seperti `localhost` atau IP jaringan dalam tidak akan pernah sampai.
+2. **Jangan pakai redirect ke domain lain.** Isi pesan dan tanda tangan ikut diteruskan ke alamat tujuan redirect.
+3. **Server Anda harus membalas cepat dengan kode 2xx.** Balas dulu, proses isinya belakangan di antrean Anda sendiri. Server yang lambat membalas dianggap gagal.
+4. **Pilih event yang benar.** Untuk pesan masuk, event-nya `message.received`. Memilih semua event membuat server Anda kebanjiran yang tidak perlu.
+5. **Lihat riwayat pengiriman di dashboard.** Di sana terlihat status tiap pengiriman dan alasan gagalnya. Pengiriman yang gagal total bisa dikirim ulang manual dari sana (replay).
+
+Penting soal waktu: PesanPro mengulang pengiriman yang gagal beberapa kali, tetapi **menyerah setelah sekitar 5 menit**. Kalau server Anda mati atau deploy lebih lama dari itu, event masuk daftar gagal dan harus di-replay manual dari dashboard. Jaga server penerima tetap hidup.
+
+### Signature tidak valid
+
+- Hitung tanda tangan dari **isi mentah (raw body)** persis seperti diterima, bukan dari JSON yang sudah di-parse lalu ditulis ulang.
+- Rumusnya: `HMAC_SHA256(secret, timestamp + "." + eventId + "." + rawBody)`.
+- Bandingkan tanpa awalan `v1=`.
+- Pastikan secret yang dipakai adalah secret endpoint itu, disimpan di environment server, bukan di kode.
+
+### Webhook diterima dua kali atau tidak urut
+
+Itu sifat normal webhook: bisa terkirim lebih dari sekali dan urutannya tidak dijamin. Simpan `X-PesanPro-Event-Id` yang sudah diproses dan abaikan duplikatnya. Jangan mengandalkan urutan kedatangan.
+
+Payload webhook berisi isi pesan pelanggan. Jangan mencatat payload utuh ke log server Anda. QR pairing tidak pernah dikirim lewat webhook.
+
+## Kapan menghubungi admin
+
+Hubungi admin lewat menu **Bantuan** di dashboard kalau:
+
+1. Pembayaran belum aktif setelah 1×24 jam kerja.
+2. Perangkat tidak bisa terhubung setelah 3 kali percobaan dari awal.
+3. Error `500` berulang.
+4. Angka kuota terasa tidak masuk akal padahal pemakaian wajar.
+5. Webhook gagal terus padahal server Anda membalas 2xx dengan cepat.
+6. Anda mencurigai kunci API bocor. Cabut kunci itu dulu di dashboard, baru hubungi admin.
+
+Sertakan supaya cepat selesai: email akun, waktu kejadian beserta zona waktu, `requestId` atau ID pesan bila ada, tangkapan layar, dan langkah yang sudah dicoba.
