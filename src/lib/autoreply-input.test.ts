@@ -14,6 +14,8 @@ describe("auto-reply input", () => {
     expect(parsed.priority).toBe(100);
     expect(parsed.cooldownSeconds).toBe(30);
     expect(parsed.timezone).toBe("Asia/Jakarta");
+    // Audience default PRIVATE: aturan baru tidak membalas grup tanpa dipilih sadar.
+    expect(parsed.triggerType).toBe("PRIVATE");
   });
 
   it("requires a response or private media", () => {

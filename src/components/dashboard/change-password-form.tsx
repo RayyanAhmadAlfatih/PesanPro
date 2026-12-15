@@ -7,12 +7,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { signOut } from "next-auth/react";
 
 // Formulir ganti password milik sesi sendiri. Dipakai di halaman Keamanan akun
 // (/dashboard/security, terbuka untuk semua pengguna login) dan di kartu yang
 // sama pada halaman Settings, supaya logika validasi dan panggilan ke
 // POST /api/user/password tinggal ada di satu tempat.
-// Batas server tidak berubah di sini: password baru minimal 8 karakter dan
+// Kebijakan server sama dengan pendaftaran: minimal 10 karakter huruf
+// besar, huruf kecil, dan angka; sesi lain dikeluarkan sesudah ganti.
 // rate limit 5 percobaan salah per 15 menit tetap dikelola endpoint.
 export function ChangePasswordForm() {
     const [passwordForm, setPasswordForm] = useState({ current: "", next: "", confirm: "" });
@@ -32,8 +34,9 @@ export function ChangePasswordForm() {
             });
             const body = await response.json();
             if (!response.ok) throw new Error(body.error ?? "Gagal mengubah password");
-            toast.success("Password berhasil diubah. Gunakan password baru pada login berikutnya.");
+            toast.success("Password berhasil diubah. Semua sesi dikeluarkan, silakan login lagi.");
             setPasswordForm({ current: "", next: "", confirm: "" });
+            await signOut({ callbackUrl: "/auth/login" });
         } catch (error) {
             toast.error(error instanceof Error ? error.message : "Gagal mengubah password");
         } finally {
@@ -45,7 +48,7 @@ export function ChangePasswordForm() {
         <Card>
             <CardHeader>
                 <CardTitle className="text-xl">Keamanan akun</CardTitle>
-                <CardDescription>Ganti password login dashboard Anda. Password baru minimal 8 karakter.</CardDescription>
+                <CardDescription>Ganti password login dashboard Anda. Password baru minimal 10 karakter dengan huruf besar, huruf kecil, dan angka. Sesudah diganti, semua sesi dikeluarkan.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
                 <div className="grid gap-4 sm:grid-cols-3">
@@ -81,7 +84,7 @@ export function ChangePasswordForm() {
                     </div>
                 </div>
                 <Button
-                    disabled={changingPassword || !passwordForm.current || passwordForm.next.length < 8 || !passwordForm.confirm}
+                    disabled={changingPassword || !passwordForm.current || passwordForm.next.length < 10 || !passwordForm.confirm}
                     onClick={() => void changePassword()}
                 >
                     {changingPassword && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

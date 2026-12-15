@@ -1002,7 +1002,7 @@ model AutoReply {
   isMedia                Boolean              @default(false)
   mediaUrl               String?              @db.Text // Legacy only; durable rules use mediaId.
   mediaType              String? // Legacy only; durable rules derive type from PrivateMedia.
-  triggerType            AutoReplyTriggerType @default(ALL)
+  triggerType            AutoReplyTriggerType @default(PRIVATE)
   priority               Int                  @default(100)
   version                Int                  @default(1)
   timezone               String               @default("Asia/Jakarta")

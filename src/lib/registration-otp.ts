@@ -151,13 +151,26 @@ export async function verifyRegistrationOtp(
   if (challenge.expiresAt.getTime() <= now.getTime()) return { ok: false, reason: "expired" };
   if (challenge.attempts >= OTP_MAX_ATTEMPTS) return { ok: false, reason: "attempts_exhausted" };
 
+  // Klaim satu kesempatan secara atomik SEBELUM membandingkan kode, supaya
+  // tebakan paralel tidak bisa melewati batas kesempatan. Lihat otp-service.
+  const claimed = await prisma.registrationOtp.updateMany({
+    where: {
+      email: input.email,
+      verifiedAt: null,
+      consumedAt: null,
+      expiresAt: { gt: now },
+      attempts: { lt: OTP_MAX_ATTEMPTS },
+    },
+    data: { attempts: { increment: 1 } },
+  });
+  if (claimed.count !== 1) return { ok: false, reason: "attempts_exhausted", attemptsRemaining: 0 };
+
   if (!verifyOtpCode(input.code, challenge.codeHash, getEnv().AUTH_SECRET)) {
-    const updated = await prisma.registrationOtp.update({
+    const current = await prisma.registrationOtp.findUnique({
       where: { email: input.email },
-      data: { attempts: { increment: 1 } },
       select: { attempts: true },
     });
-    const attemptsRemaining = otpAttemptsRemaining(updated.attempts);
+    const attemptsRemaining = otpAttemptsRemaining(current?.attempts ?? OTP_MAX_ATTEMPTS);
     await recordAudit({
       userEmail: input.email,
       action: "user.registration_otp_verify_failed",

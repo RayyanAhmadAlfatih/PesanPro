@@ -16,6 +16,9 @@ export function classifyMessageDispatchError(error: unknown): MessageJobError {
   if (message.includes("disconnected") || message.includes("not ready") || message.includes("not found")) {
     return new MessageJobError("SESSION_NOT_READY", "WhatsApp device is not ready", 503, true);
   }
+  if (message.includes("rate limit") || message.includes("too many") || message.includes("429")) {
+    return new MessageJobError("RATE_LIMITED", "Sending is rate limited, will retry", 429, true);
+  }
   if (message.includes("timeout") || message.includes("network") || message.includes("connection")) {
     return new MessageJobError("TEMPORARY_DELIVERY_ERROR", "Temporary delivery failure", 503, true);
   }

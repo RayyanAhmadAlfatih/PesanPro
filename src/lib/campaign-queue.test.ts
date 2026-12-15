@@ -10,12 +10,18 @@ const mocks = vi.hoisted(() => ({
   contactFindMany: vi.fn(),
   transaction: vi.fn(),
   requireEntitlement: vi.fn(),
+  consumeUsage: vi.fn(),
 }));
 
 vi.mock("./billing", () => ({
   requireEntitlement: mocks.requireEntitlement,
   EntitlementDeniedError: class EntitlementDeniedError extends Error {},
   SubscriptionInactiveError: class SubscriptionInactiveError extends Error {},
+}));
+
+vi.mock("./usage", () => ({
+  consumeUsage: mocks.consumeUsage,
+  QuotaExceededError: class QuotaExceededError extends Error {},
 }));
 
 vi.mock("./prisma", () => ({
@@ -78,6 +84,7 @@ describe("durable campaign handoff", () => {
     vi.clearAllMocks();
     mocks.broadcastFindUnique.mockResolvedValue(null);
     mocks.requireEntitlement.mockResolvedValue({});
+    mocks.consumeUsage.mockResolvedValue({});
     mocks.campaignUpdateMany.mockResolvedValue({ count: 1 });
     mocks.suppressionFindMany.mockResolvedValue([]);
     mocks.contactFindMany.mockResolvedValue([]);
@@ -116,6 +123,23 @@ describe("durable campaign handoff", () => {
       expect.objectContaining({ status: "SKIPPED", safeErrorCode: "OPT_IN_REQUIRED" }),
     ]);
     expect(mocks.campaignUpdate).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: "COMPLETED", skipped: 2, unsubscribed: 1 }) }));
+  });
+
+  it("memotong kuota pesan per penerima pending, idempoten per versi campaign", async () => {
+    await materializeClaimedCampaign(claim());
+    expect(mocks.consumeUsage).toHaveBeenCalledWith(expect.objectContaining({
+      userId: "owner-1",
+      feature: "MESSAGES_MONTHLY",
+      amount: BigInt(2),
+      idempotencyKey: "campaign-messages:campaign-1:v1",
+    }));
+  });
+
+  it("tidak memotong kuota untuk penerima yang dilewati", async () => {
+    mocks.suppressionFindMany.mockResolvedValue([{ jid: "628111111111@s.whatsapp.net", reason: "UNSUBSCRIBE" }]);
+    mocks.contactFindMany.mockResolvedValue([]);
+    await materializeClaimedCampaign(claim({ requireOptIn: true }));
+    expect(mocks.consumeUsage).not.toHaveBeenCalled();
   });
 
   it("fails closed without retry when campaign entitlement is no longer active", async () => {

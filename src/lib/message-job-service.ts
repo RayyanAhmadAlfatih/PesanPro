@@ -3,6 +3,7 @@ import { MessageJobStatus, MessageJobType, Prisma, type Role } from "@prisma/cli
 import { canAccessSession } from "./api-auth";
 import { hashCanonicalJson } from "./canonical-json";
 import { MessageJobError } from "./message-job-errors";
+import { MESSAGE_MAX_ATTEMPTS } from "./message-queue-policy";
 import { normalizeRecipient } from "./message-recipient";
 import { prisma } from "./prisma";
 import { resolveTenantId } from "./billing";
@@ -171,7 +172,7 @@ export async function enqueueMessage(input: EnqueueMessageInput) {
         text: input.text?.trim(),
         caption: input.caption?.trim(),
         priority: input.priority ?? 0,
-        maxAttempts: input.maxAttempts ?? 5,
+        maxAttempts: input.maxAttempts ?? MESSAGE_MAX_ATTEMPTS,
         whatsappMessageId: `PP${crypto.createHash("sha256").update(`${tenantId}:${input.operation}:${input.idempotencyKey}`).digest("hex").slice(0, 30).toUpperCase()}`,
         quotaReservationKey,
         idempotencyRecord: {
