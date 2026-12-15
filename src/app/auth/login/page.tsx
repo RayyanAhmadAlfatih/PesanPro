@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Loader2 } from "lucide-react";
+import { safeCallbackUrl } from "@/lib/safe-callback-url";
 
 const formSchema = z.object({
   email: z.string().email("Masukkan alamat email yang valid."),
@@ -319,7 +320,7 @@ function OtpPanel({ callbackUrl }: { callbackUrl: string }) {
 
 function LoginScreen() {
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get('callbackUrl') || '/dashboard';
+  const callbackUrl = safeCallbackUrl(searchParams.get('callbackUrl'));
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-[var(--pp-paper)] px-4 py-10">

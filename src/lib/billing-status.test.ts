@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { subscriptionStatusView } from "./billing-status";
+import { losesRemainingTrialOnFirstPayment, subscriptionStatusView } from "./billing-status";
 
 describe("subscription status view (shared by Tagihan and Ringkasan)", () => {
   it("labels a pending plan as not yet active", () => {
@@ -22,5 +22,18 @@ describe("subscription status view (shared by Tagihan and Ringkasan)", () => {
 
   it("handles a missing billing snapshot", () => {
     expect(subscriptionStatusView(null).label).toBe("Belum ada data");
+  });
+});
+
+describe("trial remaining notice (#80)", () => {
+  it("warns only while a live trial would be replaced by the first paid plan", () => {
+    expect(losesRemainingTrialOnFirstPayment({ status: "TRIAL", plan: { code: "TRIAL", name: "Trial" } })).toBe(true);
+  });
+
+  it("stays quiet once the trial is gone or was denied", () => {
+    expect(losesRemainingTrialOnFirstPayment({ status: "EXPIRED", plan: { code: "TRIAL", name: "Trial" } })).toBe(false);
+    expect(losesRemainingTrialOnFirstPayment({ status: "TRIAL", plan: { code: "TRIAL", name: "Trial" }, trialDenied: true })).toBe(false);
+    expect(losesRemainingTrialOnFirstPayment({ status: "ACTIVE", plan: { code: "BISNIS", name: "Bisnis" } })).toBe(false);
+    expect(losesRemainingTrialOnFirstPayment(null)).toBe(false);
   });
 });

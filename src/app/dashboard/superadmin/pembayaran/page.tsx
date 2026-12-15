@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { ErrorScreen, formatDate, LoadingScreen } from "@/components/dashboard/superadmin/shared";
 import { useSuperadminOverview } from "@/components/dashboard/superadmin/use-overview";
@@ -15,6 +16,7 @@ import { formatRupiah } from "@/lib/promo-pricing";
 export default function SuperadminPembayaranPage() {
   const { data, loading, load } = useSuperadminOverview();
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
+  const [deleteProof, setDeleteProof] = useState<Record<string, boolean>>({});
   const [reviewingId, setReviewingId] = useState<string | null>(null);
 
   const reviewPayment = async (id: string, status: "APPROVED" | "REJECTED") => {
@@ -25,12 +27,20 @@ export default function SuperadminPembayaranPage() {
       const response = await fetch(`/api/admin/payment-verifications/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status, reviewNote: note }),
+        body: JSON.stringify({ status, reviewNote: note, deleteProof: Boolean(deleteProof[id]) }),
       });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error ?? "Pembayaran gagal diperiksa.");
-      toast.success(status === "APPROVED" ? "Pembayaran disetujui, paket aktif." : "Pembayaran ditolak.");
+      const proofNote = body?.data?.proofDeleted
+        ? " Bukti transfer sudah dihapus permanen."
+        : deleteProof[id]
+          ? " Bukti ditandai hapus, tetapi file gagal dihapus; periksa log."
+          : "";
+      toast.success(
+        (status === "APPROVED" ? "Pembayaran disetujui, paket aktif." : "Pembayaran ditolak.") + proofNote,
+      );
       setReviewNotes((current) => ({ ...current, [id]: "" }));
+      setDeleteProof((current) => ({ ...current, [id]: false }));
       await load();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Pembayaran gagal diperiksa.");
@@ -76,6 +86,25 @@ export default function SuperadminPembayaranPage() {
                 {payment.bankAccount ? ` · ${payment.bankAccount.bankName} ${payment.bankAccount.accountNumber} ${formatAccountHolderDisplay(payment.bankAccount.accountHolder)}` : ""}
               </p>
               {payment.proofUrl ? <a className="mt-1 inline-block text-sm font-semibold underline underline-offset-4" href={payment.proofUrl} target="_blank" rel="noreferrer">Lihat bukti transfer</a> : null}
+              <label
+                htmlFor={`delete-proof-${payment.id}`}
+                className="mt-2 flex min-h-11 cursor-pointer items-start gap-2 rounded-md border border-[var(--pp-line)] bg-[var(--pp-white)] px-3 py-2 text-sm"
+              >
+                <Checkbox
+                  id={`delete-proof-${payment.id}`}
+                  checked={Boolean(deleteProof[payment.id])}
+                  disabled={reviewingId === payment.id}
+                  onCheckedChange={(checked) => setDeleteProof((current) => ({ ...current, [payment.id]: checked === true }))}
+                  aria-describedby={`delete-proof-help-${payment.id}`}
+                  className="mt-0.5"
+                />
+                <span>
+                  Hapus bukti transfer setelah keputusan
+                  <span id={`delete-proof-help-${payment.id}`} className="block text-xs text-[var(--pp-muted)]">
+                    Permanen. Bukti hanya dihapus kalau kotak ini dicentang, dan tidak bisa dibuka lagi lewat tautan atau API.
+                  </span>
+                </span>
+              </label>
               <div className="mt-3 flex flex-col gap-2 sm:flex-row">
                 <Input
                   value={reviewNotes[payment.id] ?? ""}

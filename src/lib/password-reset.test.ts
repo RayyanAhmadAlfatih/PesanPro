@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   prisma: {
     user: { findUnique: vi.fn() },
-    passwordResetToken: { deleteMany: vi.fn(), create: vi.fn() },
+    passwordResetToken: { deleteMany: vi.fn(), create: vi.fn(), findUnique: vi.fn() },
     $transaction: vi.fn(),
   },
   sendSmtpEmail: vi.fn(),
@@ -14,7 +14,8 @@ vi.mock("./prisma", () => ({ prisma: mocks.prisma }));
 vi.mock("./logger", () => ({ logger: { error: mocks.loggerError, warn: vi.fn(), info: vi.fn() } }));
 vi.mock("./email-transport", () => ({ sendSmtpEmail: mocks.sendSmtpEmail }));
 
-import { requestPasswordReset } from "./password-reset";
+import bcrypt from "bcryptjs";
+import { checkPasswordResetToken, consumePasswordReset, requestPasswordReset } from "./password-reset";
 
 const activeUser = { id: "user-1", email: "user@example.com", status: "ACTIVE" };
 
@@ -98,5 +99,44 @@ describe("password reset delivery", () => {
       "Auth",
       expect.stringContaining("no email transport is configured"),
     );
+  });
+});
+
+describe("password reset token precheck dan reuse (#35, #36)", () => {
+  const secret = "a".repeat(48);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("token aktif lolos precheck, token bekas/kedaluwarsa tidak", async () => {
+    mocks.prisma.passwordResetToken.findUnique.mockResolvedValue({
+      usedAt: null,
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+    await expect(checkPasswordResetToken(secret)).resolves.toBe(true);
+
+    mocks.prisma.passwordResetToken.findUnique.mockResolvedValue({
+      usedAt: new Date(),
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+    await expect(checkPasswordResetToken(secret)).resolves.toBe(false);
+    await expect(checkPasswordResetToken("pendek")).resolves.toBe(false);
+  });
+
+  it("password baru yang sama dengan yang sekarang ditolak tanpa consume token", async () => {
+    const currentHash = await bcrypt.hash("PasswordLama123", 4);
+    mocks.prisma.passwordResetToken.findUnique.mockResolvedValue({
+      usedAt: null,
+      expiresAt: new Date(Date.now() + 60_000),
+      userId: "user-1",
+    });
+    mocks.prisma.user.findUnique.mockResolvedValue({ password: currentHash });
+
+    await expect(consumePasswordReset(secret, "PasswordLama123")).resolves.toEqual({
+      success: false,
+      reason: "password_reuse",
+    });
+    expect(mocks.prisma.$transaction).not.toHaveBeenCalled();
   });
 });

@@ -5,69 +5,16 @@ import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle, SheetDescri
 import { Button } from "@/components/ui/button";
 import { Menu } from "lucide-react";
 import Link from "next/link";
-import {
-    LayoutDashboard,
-    Users,
-    Settings,
-    LogOut,
-    QrCode,
-    CalendarClock,
-    Bell,
-    BellRing,
-    Megaphone,
-    MessageCircleReply,
-    CreditCard,
-    BadgeDollarSign,
-    LifeBuoy,
-} from "lucide-react";
+import { LogOut } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
 import pkg from "../../../package.json";
 import { canAccessDashboardPath } from "@/lib/access-policy";
-
-interface NavGroup {
-    label: string;
-    items: { href: string; label: string; icon: React.ElementType; external?: boolean }[];
-}
-
-const navGroups: NavGroup[] = [
-    {
-        label: "Main",
-        items: [
-            { href: "/dashboard", label: "Ringkasan", icon: LayoutDashboard },
-            { href: "/dashboard/sessions", label: "Perangkat & QR", icon: QrCode },
-        ],
-    },
-    {
-        label: "Pengiriman",
-        items: [
-            { href: "/dashboard/broadcast", label: "Kirim Massal", icon: Megaphone },
-            { href: "/dashboard/autoreply", label: "Balasan Otomatis", icon: MessageCircleReply },
-            { href: "/dashboard/scheduler", label: "Jadwal Kirim", icon: CalendarClock },
-        ],
-    },
-    {
-        label: "Akun",
-        items: [
-            { href: "/dashboard/billing", label: "Tagihan", icon: CreditCard },
-            { href: "/dashboard/support", label: "Bantuan", icon: LifeBuoy },
-            { href: "/dashboard/security", label: "Pengaturan", icon: Settings },
-        ],
-    },
-    {
-        label: "Operasi",
-        items: [
-            { href: "/dashboard/users", label: "Pengguna", icon: Users },
-            { href: "/dashboard/superadmin", label: "SuperAdmin", icon: BadgeDollarSign },
-            { href: "/dashboard/settings", label: "Pengaturan aplikasi", icon: Settings },
-            { href: "/dashboard/notifications", label: "Kirim Pengumuman", icon: Bell },
-            { href: "/dashboard/announcements", label: "Pengumuman Pop-up", icon: BellRing },
-        ],
-    },
-];
+import { helpNavItem, navGroups } from "./nav-items";
 
 export function MobileNav({ appName = "PesanPro" }: { appName?: string }) {
     const [open, setOpen] = useState(false);
+    const HelpIcon = helpNavItem.icon;
     const pathname = usePathname();
     const { data: session } = useSession();
     const userRole = session?.user?.role;
@@ -130,6 +77,25 @@ export function MobileNav({ appName = "PesanPro" }: { appName?: string }) {
                     })}
                 </nav>
 
+
+                {canAccessDashboardPath(userRole, helpNavItem.href) && (
+                    <div className="border-t border-[var(--pp-line)] px-3 py-2">
+                        <Link
+                            href={helpNavItem.href}
+                            onClick={() => setOpen(false)}
+                            className={`
+                                group relative flex min-h-[42px] items-center gap-3 rounded-md border px-3 text-sm font-semibold transition-colors
+                                ${isActive(helpNavItem.href)
+                                    ? "border-[var(--pp-ink)] bg-[var(--pp-highlight)] text-[var(--pp-ink)]"
+                                    : "border-transparent text-muted-foreground hover:bg-[var(--pp-mint)] hover:text-foreground"
+                                }
+                            `}
+                        >
+                            <HelpIcon size={17} className="flex-shrink-0" />
+                            <span className="truncate">{helpNavItem.label}</span>
+                        </Link>
+                    </div>
+                )}
                 <div className="border-t border-[var(--pp-line)] bg-[var(--pp-paper)] p-4">
                     <div className="flex items-center gap-3 mb-3">
                         <div className="flex size-9 items-center justify-center rounded-md border border-[var(--pp-ink)] bg-[var(--pp-mint)] text-xs font-bold">

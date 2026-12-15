@@ -32,7 +32,7 @@ Dibuat dan dikembangkan oleh **wa-akg**.
 | Auto-reply | 10 | 50 | Tanpa batas |
 | Webhook | 2 | 5 | 15 |
 | Kunci API | 2 | 5 | 10 |
-| Upload per file | 50 MB | 75 MB | 100 MB |
+| Upload per file | 100 MB gambar · 64 MB video · 500 MB dokumen | ← | ← |
 | Penyimpanan media | 1 GB | 5 GB | 20 GB |
 
 Pembayaran dilakukan lewat transfer manual. Pengguna mengirim bukti transfer, admin memverifikasi, lalu paket aktif. Tidak ada payment gateway otomatis.

@@ -5,6 +5,7 @@ describe("API route scope policy", () => {
   it("maps read and write operations to separate scopes", () => {
     expect(getRequiredApiScope("GET", "/api/sessions")).toBe("device:read");
     expect(getRequiredApiScope("POST", "/api/sessions")).toBe("device:write");
+    expect(getRequiredApiScope("GET", "/api/sessions/device/qr")).toBe("device:write");
     expect(getRequiredApiScope("GET", "/api/messages/device/chat/list")).toBe("message:read");
     expect(getRequiredApiScope("POST", "/api/messages/device/chat/send")).toBe("message:send");
     expect(getRequiredApiScope("GET", "/api/v1/broadcasts")).toBe("broadcast:read");

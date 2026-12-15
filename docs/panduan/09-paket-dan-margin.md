@@ -41,7 +41,7 @@ Semua paket mendapat:
 | Bisnis | Rp149.000 / 25.000 pesan / 3 device | **Rp49.000 / 12.000 pesan / 3 device** |
 | Pro | Rp299.000 / 100.000 pesan / 10 device | **Rp99.000 / 40.000 pesan / 5 device** |
 | Trial | 7 hari | **Dihapus** |
-| Media | Tanpa batas | **1/5/20 GB + 50/75/100 MB per file** |
+| Media | Tanpa batas | **100 MB gambar · 64 MB video · 500 MB dokumen per file (sama untuk semua paket)** |
 
 Harga masuk turun sekitar **73%**, tetapi batas pesan juga turun. Karena itu, paket baru menang di **harga per pesan**, bukan di harga total:
 

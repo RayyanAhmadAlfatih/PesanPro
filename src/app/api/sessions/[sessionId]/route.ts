@@ -58,16 +58,19 @@ export async function GET(
             me = instance.socket.user;
         }
 
+        const safeSession = { ...session, qr: undefined };
+        const canSeePairingSecrets =
+            user.authMethod !== "apiKey" || (user.apiKeyScopes?.includes("device:write") ?? false);
         return NextResponse.json({
             status: true,
             message: "Session details retrieved successfully",
             data: {
-                ...session,
+                ...safeSession,
                 status: instance?.status || session.status, // Prefer live status
                 uptime,
                 me,
                 hasInstance: !!instance,
-                pairingCode: instance?.pairingCode || null
+                pairingCode: canSeePairingSecrets ? instance?.pairingCode || null : null
             }
         });
 

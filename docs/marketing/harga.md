@@ -6,7 +6,7 @@
 - Tahunan = 10x bulanan: Rp200.000, Rp490.000, Rp990.000. Artinya membayar 10 bulan untuk 12 bulan pemakaian.
 - Pembayaran manual lewat transfer, unggah bukti, lalu menunggu persetujuan admin.
 - Akun baru berstatus PENDING. Dashboard dan Tagihan bisa dibuka, tetapi pengiriman, auto-reply, webhook, dan upload media aktif setelah pembayaran disetujui.
-- Batas upload per file: 50 MB, 75 MB, 100 MB. Video WhatsApp tetap dibatasi 16 MB oleh WhatsApp. Dokumen maksimal 100 MB.
+- Batas upload per file sama untuk semua paket: 100 MB gambar, 64 MB video, 500 MB dokumen. Video mengikuti batas WhatsApp 64 MB.
 - Tidak ada trial, paket gratis, diskon lain, atau lifetime.
 - Materi menunggu deploy v0.2.0.
 
@@ -34,7 +34,7 @@
 | Webhook | 2 | 5 | 15 |
 | Kunci API | 2 | 5 | 10 |
 | Pesan terjadwal | 20 | 100 | Tanpa batas |
-| Upload per file | 50 MB | 75 MB | 100 MB |
+| Upload per file | 100 MB gambar · 64 MB video · 500 MB dokumen | ← | ← |
 | Storage | 1 GB | 5 GB | 20 GB |
 | Jeda minimum broadcast | 5 detik | 3 detik | 2 detik |
 
@@ -64,13 +64,9 @@ Tidak ada diskon lain di luar skema tahunan ini.
 
 ### Catatan media
 
-Batas upload mengikuti paket: 50 MB, 75 MB, dan 100 MB per file. Namun WhatsApp punya batas sendiri:
+Batas upload sama untuk semua paket: 100 MB gambar, 64 MB video, dan 500 MB dokumen per file. Video dibatasi 64 MB karena WhatsApp sendiri menolak video di atas 64 MB.
 
-- Video: 16 MB.
-- Dokumen: 100 MB.
-- Gambar dan audio: 16 MB.
-
-Kalau video Anda lebih dari 16 MB, kompres dulu sebelum dikirim. Batas paket yang lebih besar tidak menembus batas WhatsApp.
+Kalau WhatsApp menolak file yang lebih kecil, kecilkan lagi atau kirim sebagai dokumen. Server sudah menolak video di atas 64 MB dengan pesan yang menyebut batas WhatsApp.
 
 ### FAQ singkat
 

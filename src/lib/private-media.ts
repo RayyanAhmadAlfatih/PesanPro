@@ -39,7 +39,7 @@ function mediaDto(media: {
   };
 }
 
-export async function storePrivateMedia(input: {
+async function storePrivateMediaInner(input: {
   actor: PrivateMediaActor;
   sessionPublicId?: string;
   originalName: string;
@@ -119,6 +119,19 @@ export async function storePrivateMedia(input: {
     throw error;
   }
   return mediaDto(media);
+}
+
+export async function storePrivateMedia(
+  input: Parameters<typeof storePrivateMediaInner>[0],
+) {
+  try {
+    return await storePrivateMediaInner(input);
+  } catch (error) {
+    // File sementara tidak boleh tertinggal saat upload ditolak/gagal,
+    // kalau tidak tenant bisa memenuhi disk VPS dengan upload gagal berulang.
+    await unlink(input.tempPath).catch(() => undefined);
+    throw error;
+  }
 }
 
 export async function loadPrivateMedia(actor: PrivateMediaActor, mediaId: string) {

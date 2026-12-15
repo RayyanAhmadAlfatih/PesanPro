@@ -214,14 +214,14 @@ Format tidak didukung. Gunakan JPEG/PNG/WebP, MP4, MP3/OGG/M4A/WAV, PDF/DOCX/XLS
 
 ### Upload berhasil, tetapi kirim media gagal
 
-1. Periksa batas WhatsApp: gambar/video/audio 16 MB, dokumen 100 MB.
+1. Ulangi cek batas: server menerima video sampai 64 MB, tetapi WhatsApp bisa menolak lebih awal. Kecilkan file atau kirim sebagai dokumen.
 2. Periksa tipe media sesuai field URL.
 3. Pastikan `mediaId` milik tenant Anda.
 4. Coba kirim sebagai dokumen kalau gambar/video gagal.
 
-### Media hilang setelah 30 hari
+### Media hilang setelah 24 jam
 
-Retensi default media adalah 30 hari. Kalau masih dibutuhkan, unduh atau upload ulang. Media yang dipakai workflow aktif dilindungi sampai workflow selesai.
+Retensi default media adalah 24 jam sejak diunggah. Kalau masih dibutuhkan, unduh atau upload ulang. Media yang dipakai workflow aktif dilindungi sampai workflow selesai.
 
 ---
 
