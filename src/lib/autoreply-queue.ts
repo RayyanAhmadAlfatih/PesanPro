@@ -12,15 +12,25 @@ import { EntitlementDeniedError, requireEntitlement, SubscriptionInactiveError }
 import { enqueueMessage } from "./message-job-service";
 import { MessageJobError } from "./message-job-errors";
 import { prisma } from "./prisma";
-import { selectAutoReplyRule } from "./autoreply-policy";
+import { isAutoReplyScheduleActive, selectAutoReplyRule, type AutoReplyRulePolicy } from "./autoreply-policy";
 import { decideAutoReplyThrottle } from "./autoreply-throttle";
 import { isRecipientSuppressed } from "./suppression";
 import { QuotaExceededError } from "./usage";
 import { getAutoReplyAccessReason } from "./autoreply-access";
 import { minimizedSkippedAutoReplyData } from "./autoreply-privacy";
+import { decrypt } from "./crypto";
+import { checkPersistentRateLimit } from "./rate-limit";
+import { buildKnowledgeBlocks, matchKnowledge, selectRelevantKnowledge } from "./ai-knowledge";
+import { buildSystemPrompt, DEFAULT_FALLBACK_TEXT, generateAiReply, isGroundedAnswer } from "./ai-reply";
 
 export const DEFAULT_AUTOREPLY_LEASE_MS = 30_000;
 export const MAX_AUTOREPLY_ATTEMPTS = 5;
+// Batas anti-penyalahgunaan: satu tenant paling banyak 60 panggilan API AI
+// per jam lewat kita (rencana §5). Jawaban knowledge tetap tidak dibatasi
+// karena tidak memanggil API siapa pun.
+export const AI_REPLY_RATE_LIMIT_PER_HOUR = 60;
+const AI_REPLY_RATE_WINDOW_MS = 3_600_000;
+const AI_REPLY_MAX_INPUT_LENGTH = 4096;
 
 type RuntimeRule = AutoReply & { media: PrivateMedia | null };
 type RuntimeSession = Session & { user: User; botConfig: BotConfig | null };
@@ -160,7 +170,11 @@ async function snapshotRuleWithThrottle(claim: ClaimedAutoReplyTrigger, rule: Ru
   throw new Error("Auto-reply throttle transaction failed");
 }
 
-async function enqueueSnapshot(claim: ClaimedAutoReplyTrigger, snapshot: { response: string | null; mediaId: string | null; messageType: AutoReplyTriggerLog["snapshotMessageType"] }) {
+async function enqueueSnapshot(
+  claim: ClaimedAutoReplyTrigger,
+  snapshot: { response: string | null; mediaId: string | null; messageType: AutoReplyTriggerLog["snapshotMessageType"] },
+  finalMeta?: { reasonCode?: string; aiMeta?: Prisma.InputJsonValue },
+) {
   if (!snapshot.messageType) throw new MessageJobError("AUTOREPLY_SNAPSHOT_MISSING", "Auto-reply snapshot is incomplete", 500, false);
   const owned = await heartbeatAutoReplyTrigger(claim.trigger.id, claim.claimToken, claim.leaseMs);
   if (owned.count !== 1) return { action: "CLAIM_LOST" as const, messageJobId: null };
@@ -180,9 +194,135 @@ async function enqueueSnapshot(claim: ClaimedAutoReplyTrigger, snapshot: { respo
   const now = new Date();
   const changed = await prisma.autoReplyTriggerLog.updateMany({
     where: { id: claim.trigger.id, status: "PROCESSING", lockedBy: claim.claimToken },
-    data: { status: "ENQUEUED", messageJobId: result.job.id, reasonCode: "ENQUEUED", enqueuedAt: now, finishedAt: now, lockedBy: null, leaseExpiresAt: null, heartbeatAt: null },
+    data: {
+      status: "ENQUEUED", messageJobId: result.job.id, reasonCode: finalMeta?.reasonCode ?? "ENQUEUED",
+      ...(finalMeta?.aiMeta !== undefined ? { aiMeta: finalMeta.aiMeta } : {}),
+      enqueuedAt: now, finishedAt: now, lockedBy: null, leaseExpiresAt: null, heartbeatAt: null,
+    },
   });
   return { action: changed.count === 1 ? "ENQUEUED" as const : "CLAIM_LOST" as const, messageJobId: result.job.id };
+}
+
+function aiScheduleActive(workingHours: unknown, now: Date): boolean {
+  if (workingHours === null || workingHours === undefined || typeof workingHours !== "object") return true;
+  const hours = workingHours as Record<string, unknown>;
+  const policy = {
+    id: "ai-config",
+    keyword: "",
+    matchType: "CONTAINS",
+    triggerType: "ALL",
+    priority: 0,
+    timezone: typeof hours.timezone === "string" ? hours.timezone : "Asia/Jakarta",
+    activeDays: hours.activeDays ?? null,
+    activeStartTime: typeof hours.activeStartTime === "string" ? hours.activeStartTime : null,
+    activeEndTime: typeof hours.activeEndTime === "string" ? hours.activeEndTime : null,
+    isEnabled: true,
+    deletedAt: null,
+    createdAt: now,
+  } as unknown as AutoReplyRulePolicy;
+  return isAutoReplyScheduleActive(policy, now);
+}
+
+/**
+ * Cabang AI pada pesan yang tidak cocok dengan rule mana pun (rencana §2).
+ * Mengembalikan null bila fitur AI tidak berlaku, supaya pemroses jatuh ke
+ * perilaku lama (finishSkipped NO_RULE_MATCHED). Urutan di dalamnya: jam
+ * kerja → knowledge (jawaban tetap, tanpa API) → rate limit → panggilan AI →
+ * fallback bila gagal atau jawabannya tidak berpijak pada knowledge.
+ */
+async function tryProcessAiReply(claim: ClaimedAutoReplyTrigger) {
+  const text = claim.trigger.sourceText ?? "";
+  if (!text.trim()) return null;
+  const config = await prisma.aiConfig.findUnique({ where: { sessionId: claim.trigger.sessionId } });
+  if (!config || !config.enabled) return null;
+  try {
+    await requireEntitlement(claim.trigger.session.user.id, "AI_KNOWLEDGE");
+  } catch (error) {
+    if (error instanceof EntitlementDeniedError || error instanceof SubscriptionInactiveError) return null;
+    throw error;
+  }
+  if (!aiScheduleActive(config.workingHours, claim.trigger.createdAt)) {
+    return finishSkipped(claim, "OUTSIDE_SCHEDULE", "AI replies are outside their working hours");
+  }
+
+  const knowledge = await prisma.aiKnowledge.findMany({
+    where: { sessionId: claim.trigger.sessionId, isEnabled: true },
+  });
+  const matched = matchKnowledge(knowledge, text);
+  if (matched) {
+    const enqueued = await enqueueSnapshot(
+      claim,
+      { response: matched.entry.answer, mediaId: null, messageType: "TEXT" },
+      { reasonCode: "AI_REPLIED", aiMeta: { source: "knowledge", knowledgeId: matched.entry.id, score: matched.score } },
+    );
+    if (enqueued.action === "ENQUEUED") {
+      void prisma.aiKnowledge.update({ where: { id: matched.entry.id }, data: { useCount: { increment: 1 } } }).catch(() => undefined);
+    }
+    return enqueued;
+  }
+
+  const rate = await checkPersistentRateLimit(`ai-reply:${claim.trigger.tenantId}`, AI_REPLY_RATE_LIMIT_PER_HOUR, AI_REPLY_RATE_WINDOW_MS);
+  if (!rate.success) {
+    return finishSkipped(claim, "AI_RATE_LIMITED", "AI reply hourly limit reached for this tenant");
+  }
+
+  const systemPrompt = buildSystemPrompt({
+    businessName: claim.trigger.session.user.name ?? "",
+    knowledgeBlocks: buildKnowledgeBlocks(selectRelevantKnowledge(knowledge, text)),
+    tenantStyle: config.systemPrompt,
+  });
+  const fallbackText = config.fallbackText?.trim() || DEFAULT_FALLBACK_TEXT;
+  const userText = text.slice(0, AI_REPLY_MAX_INPUT_LENGTH);
+
+  let outcome: Awaited<ReturnType<typeof generateAiReply>> | null = null;
+  try {
+    const apiKey = decrypt(config.apiKeyEnc ?? "", config.apiKeyIv ?? "", config.apiKeyTag ?? "");
+    outcome = await generateAiReply({
+      provider: config.provider === "anthropic" ? "anthropic" : "openai",
+      baseUrl: config.baseUrl,
+      model: config.model,
+      apiKey,
+      systemPrompt,
+      userText,
+      maxTokens: config.maxTokens,
+    });
+  } catch {
+    outcome = null; // kunci tidak bisa didekripsi — dianggap konfigurasi rusak
+  }
+
+  if (!outcome || !outcome.ok || !outcome.text || !isGroundedAnswer(outcome.text, systemPrompt)) {
+    const errorCode = !outcome ? "AI_KEY_INVALID" : !outcome.ok ? outcome.errorCode : "AI_UNGROUNDED";
+    return enqueueSnapshot(
+      claim,
+      { response: fallbackText, mediaId: null, messageType: "TEXT" },
+      {
+        reasonCode: "AI_FALLBACK",
+        aiMeta: {
+          source: "ai",
+          errorCode,
+          model: config.model,
+          provider: config.provider,
+          ...(outcome ? { latencyMs: outcome.latencyMs } : {}),
+        },
+      },
+    );
+  }
+
+  return enqueueSnapshot(
+    claim,
+    { response: outcome.text, mediaId: null, messageType: "TEXT" },
+    {
+      reasonCode: "AI_REPLIED",
+      aiMeta: {
+        source: "ai",
+        model: outcome.model,
+        provider: config.provider,
+        latencyMs: outcome.latencyMs,
+        promptTokens: outcome.promptTokens,
+        completionTokens: outcome.completionTokens,
+      },
+    },
+  );
 }
 
 export async function processClaimedAutoReply(claim: ClaimedAutoReplyTrigger) {
@@ -207,6 +347,8 @@ export async function processClaimedAutoReply(claim: ClaimedAutoReplyTrigger) {
   }) as RuntimeRule[];
   const selected = selectAutoReplyRule(rules, { text: claim.trigger.sourceText ?? "", isGroup: claim.trigger.isGroup, now: claim.trigger.createdAt });
   if (!selected.rule) {
+    const aiResult = await tryProcessAiReply(claim);
+    if (aiResult) return aiResult;
     const reason = noMatchReason(selected.evaluations);
     return finishSkipped(claim, reason, reason === "OUTSIDE_SCHEDULE" ? "No matching rule is active in this schedule" : "No auto-reply rule matched this message");
   }

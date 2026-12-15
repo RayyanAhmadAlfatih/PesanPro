@@ -53,6 +53,8 @@ enum EntitlementFeature {
   API_REQUESTS_PER_MINUTE
   MEDIA_STORAGE_BYTES
   MEDIA_MAX_UPLOAD_BYTES
+  // Jumlah entri knowledge base AI yang boleh dimiliki satu paket.
+  AI_KNOWLEDGE
 }
 
 enum UsageOperation {
@@ -832,6 +834,8 @@ model Session {
   fallbackCampaignVersions CampaignVersion[]     @relation("CampaignFallbackSession")
   autoReplyTriggerLogs     AutoReplyTriggerLog[]
   autoReplyCooldowns       AutoReplyCooldown[]
+  aiConfig                 AiConfig?
+  aiKnowledge              AiKnowledge[]
 }
 
 model PasswordResetToken {
@@ -1050,6 +1054,9 @@ model AutoReplyTriggerLog {
   availableAt         DateTime               @default(now())
   reasonCode          String?
   safeErrorMessage    String?                @db.Text
+  // Metadata hasil AI (model, latensi, token, sumber) — tidak pernah berisi
+  // isi prompt atau balasan penuh (rencana §7).
+  aiMeta              Json?
   attempts            Int                    @default(0)
   lockedBy            String?
   leaseExpiresAt      DateTime?
@@ -1088,6 +1095,50 @@ model AutoReplyCooldown {
   @@unique([ruleId, contactJid])
   @@index([sessionId, contactJid, expiresAt])
   @@index([expiresAt])
+}
+
+// Pengaturan balasan AI per sesi (BYOK: API key milik tenant sendiri).
+// Kolom key dienkripsi AES-256-GCM; UI hanya menyimpan preview-nya.
+model AiConfig {
+  id            String   @id @default(cuid())
+  sessionId     String   @unique
+  enabled       Boolean  @default(false)
+  provider      String   @default("openai") // openai | anthropic
+  baseUrl       String? // override endpoint untuk gateway compatible
+  model         String   @default("gpt-4o-mini")
+  apiKeyEnc     String?  @db.Text
+  apiKeyIv      String?
+  apiKeyTag     String?
+  apiKeyPreview String?
+  // Gaya bahasa milik tenant saja; aturan knowledge keras di kode (lihat src/lib/ai-reply.ts).
+  systemPrompt  String?  @db.Text
+  workingHours  Json?
+  fallbackText  String?  @db.Text
+  maxTokens     Int      @default(300)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+}
+
+// Knowledge base AI: jawaban yang dijamin benar, dicocokkan sebelum AI dipanggil.
+model AiKnowledge {
+  id         String   @id @default(cuid())
+  sessionId  String
+  category   String?  @db.VarChar(80)
+  question   String   @db.Text
+  aliases    Json? // array of string: variasi pertanyaan lain
+  answer     String   @db.Text
+  sourceUrl  String?
+  priority   Int      @default(100)
+  isEnabled  Boolean  @default(true)
+  useCount   Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, isEnabled, priority])
 }
 
 model Story {
