@@ -21,6 +21,10 @@ Baca berurutan:
 | 4 | [03 — Auto-reply](03-auto-reply.md) | Balasan otomatis kata kunci, jadwal, contoh siap pakai |
 | 5 | [04 — Media dan batas upload](04-media-dan-limit-upload.md) | Batas ukuran gambar, video, dokumen |
 | 6 | [13 — Promo dan voucher](13-promo-dan-voucher.md) | Potongan harga pembelian pertama dan cara pakai voucher |
+| 7 | [14 — Jadwal Kirim](14-jadwal-kirim.md) | Kirim sekali atau berulang pada jam yang ditentukan |
+| 8 | [15 — Tagihan dan pembayaran](15-tagihan-dan-pembayaran.md) | Pilih paket, transfer, unggah bukti, perpanjang |
+| 9 | [16 — Perangkat dan QR](16-perangkat-dan-qr.md) | Sambungkan WhatsApp, arti status, putus dan sambung lagi |
+| 10 | [17 — Keamanan akun](17-keamanan-akun.md) | Kata sandi, kunci rahasia, dan langkah kalau bocor |
 | Kapan pun ada masalah | [08 — Troubleshooting dan FAQ](08-troubleshooting-faq.md) | Perangkat putus, pesan gagal, kuota habis, OTP tidak datang |
 
 Punya toko online atau formulir? Langsung ke [07 — Integrasi tanpa kode](07-integrasi-tanpa-kode.md): plugin WordPress untuk Contact Form 7, WooCommerce, Elementor, dan konektor Google Forms.
