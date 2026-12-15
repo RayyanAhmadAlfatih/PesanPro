@@ -34,9 +34,9 @@ Panduan berikut **internal** — hanya terlihat oleh superadmin di `/docs`, tida
 
 | Keperluan | Alamat |
 | --- | --- |
-| Aplikasi gateway (dashboard + API) | `https://wagateway.kingofcoding.my.id` |
+| Aplikasi gateway (dashboard + API) | `https://pesanpro.kingofcoding.my.id` |
 | Website marketing dan halaman harga | `https://pesanpro.kingofcoding.my.id` |
-| Basis URL API | `https://wagateway.kingofcoding.my.id/api/v1` |
+| Basis URL API | `https://pesanpro.kingofcoding.my.id/api/v1` |
 
 Jangan menukar kedua domain. Website marketing hanya menjelaskan produk; aplikasi gateway adalah tempat akun, perangkat, dan API benar-benar berjalan.
 
@@ -71,4 +71,4 @@ Jangan menukar kedua domain. Website marketing hanya menjelaskan produk; aplikas
 - Saya ingin menerima notifikasi saat ada pesan masuk → mulai dari [06 — Webhook](06-webhook.md).
 - Saya punya toko WooCommerce, form Elementor, atau form Google → mulai dari [07 — Integrasi tanpa kode](07-integrasi-tanpa-kode.md).
 - Saya bingung soal kunci API, cookie login, dan aturan keamanan → baca [11 — Model autentikasi API](11-model-autentikasi-api.md).
-- Perbandingan paket dan harga untuk pelanggan → lihat halaman Tagihan di dashboard (`https://wagateway.kingofcoding.my.id`) atau halaman harga di website marketing (`https://pesanpro.kingofcoding.my.id`).
+- Perbandingan paket dan harga untuk pelanggan → lihat halaman Tagihan di dashboard (`https://pesanpro.kingofcoding.my.id`) atau halaman harga di website marketing (`https://pesanpro.kingofcoding.my.id`).

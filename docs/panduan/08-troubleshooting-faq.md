@@ -219,9 +219,9 @@ Format tidak didukung. Gunakan JPEG/PNG/WebP, MP4, MP3/OGG/M4A/WAV, PDF/DOCX/XLS
 3. Pastikan `mediaId` milik tenant Anda.
 4. Coba kirim sebagai dokumen kalau gambar/video gagal.
 
-### Media hilang setelah 30 hari
+### Media hilang setelah 24 jam
 
-Retensi default media adalah 30 hari. Kalau masih dibutuhkan, unduh atau upload ulang. Media yang dipakai workflow aktif dilindungi sampai workflow selesai.
+Retensi default media adalah 24 jam sejak diunggah. Kalau masih dibutuhkan, unduh atau upload ulang. Media yang dipakai workflow aktif dilindungi sampai workflow selesai.
 
 ---
 

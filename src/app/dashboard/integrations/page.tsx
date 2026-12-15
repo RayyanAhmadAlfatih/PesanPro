@@ -49,7 +49,7 @@ export default function IntegrationsPage() {
               <CardContent className="space-y-3 text-sm">
                 <div>
                   <p className="font-semibold">Alamat dasar</p>
-                  <code className="mt-1 block overflow-x-auto rounded-md bg-muted px-3 py-2 text-xs">https://wagateway.kingofcoding.my.id/api/v1</code>
+                  <code className="mt-1 block overflow-x-auto rounded-md bg-muted px-3 py-2 text-xs">https://pesanpro.kingofcoding.my.id/api/v1</code>
                 </div>
                 <div>
                   <p className="font-semibold">Autentikasi</p>

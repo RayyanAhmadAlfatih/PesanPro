@@ -83,7 +83,7 @@ Semua event memakai amplop yang sama:
 }
 ```
 
-> **Catatan privasi:** `content` berisi isi pesan dan diteruskan **live** ke endpoint Anda. PesanPro tidak menyimpannya di database, tetapi sistem Anda mungkin menyimpannya. Sesuaikan kebijakan retensi dan privasi Anda.
+> **Catatan privasi:** `content` berisi isi pesan dan diteruskan **live** ke endpoint Anda. PesanPro menyimpan isi pesan maksimal 30 hari untuk antrean dan riwayat pengiriman, dan sistem Anda mungkin menyimpannya juga. Sesuaikan kebijakan retensi dan privasi Anda.
 
 ### `message.sent`
 
