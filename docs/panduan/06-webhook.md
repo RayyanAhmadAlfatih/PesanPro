@@ -158,13 +158,12 @@ Kalau status berasal dari antrean pesan, `data` juga bisa berisi `jobId` dan `er
   "createdAt": "2026-10-31T08:01:00.000Z",
   "sessionId": "cs-utama",
   "data": {
-    "status": "CONNECTED",
-    "qr": null
+    "status": "CONNECTED"
   }
 }
 ```
 
-> Saat status `QR_REQUIRED`, field `qr` bisa berisi string QR. Jangan log atau simpan nilai itu; perlakukan seperti kredensial sementara.
+> QR pairing tidak pernah dikirim lewat webhook. Saat status `QR_REQUIRED`, buka dashboard untuk memindai QR.
 
 ### `broadcast.status`
 

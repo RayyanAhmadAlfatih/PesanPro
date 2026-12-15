@@ -252,11 +252,10 @@ function getChatType(jid: string): "PERSONAL" | "GROUP" | "STATUS" | "NEWSLETTER
 /**
  * Helper to dispatch connection update event
  */
-export function onConnectionUpdate(sessionId: string, status: string, qr?: string) {
-    dispatchWebhook(sessionId, "connection.update", {
-        status,
-        qr: qr || null
-    });
+export function onConnectionUpdate(sessionId: string, status: string) {
+    // QR pairing adalah kredensial: jangan pernah masuk payload webhook,
+    // karena payload tersimpan di outbox dan log delivery sampai 30 hari.
+    dispatchWebhook(sessionId, "connection.update", { status });
 }
 
 /**

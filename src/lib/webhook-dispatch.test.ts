@@ -36,7 +36,7 @@ describe("dispatchWebhook event key", () => {
     expect(mocks.publish).toHaveBeenCalledWith(
       "qa-b-session",
       "connection.update",
-      { status: "CONNECTED", qr: null },
+      { status: "CONNECTED" },
       undefined,
     );
   });
