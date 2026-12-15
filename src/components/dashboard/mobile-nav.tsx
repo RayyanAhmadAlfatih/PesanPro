@@ -14,6 +14,7 @@ import { helpNavItem, navGroups } from "./nav-items";
 
 export function MobileNav({ appName = "PesanPro" }: { appName?: string }) {
     const [open, setOpen] = useState(false);
+    const HelpIcon = helpNavItem.icon;
     const pathname = usePathname();
     const { data: session } = useSession();
     const userRole = session?.user?.role;
@@ -90,7 +91,7 @@ export function MobileNav({ appName = "PesanPro" }: { appName?: string }) {
                                 }
                             `}
                         >
-                            <helpNavItem.icon size={17} className="flex-shrink-0" />
+                            <HelpIcon size={17} className="flex-shrink-0" />
                             <span className="truncate">{helpNavItem.label}</span>
                         </Link>
                     </div>
