@@ -278,11 +278,11 @@ if (!firstTime) return res.status(200).json({ duplicate: true });
 
 PesanPro mencoba ulang pengiriman yang gagal:
 
-- Maksimal **8 percobaan**, timeout **10 detik** per percobaan.
-- Jeda antar percobaan membesar mulai sekitar 2 detik. Total jendelanya kira-kira **5 menit**. Sesudah itu PesanPro menyerah dan event masuk dead-letter.
+- Maksimal **10 percobaan**, timeout **10 detik** per percobaan.
+- Jeda antar percobaan membesar mulai sekitar 1 menit, maksimal 30 menit. Total jendelanya kira-kira **2,5 jam**. Sesudah itu PesanPro menyerah dan event masuk dead-letter.
 - Balasan 2xx dianggap berhasil. Balasan 408, 425, 429, 5xx, dan gagal jaringan dicoba ulang. Balasan 4xx lain dianggap gagal permanen dan tidak dicoba ulang.
 
-Artinya server penerima jangan mati lebih dari sekitar 5 menit. Kalau kejadian, event yang menyerah bisa dikirim ulang manual lewat tombol **replay** di riwayat pengiriman dashboard.
+Artinya server penerima masih bisa mati sampai sekitar 2,5 jam dan event tetap dicoba lagi. Event lama bisa datang terlambat, jadi dedupe pakai Event-Id itu wajib. Kalau kejadian, event yang menyerah bisa dikirim ulang manual lewat tombol **replay** di riwayat pengiriman dashboard.
 
 Supaya tidak kena timeout: balas 2xx secepat mungkin, proses beratnya lempar ke antrean Anda sendiri.
 

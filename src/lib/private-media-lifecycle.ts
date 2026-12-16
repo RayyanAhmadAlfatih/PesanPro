@@ -100,7 +100,14 @@ async function purgeExpiredPrivateMediaBatch(now: Date, batchSize: number) {
     try {
       await deletePrivateMediaObject({ cacheKey: claimed.id, storagePath: claimed.storagePath });
     } catch (error) {
-      logger.error("Media", `Failed to delete expired private media ${claimed.id}; an orphan object may remain`, error);
+      // Kembalikan status supaya purge berikutnya mencoba lagi; jangan
+      // tinggalkan file privat sebagai orphan permanen.
+      await prisma.privateMedia.updateMany({
+        where: { id: claimed.id, status: "DELETED" },
+        data: { status: claimed.status, deletedAt: null },
+      }).catch(() => undefined);
+      logger.error("Media", `Failed to delete expired private media ${claimed.id}; will retry next purge`, error);
+      continue;
     }
     deleted += 1;
   }

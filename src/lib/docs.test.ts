@@ -32,7 +32,7 @@ describe("in-app documentation", () => {
     expect(guide?.html).toContain("<h1");
     // 01 still cross-links other public guides; the internal margin guide link
     // was removed when 09 became superadmin-only.
-    expect(guide?.html).toContain('href="/docs/08-troubleshooting-faq"');
+    expect(guide?.html).toContain('href="/docs/12-menu-pengiriman"');
     expect(guide?.html).not.toContain('href="/docs/09-paket-dan-margin"');
   });
 
