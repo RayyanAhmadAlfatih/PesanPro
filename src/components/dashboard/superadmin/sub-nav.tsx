@@ -12,6 +12,7 @@ const TABS: Array<{ href: string; label: string }> = [
   { href: "/dashboard/superadmin/vps", label: "VPS & Kapasitas" },
   { href: "/dashboard/superadmin/pembayaran", label: "Verifikasi Pembayaran" },
   { href: "/dashboard/superadmin/harga", label: "Harga Paket" },
+  { href: "/dashboard/superadmin/pamer", label: "Pamer" },
 ];
 
 /** Sub-menu SuperAdmin: setiap fitur punya halaman sendiri. */
