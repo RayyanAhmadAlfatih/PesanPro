@@ -209,7 +209,10 @@ export async function executeClaimedBroadcast(claim: ClaimedBroadcast) {
   if (!claim.broadcast.creator || !claim.broadcast.session) {
     throw new MessageJobError("BROADCAST_LEGACY_INCOMPLETE", "Broadcast is missing its creator or device", 409, false);
   }
-  await requireEntitlement(claim.broadcast.creator.id, claim.broadcast.campaignId ? "CAMPAIGNS_MONTHLY" : "BROADCASTS_MONTHLY");
+  // Broadcast biasa tidak dibatasi jumlah kalinya; kampanye tetap dicek.
+  if (claim.broadcast.campaignId) {
+    await requireEntitlement(claim.broadcast.creator.id, "CAMPAIGNS_MONTHLY");
+  }
   if (claim.broadcast.media && claim.broadcast.media.status !== "ACTIVE") {
     throw new MessageJobError("MEDIA_UNAVAILABLE", "Broadcast media is unavailable", 410, false);
   }

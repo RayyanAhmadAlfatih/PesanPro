@@ -28,7 +28,7 @@ Akun baru langsung mendapat **masa coba (trial) 14 hari**, tanpa bayar dulu:
 | Pesan | 500 pesan |
 | Perangkat WhatsApp | 1 |
 | Aturan Balasan Otomatis | 10 |
-| Broadcast | 4 kali, maksimal 50 penerima per broadcast |
+| Broadcast | Maksimal 50 penerima per broadcast, tanpa batas jumlah kali |
 | API | Boleh, maksimal 15 permintaan per menit |
 
 Sisa hari dan pemakaian pesan terlihat di kartu masa coba pada dashboard dan indikator persen di navbar. Indikator berubah kuning bila pemakaian lewat 80%, merah bila 95% ke atas.
@@ -153,7 +153,7 @@ Pesan yang sudah antre tidak hilang saat perangkat putus. Pesan diproses lagi se
 
 Yang dihitung sebagai pesan:
 
-- Broadcast ke 50 orang = **50 pesan**, bukan 1. Ditambah 1 jatah broadcast.
+- Broadcast ke 50 orang = **50 pesan**, bukan 1. Tidak ada batas jumlah kali broadcast.
 - Balasan Otomatis yang terkirim juga memotong kuota.
 - Pesan lewat API dan integrasi WordPress/Google Forms juga memotong kuota yang sama.
 - Nomor ganda dalam satu broadcast hanya dikirim dan dihitung satu kali.

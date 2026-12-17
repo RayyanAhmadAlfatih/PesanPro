@@ -34,7 +34,6 @@ const NUMERIC_LIMITS: Array<{ feature: string; label: string; unitMs?: boolean }
   { feature: "MESSAGES_MONTHLY", label: "Pesan per bulan" },
   { feature: "DEVICES", label: "Nomor WhatsApp" },
   { feature: "AUTOREPLY_RULES", label: "Aturan balasan otomatis" },
-  { feature: "BROADCASTS_MONTHLY", label: "Broadcast per bulan" },
   { feature: "BROADCAST_RECIPIENTS_PER_BATCH", label: "Penerima per broadcast" },
   { feature: "BROADCAST_MIN_DELAY_MS", label: "Jeda antar pesan", unitMs: true },
   { feature: "SCHEDULED_MESSAGES", label: "Pesan terjadwal" },

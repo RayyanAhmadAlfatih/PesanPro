@@ -9,7 +9,7 @@ import { IdempotencyConflictError } from "./message-job-service";
 import { MessageJobError } from "./message-job-errors";
 import { prisma } from "./prisma";
 import { validateBroadcastTemplate } from "./broadcast-template";
-import { commitReservedUsage, consumeUsage, releaseReservedUsage, reserveUsage } from "./usage";
+import { consumeUsage } from "./usage";
 import { lockPrivateMediaForUse } from "./private-media-lifecycle";
 
 export type BroadcastActor = {
@@ -250,20 +250,12 @@ export async function createBroadcast(actor: BroadcastActor, input: BroadcastCre
   const existing = await findExistingBroadcast(tenantId, createKey);
   if (existing) {
     if (existing.requestHash !== requestHash) throw new IdempotencyConflictError();
-    await commitReservedUsage({ userId: actor.id, feature: "BROADCASTS_MONTHLY", idempotencyKey: `broadcast:${createKey}` });
     return { broadcast: serializeBroadcast(existing), idempotent: true };
   }
 
-  const quotaKey = `broadcast:${createKey}`;
-  await reserveUsage({
-    userId: actor.id,
-    feature: "BROADCASTS_MONTHLY",
-    amount: BigInt(1),
-    idempotencyKey: quotaKey,
-    apiKeyId: actor.apiKeyId,
-    meta: { sessionId: session.sessionId },
-  });
-
+  // Tidak ada batas jumlah kali broadcast: yang memotong kuota hanya
+  // pesan per penerima (MESSAGES_MONTHLY di atas). Batas penerima sekali
+  // broadcast tetap ditegakkan lewat BROADCAST_RECIPIENTS_PER_BATCH.
   let recordCreated = false;
   try {
     const broadcast = await prisma.$transaction(async (tx) => {
@@ -302,7 +294,6 @@ export async function createBroadcast(actor: BroadcastActor, input: BroadcastCre
       include: broadcastInclude });
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     recordCreated = true;
-    await commitReservedUsage({ userId: actor.id, feature: "BROADCASTS_MONTHLY", idempotencyKey: quotaKey });
     return { broadcast: serializeBroadcast(broadcast), idempotent: false };
   } catch (error) {
     // Keep the reservation recoverable when only the post-create settlement failed.
@@ -311,11 +302,9 @@ export async function createBroadcast(actor: BroadcastActor, input: BroadcastCre
       const raced = await findExistingBroadcast(tenantId, createKey);
       if (raced) {
         if (raced.requestHash !== requestHash) throw new IdempotencyConflictError();
-        await commitReservedUsage({ userId: actor.id, feature: "BROADCASTS_MONTHLY", idempotencyKey: quotaKey });
         return { broadcast: serializeBroadcast(raced), idempotent: true };
       }
     }
-    await releaseReservedUsage({ userId: actor.id, feature: "BROADCASTS_MONTHLY", idempotencyKey: quotaKey }).catch(() => undefined);
     throw error;
   }
 }
@@ -375,7 +364,6 @@ export function pauseBroadcast(actor: BroadcastActor, broadcastId: string) {
 }
 
 export async function resumeBroadcast(actor: BroadcastActor, broadcastId: string) {
-  await requireEntitlement(actor.id, "BROADCASTS_MONTHLY");
   return changeBroadcastState(actor, broadcastId, ["PAUSED", "FAILED"], {
     status: "QUEUED",
     pausedAt: null,

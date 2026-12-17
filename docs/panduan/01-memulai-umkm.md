@@ -25,7 +25,7 @@ Sesudah itu akun Anda langsung masuk masa coba dengan batas berikut:
 | Pesan | 500 pesan |
 | Perangkat WhatsApp | 1 perangkat |
 | Balasan Otomatis | 10 aturan |
-| Broadcast | 4 kali, maksimal 50 penerima per broadcast |
+| Broadcast | Maksimal 50 penerima per broadcast, tanpa batas jumlah kali |
 
 Satu nomor WhatsApp hanya bisa memakai masa coba satu kali. Kalau nomor yang Anda sambungkan sudah pernah memakai masa coba, akun terkunci dan Anda diarahkan ke menu **Tagihan** untuk memilih paket berbayar.
 
@@ -44,7 +44,7 @@ Sesudah masuk, menu di sisi kiri dashboard adalah:
 9. **Pengaturan** — termasuk mengganti kata sandi.
 10. **Bantuan** — selalu ada di bawah menu, untuk bertanya ke admin.
 
-Di bagian atas dashboard ada indikator persen pemakaian pesan. Klik indikator itu untuk melihat rincian: pesan terpakai, perangkat, broadcast, dan sisa waktu. Kalau pemakaian lewat 80 persen, indikator berubah kuning dan muncul peringatan kuota hampir habis. Di atas 95 persen warnanya merah.
+Di bagian atas dashboard ada indikator persen pemakaian pesan. Klik indikator itu untuk melihat rincian: pesan terpakai, perangkat, dan sisa waktu. Kalau pemakaian lewat 80 persen, indikator berubah kuning dan muncul peringatan kuota hampir habis. Di atas 95 persen warnanya merah.
 
 ## Langkah 3 — Sambungkan WhatsApp
 

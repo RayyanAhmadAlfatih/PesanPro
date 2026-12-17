@@ -75,7 +75,7 @@ export default function TermsPage() {
                         <ul>
                             <li>The service is offered through paid plans with defined limits (devices, messages, broadcast volume, scheduled messages, and API usage). Your current plan and its limits are always visible in the dashboard.</li>
                             <li>New accounts start with a free 14-day trial with its own limits. One WhatsApp number can use the trial only once. Payments are made by manual bank transfer followed by administrator verification; a purchased plan becomes active after the payment is approved.</li>
-                            <li>Usage that exceeds a plan&apos;s limits is rejected cleanly — for example, an upload above its file type&apos;s size limit or a broadcast beyond the monthly quota is blocked — without deleting your existing data.</li>
+                            <li>Usage that exceeds a plan&apos;s limits is rejected cleanly — for example, an upload above its file type&apos;s size limit or a broadcast beyond the per-batch recipient limit is blocked — without deleting your existing data.</li>
                         </ul>
 
                         <h2 className="mt-8 text-2xl border-b pb-2">4. Disclaimers and Limitations</h2>

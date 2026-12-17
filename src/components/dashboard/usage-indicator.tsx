@@ -90,15 +90,6 @@ export function UsageIndicator() {
                             {view.devicesLimit !== null ? ` dari ${view.devicesLimit}` : ""}
                         </dd>
                     </div>
-                    <div className="flex items-center justify-between gap-3">
-                        <dt className="text-muted-foreground">Broadcast</dt>
-                        <dd className="font-semibold">
-                            {view.broadcastsUsed.toLocaleString("id-ID")}
-                            {view.broadcastsLimit !== null
-                                ? ` dari ${view.broadcastsLimit.toLocaleString("id-ID")}`
-                                : ""}
-                        </dd>
-                    </div>
                     {view.daysLeft !== null && (
                         <div className="flex items-center justify-between gap-3">
                             <dt className="text-muted-foreground">Sisa waktu</dt>

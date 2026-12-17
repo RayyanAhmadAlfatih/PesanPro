@@ -26,8 +26,6 @@ export interface UsageView {
   /** consumed saja: pesan yang benar-benar sudah terkirim, untuk checklist. */
   messagesSent: number;
   messagesLimit: number | null;
-  broadcastsUsed: number;
-  broadcastsLimit: number | null;
   devicesLimit: number | null;
   /** 0-100, dibulatkan. Null kalau paketnya tanpa batas pesan. */
   percent: number | null;
@@ -115,8 +113,6 @@ export function buildUsageView(input: {
     messagesUsed,
     messagesSent,
     messagesLimit,
-    broadcastsUsed: usedFor(input.usage, "BROADCASTS_MONTHLY"),
-    broadcastsLimit: entitlementLimit(input.entitlements, "BROADCASTS_MONTHLY"),
     devicesLimit: entitlementLimit(input.entitlements, "DEVICES"),
     percent,
     tone: usageTone(rawPercent),

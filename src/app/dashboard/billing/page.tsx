@@ -116,7 +116,6 @@ const FEATURE_LABELS: Record<string, string> = {
   MESSAGES_MONTHLY: "Pesan per bulan",
   API_REQUESTS_MONTHLY: "Permintaan API per bulan",
   SCHEDULED_MESSAGES: "Pesan terjadwal",
-  BROADCASTS_MONTHLY: "Broadcast per bulan",
   BROADCAST_RECIPIENTS_PER_BATCH: "Penerima per broadcast",
   BROADCAST_MIN_DELAY_MS: "Jeda antar pesan",
   CAMPAIGNS_MONTHLY: "Kampanye per bulan",
@@ -127,7 +126,6 @@ const FEATURE_LABELS: Record<string, string> = {
 
 const USAGE_ROWS = [
   { feature: "MESSAGES_MONTHLY", label: "Pesan terkirim" },
-  { feature: "BROADCASTS_MONTHLY", label: "Broadcast" },
 ] as const;
 
 const PLAN_TAGLINES: Record<string, string> = {
@@ -233,9 +231,6 @@ function planHighlights(plan: AvailablePlan) {
 
   const messages = get("MESSAGES_MONTHLY");
   if (messages?.limitValue) highlights.push(`${formatNumber(messages.limitValue)} pesan per bulan`);
-
-  const broadcasts = get("BROADCASTS_MONTHLY");
-  if (broadcasts?.limitValue) highlights.push(`${formatNumber(broadcasts.limitValue)} broadcast per bulan`);
 
   const recipients = get("BROADCAST_RECIPIENTS_PER_BATCH");
   if (recipients?.limitValue) highlights.push(`${formatNumber(recipients.limitValue)} penerima per broadcast`);
@@ -700,7 +695,7 @@ export default function BillingPage() {
               </summary>
               <div className="grid gap-x-6 gap-y-2 border-t border-[var(--pp-line)] px-4 py-3 sm:grid-cols-2">
                 {(billing?.entitlements ?? [])
-                  .filter((item) => item.feature !== "CAMPAIGNS_MONTHLY")
+                  .filter((item) => item.feature !== "CAMPAIGNS_MONTHLY" && item.feature !== "BROADCASTS_MONTHLY")
                   .map((item) => (
                     <div key={item.feature} className="flex items-baseline justify-between gap-3 text-sm">
                       <span className="text-[var(--pp-muted)]">{FEATURE_LABELS[item.feature] ?? item.feature}</span>

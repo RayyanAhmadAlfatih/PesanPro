@@ -12,14 +12,14 @@ Pastikan tiga hal ini:
 
 Batas broadcast tiap paket:
 
-| Paket | Broadcast per bulan | Penerima per broadcast | Pesan per bulan | Jeda minimum antar pesan |
-| --- | --- | --- | --- | --- |
-| Masa coba | 4 | 50 | 500 | 5 detik |
-| Starter | 50 | 500 | 3.000 | 5 detik |
-| Bisnis | 200 | 1.500 | 12.000 | 3 detik |
-| Pro | 500 | 3.000 | 40.000 | 2 detik |
+| Paket | Penerima per broadcast | Pesan per bulan | Jeda minimum antar pesan |
+| --- | --- | --- | --- |
+| Masa coba | 50 | 500 | 5 detik |
+| Starter | 500 | 3.000 | 5 detik |
+| Bisnis | 1.500 | 12.000 | 3 detik |
+| Pro | 3.000 | 40.000 | 2 detik |
 
-Dua batas berlaku bersamaan: jumlah broadcast dan kuota pesan. Contohnya masa coba hanya 4 kali broadcast dan 500 pesan; mana yang habis duluan, itu yang menghentikan Anda.
+Tidak ada batas jumlah kali broadcast. Yang berlaku hanya kuota pesan dan batas penerima sekali broadcast: broadcast ke 50 orang memakai 50 kuota pesan, mau dilakukan berapa kali pun selama kuota pesan masih cukup.
 
 ## Langkah membuat broadcast
 

@@ -226,7 +226,7 @@ const faq = [
   {
     question: "Apakah ada paket gratis atau trial?",
     answer:
-      "Ada trial gratis 14 hari tanpa transfer: 500 pesan, 1 nomor WhatsApp, 10 aturan balasan otomatis, dan 4 broadcast maksimal 50 penerima. Satu nomor WhatsApp hanya bisa memakai trial sekali. Setelah itu pilih paket berbayar untuk melanjutkan.",
+      "Ada trial gratis 14 hari tanpa transfer: 500 pesan, 1 nomor WhatsApp, 10 aturan balasan otomatis, dan broadcast maksimal 50 penerima sekali kirim. Satu nomor WhatsApp hanya bisa memakai trial sekali. Setelah itu pilih paket berbayar untuk melanjutkan.",
   },
   {
     question: "Saya tidak bisa coding. Apakah tetap bisa memakai PesanPro?",
@@ -294,7 +294,6 @@ const FEATURE_ROWS: Array<{ feature: string; label: string; kind: LimitKind }> =
   { feature: "DEVICES", label: "Perangkat WhatsApp", kind: "count" },
   { feature: "MESSAGES_MONTHLY", label: "Pesan terkirim per bulan", kind: "count" },
   { feature: "SCHEDULED_MESSAGES", label: "Pesan terjadwal", kind: "count" },
-  { feature: "BROADCASTS_MONTHLY", label: "Broadcast per bulan", kind: "count" },
   { feature: "BROADCAST_RECIPIENTS_PER_BATCH", label: "Penerima per broadcast", kind: "count" },
   { feature: "BROADCAST_MIN_DELAY_MS", label: "Jeda minimum antar pesan", kind: "seconds" },
   { feature: "AUTOREPLY_RULES", label: "Aturan balasan otomatis", kind: "count" },
