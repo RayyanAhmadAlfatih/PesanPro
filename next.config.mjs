@@ -26,7 +26,6 @@ const nextConfig = {
     "bcryptjs",
     "systeminformation",
     "@whiskeysockets/baileys",
-    "@whiskeysockets/baileys-core",
     "baileys-core",
   ],
   async headers() {

@@ -1,4 +1,4 @@
-FROM node:26-alpine AS builder
+FROM node:22.24.0-alpine AS builder
 RUN apk add --no-cache openssl ca-certificates
 WORKDIR /app
 
@@ -17,7 +17,7 @@ RUN npx prisma generate && npm run build
 RUN npm prune --omit=dev && npm install --no-save tsx typescript
 
 # Production image
-FROM node:26-alpine AS runner
+FROM node:22.24.0-alpine AS runner
 RUN apk add --no-cache openssl ca-certificates
 WORKDIR /app
 

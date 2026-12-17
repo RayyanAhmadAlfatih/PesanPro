@@ -26,14 +26,19 @@ export function bindContactSync(sock: WASocket, sessionId: string) {
         } else {
             logger.error("Store", `Session ${sessionId} not found for contact sync`);
         }
-    })();
+    })().catch((error) => logger.error("Store", `Failed to initialise store for session ${sessionId}`, error));
 
     // Handle contacts.update event (fires when contacts are updated)
     sock.ev.on('contacts.update', async (updates) => {
         if (!dbSessionId) {
-            const session = await prisma.session.findUnique({ where: { sessionId }, select: { id: true } });
-            if (!session) return;
-            dbSessionId = session.id;
+            try {
+                const session = await prisma.session.findUnique({ where: { sessionId }, select: { id: true } });
+                if (!session) return;
+                dbSessionId = session.id;
+            } catch (error) {
+                logger.error("Store", `Failed to resolve session ${sessionId}`, error);
+                return;
+            }
         }
         
         logger.debug("Store", `Received ${updates.length} contact updates for session ${sessionId}`);
@@ -57,9 +62,14 @@ export function bindContactSync(sock: WASocket, sessionId: string) {
     // Also listen for messaging events to auto-create contacts
     sock.ev.on('messaging-history.set', async ({ chats, contacts, messages }) => {
         if (!dbSessionId) {
-            const session = await prisma.session.findUnique({ where: { sessionId }, select: { id: true } });
-            if (!session) return;
-            dbSessionId = session.id;
+            try {
+                const session = await prisma.session.findUnique({ where: { sessionId }, select: { id: true } });
+                if (!session) return;
+                dbSessionId = session.id;
+            } catch (error) {
+                logger.error("Store", `Failed to resolve session ${sessionId}`, error);
+                return;
+            }
         }
         
         logger.info("Store", `Received messaging history: ${chats.length} chats, ${contacts?.length || 0} contacts, ${messages.length} messages`);

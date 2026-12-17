@@ -10,9 +10,10 @@ import { maskAutoReplyJid as maskJid } from "@/lib/autoreply-privacy";
 import { Server } from "socket.io";
 import { logger } from "@/lib/logger";
 import { recordMessageDeliveryStatus } from "@/lib/message-queue";
+import { canAdvanceMessageStatus, mapBaileysMessageStatus } from "@/lib/message-status";
 import { isUnsubscribeText, suppressFromInbound } from "@/lib/suppression";
 import { ingestAutoReplyMessage } from "./autoreply";
-import { MessageStatus, MessageType, Prisma, type BotConfig, type Message } from "@prisma/client";
+import { MessageType, Prisma, type BotConfig, type Message } from "@prisma/client";
 
 function getContextStanzaId(value: unknown): string | null {
     if (typeof value !== "object" || value === null || !("contextInfo" in value)) return null;
@@ -37,7 +38,7 @@ export const bindSessionStore = (sock: WASocket, sessionId: string, io: Server |
         } else {
             logger.error("Store", `Session ${sessionId} not found for message store`);
         }
-    })();
+    })().catch((error) => logger.error("Store", `Failed to initialise store for session ${sessionId}`, error));
 
     // Handle Messages
     sock.ev.on('messages.upsert', async ({ messages, type }) => {
@@ -54,17 +55,28 @@ export const bindSessionStore = (sock: WASocket, sessionId: string, io: Server |
 
         // Ensure we have the database session ID
         if (!dbSessionId) {
-            const session = await prisma.session.findUnique({ where: { sessionId }, select: { id: true } });
-            if (!session) return;
-            dbSessionId = session.id;
+            try {
+                const session = await prisma.session.findUnique({ where: { sessionId }, select: { id: true } });
+                if (!session) return;
+                dbSessionId = session.id;
+            } catch (error) {
+                logger.error("Store", `Failed to resolve session ${sessionId}`, error);
+                return;
+            }
         }
 
         const processedMessages: Message[] = [];
 
         // Fetch Bot Config for auto-read & welcome message
-        const config = await prisma.botConfig.findUnique({
-            where: { sessionId: dbSessionId }
-        });
+        let config;
+        try {
+            config = await prisma.botConfig.findUnique({
+                where: { sessionId: dbSessionId }
+            });
+        } catch (error) {
+            logger.error("Store", `Failed to load bot config for session ${sessionId}`, error);
+            return;
+        }
 
         for (const msg of messages) {
             try {
@@ -100,9 +112,14 @@ export const bindSessionStore = (sock: WASocket, sessionId: string, io: Server |
 
         // Ensure we have the database session ID
         if (!dbSessionId) {
-            const session = await prisma.session.findUnique({ where: { sessionId }, select: { id: true } });
-            if (!session) return;
-            dbSessionId = session.id;
+            try {
+                const session = await prisma.session.findUnique({ where: { sessionId }, select: { id: true } });
+                if (!session) return;
+                dbSessionId = session.id;
+            } catch (error) {
+                logger.error("Store", `Failed to resolve session ${sessionId}`, error);
+                return;
+            }
         }
 
         // Save all historical messages
@@ -130,9 +147,14 @@ export const bindSessionStore = (sock: WASocket, sessionId: string, io: Server |
     sock.ev.on('contacts.upsert', async (contacts) => {
         // Ensure we have the database session ID
         if (!dbSessionId) {
-            const session = await prisma.session.findUnique({ where: { sessionId }, select: { id: true } });
-            if (!session) return;
-            dbSessionId = session.id;
+            try {
+                const session = await prisma.session.findUnique({ where: { sessionId }, select: { id: true } });
+                if (!session) return;
+                dbSessionId = session.id;
+            } catch (error) {
+                logger.error("Store", `Failed to resolve session ${sessionId}`, error);
+                return;
+            }
         }
 
         for (const c of contacts) {
@@ -220,15 +242,17 @@ export const bindSessionStore = (sock: WASocket, sessionId: string, io: Server |
                     continue;
                 }
 
-                const statusMap: Record<number, MessageStatus> = {
-                    0: 'PENDING',
-                    1: 'SENT',
-                    2: 'DELIVERED',
-                    3: 'READ',
-                    4: 'READ', // Played
-                };
+                // Baileys 7.2 emits messages.update without a status for
+                // poll votes, stars, media retries, etc. Those are not
+                // delivery receipts and must not reset the stored status.
+                const status = mapBaileysMessageStatus(update.update?.status);
+                if (!status) continue;
 
-                const status = statusMap[update.update?.status || 0] || 'PENDING';
+                const existing = await prisma.message.findFirst({
+                    where: { sessionId: dbSessionId, keyId },
+                    select: { status: true },
+                });
+                if (existing && !canAdvanceMessageStatus(existing.status, status)) continue;
 
                 await prisma.message.updateMany({
                     where: { sessionId: dbSessionId, keyId },

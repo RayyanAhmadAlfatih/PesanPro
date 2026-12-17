@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import makeWASocket, {
     DisconnectReason,
-    fetchLatestBaileysVersion,
     makeCacheableSignalKeyStore,
     WASocket,
     ConnectionState,
@@ -83,10 +82,14 @@ export class WhatsAppInstance {
         const botConfig = sessionData.botConfig;
 
         const { state, saveCreds } = await createPrismaAuthState(this.sessionId);
-        const { version } = await fetchLatestBaileysVersion();
 
+        // Deliberately no fetchLatestBaileysVersion(): it reads Baileys'
+        // master branch at runtime with no timeout, so every session start
+        // depended on GitHub being reachable and could pair this pinned
+        // library with an untested WhatsApp protocol version. Omitting
+        // `version` uses the protocol version bundled and tested with the
+        // exact Baileys release in package.json.
         const socket = makeWASocket({
-            version,
             logger: pino({ level: process.env.BAILEYS_LOG_LEVEL || "error" }),
             printQRInTerminal: false,
             auth: {
@@ -120,7 +123,14 @@ export class WhatsAppInstance {
         // Bind Contact Sync
         bindContactSync(socket, this.sessionId);
 
-        socket.ev.on("creds.update", saveCreds);
+        // saveCreds now surfaces database failures instead of swallowing
+        // them; an event handler must log that failure rather than turn it
+        // into an unhandled rejection that can take down every tenant.
+        socket.ev.on("creds.update", () => {
+            void saveCreds().catch((error) => {
+                logger.error("Instance", `Failed to persist WhatsApp credentials for session ${this.sessionId}`, error);
+            });
+        });
 
         // Any frame arriving from WhatsApp proves the socket is still live. The
         // health check reports this age when it has to reconnect a silent session.
@@ -244,7 +254,24 @@ export class WhatsAppInstance {
                         `Session ${this.sessionId} disconnected. Reconnecting (${this.reconnectCount}/${MAX_RECONNECT_ATTEMPTS})...`
                     );
                     setTimeout(() => {
-                        if (!this.isStopped) this.init();
+                        if (this.isStopped) return;
+                        // Auth-state reads now surface database failures.
+                        // A failed reconnect must mark the session FAILED
+                        // (so manager reconciliation retries it with
+                        // backoff), never escape as an unhandled rejection
+                        // that can terminate every tenant's process.
+                        void this.init().catch(async (error) => {
+                            logger.error("Instance", `Session ${this.sessionId} reconnect failed`, error);
+                            try { this.socket?.end(undefined); } catch { /* already closed */ }
+                            this.socket = null;
+                            this.status = "FAILED";
+                            this.emitConnectionUpdate("FAILED");
+                            await prisma.session.update({
+                                where: { sessionId: this.sessionId },
+                                data: { status: "FAILED", qr: null },
+                            }).catch(() => undefined);
+                            this.onRemovedFromManager?.();
+                        });
                     }, 3000);
                 } else {
                     // Max retries exceeded — auto-stop
