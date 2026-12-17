@@ -15,6 +15,7 @@ import {
   Send,
   Smartphone,
   Trophy,
+  Clock,
   Users,
   Wallet,
   Webhook,
@@ -23,7 +24,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ErrorScreen, LoadingScreen } from "@/components/dashboard/superadmin/shared";
 import { formatRupiah } from "@/lib/promo-pricing";
-import { anonymizeLeaderboard, formatCount, type ShowcaseStats } from "@/lib/showcase";
+import {
+  anonymizeActiveUsers,
+  anonymizeLeaderboard,
+  formatCount,
+  formatHourJakarta,
+  type ShowcaseStats,
+} from "@/lib/showcase";
 
 type ShowcaseData = ShowcaseStats & { caption: string; generatedAt: string };
 
@@ -95,6 +102,8 @@ export default function SuperadminPamerPage() {
   if (!data || failed) return <ErrorScreen onRetry={() => void load()} />;
 
   const leaderboard = anonymizeLeaderboard(data.leaderboard, hideNames);
+  const activeUsersToday = anonymizeActiveUsers(data.activeUsersToday, hideNames);
+  const maxHourly = Math.max(1, ...data.hourlyActivity7Days.map((entry) => entry.total));
   const maxSent = Math.max(1, ...leaderboard.map((entry) => entry.messagesSent));
 
   return (
@@ -129,6 +138,109 @@ export default function SuperadminPamerPage() {
           </Button>
         </div>
       </div>
+
+      <section aria-label="Aktivitas hari ini" className="space-y-4">
+        <div>
+          <h2 className="text-xl font-bold tracking-tight">Aktivitas hari ini</h2>
+          <p className="text-sm text-[var(--pp-muted)]">
+            Sejak tengah malam WIB. Kelihatan ada yang lagi pakai atau tidak.
+          </p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <BigStat
+            label="Pesan keluar hari ini"
+            value={formatCount(data.messagesSentToday)}
+            icon={<Send className="h-5 w-5" />}
+          />
+          <BigStat
+            label="Pesan masuk hari ini"
+            value={formatCount(data.messagesReceivedToday)}
+            icon={<MessagesSquare className="h-5 w-5" />}
+          />
+          <BigStat
+            label="Pengguna aktif hari ini"
+            value={formatCount(data.activeUserCountToday)}
+            note="Yang kirim atau terima pesan hari ini"
+            icon={<Users className="h-5 w-5" />}
+          />
+        </div>
+        <Card>
+          <CardHeader>
+            <CardTitle>Siapa yang aktif hari ini</CardTitle>
+            <CardDescription>
+              {hideNames
+                ? "Nama disembunyikan, aman buat screenshot."
+                : "Nama asli tenant. Hati-hati sebelum screenshot."}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {activeUsersToday.length === 0 ? (
+              <p className="rounded-lg border border-dashed border-[var(--pp-line)] p-4 text-center text-sm text-[var(--pp-muted)]">
+                Belum ada yang kirim atau terima pesan hari ini.
+              </p>
+            ) : (
+              <ol className="space-y-2">
+                {activeUsersToday.map((entry, index) => (
+                  <li
+                    key={`${entry.name}-${index}`}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--pp-line)] px-4 py-3 text-sm"
+                  >
+                    <span className="font-semibold">
+                      {index + 1}. {entry.name}
+                    </span>
+                    <span className="tabular-nums text-[var(--pp-muted)]">
+                      keluar {formatCount(entry.messagesSentToday)} · masuk{" "}
+                      {formatCount(entry.messagesReceivedToday)}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </CardContent>
+        </Card>
+      </section>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Clock className="h-5 w-5" />
+            Jam sepi 7 hari terakhir
+          </CardTitle>
+          <CardDescription>
+            Pesan keluar+masuk per jam WIB. Batang kuning = 3 jam paling sepi, waktu deploy
+            paling aman.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div
+            className="flex h-40 items-end gap-1"
+            role="img"
+            aria-label={`Grafik pesan per jam 7 hari terakhir. ${data.deployRecommendation}`}
+          >
+            {data.hourlyActivity7Days.map((entry) => {
+              const quiet = data.quietestHours.includes(entry.hour);
+              return (
+                <div
+                  key={entry.hour}
+                  className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1"
+                  title={`${formatHourJakarta(entry.hour)} WIB: keluar ${formatCount(entry.messagesSent)}, masuk ${formatCount(entry.messagesReceived)}`}
+                >
+                  <div
+                    className={`w-full rounded-t ${quiet ? "bg-[var(--pp-highlight)]" : "bg-[var(--pp-ink)]"}`}
+                    style={{ height: `${Math.max(2, (entry.total / maxHourly) * 120)}px` }}
+                  />
+                  <span className="text-[10px] tabular-nums text-[var(--pp-muted)]">
+                    {entry.hour % 3 === 0 ? entry.hour : ""}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+          <p className="rounded-lg border border-[var(--pp-line)] bg-[var(--pp-paper)] p-4 text-sm font-semibold">
+            {data.deployRecommendation}
+          </p>
+        </CardContent>
+      </Card>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <BigStat

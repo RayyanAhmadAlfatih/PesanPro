@@ -1,7 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { Prisma } from "@prisma/client";
 import { getAuthenticatedUser, isAdmin } from "@/lib/api-auth";
 import { prisma } from "@/lib/prisma";
-import { buildShowcaseCaption, startOfMonthJakarta, type ShowcaseStats } from "@/lib/showcase";
+import {
+  aggregateHourlyActivity,
+  buildDeployRecommendation,
+  buildShowcaseCaption,
+  mergeTodayActivity,
+  quietestHours,
+  startOfDayJakarta,
+  startOfMonthJakarta,
+  type ShowcaseStats,
+} from "@/lib/showcase";
 
 /**
  * Agregat "Pamer" SuperAdmin untuk screenshot medsos. Hanya angka nyata
@@ -16,6 +26,14 @@ export async function GET(request: NextRequest) {
 
   const now = new Date();
   const monthStart = startOfMonthJakarta(now);
+  const todayStart = startOfDayJakarta(now);
+  // 7 hari terakhir termasuk hari ini, mulai tengah malam Jakarta 6 hari lalu.
+  const sevenDaysStart = new Date(todayStart.getTime() - 6 * 24 * 60 * 60 * 1000);
+  // Pesan keluar hari ini: sentAt bila ada, selain itu createdAt.
+  const sentTodayWhere: Prisma.MessageJobWhereInput = {
+    status: { in: ["SENT", "DELIVERED", "READ"] },
+    OR: [{ sentAt: { gte: todayStart } }, { sentAt: null, createdAt: { gte: todayStart } }],
+  };
   const sentStatuses = ["SENT", "DELIVERED", "READ"] as const;
 
   const [
@@ -32,6 +50,12 @@ export async function GET(request: NextRequest) {
     autoRepliesTriggered,
     webhooksDelivered,
     leaderboardRows,
+    messagesSentToday,
+    messagesReceivedToday,
+    sentTodayByTenant,
+    receivedTodayBySession,
+    sentTimestamps7Days,
+    receivedTimestamps7Days,
   ] = await Promise.all([
     prisma.paymentVerification.aggregate({
       where: { status: "APPROVED" },
@@ -74,15 +98,70 @@ export async function GET(request: NextRequest) {
       orderBy: { _count: { tenantId: "desc" } },
       take: 5,
     }),
+    prisma.messageJob.count({ where: sentTodayWhere }),
+    prisma.message.count({ where: { fromMe: false, timestamp: { gte: todayStart } } }),
+    prisma.messageJob.groupBy({
+      by: ["tenantId"],
+      where: sentTodayWhere,
+      _count: { _all: true },
+      orderBy: { _count: { tenantId: "desc" } },
+    }),
+    prisma.message.groupBy({
+      by: ["sessionId"],
+      where: { fromMe: false, timestamp: { gte: todayStart } },
+      _count: { _all: true },
+      orderBy: { _count: { sessionId: "desc" } },
+    }),
+    prisma.messageJob.findMany({
+      where: {
+        status: { in: [...sentStatuses] },
+        OR: [{ sentAt: { gte: sevenDaysStart } }, { sentAt: null, createdAt: { gte: sevenDaysStart } }],
+      },
+      select: { sentAt: true, createdAt: true },
+    }),
+    prisma.message.findMany({
+      where: { fromMe: false, timestamp: { gte: sevenDaysStart } },
+      select: { timestamp: true },
+    }),
   ]);
 
-  const tenantNames = leaderboardRows.length
+  // Pesan masuk tidak punya tenantId; pemiliknya lewat Session.userId.
+  const sessionOwners = receivedTodayBySession.length
+    ? await prisma.session.findMany({
+        where: { id: { in: receivedTodayBySession.map((row) => row.sessionId) } },
+        select: { id: true, userId: true },
+      })
+    : [];
+  const ownerBySession = new Map(sessionOwners.map((session) => [session.id, session.userId]));
+  const receivedTodayByTenant = new Map<string, number>();
+  for (const row of receivedTodayBySession) {
+    const tenantId = ownerBySession.get(row.sessionId);
+    if (!tenantId) continue;
+    receivedTodayByTenant.set(tenantId, (receivedTodayByTenant.get(tenantId) ?? 0) + row._count._all);
+  }
+  const activityToday = mergeTodayActivity(
+    sentTodayByTenant.map((row) => ({ tenantId: row.tenantId, count: row._count._all })),
+    [...receivedTodayByTenant].map(([tenantId, count]) => ({ tenantId, count })),
+  );
+
+  const namedTenantIds = [
+    ...new Set([
+      ...leaderboardRows.map((row) => row.tenantId),
+      ...activityToday.slice(0, 20).map((row) => row.tenantId),
+    ]),
+  ];
+  const tenantNames = namedTenantIds.length
     ? await prisma.user.findMany({
-        where: { id: { in: leaderboardRows.map((row) => row.tenantId) } },
+        where: { id: { in: namedTenantIds } },
         select: { id: true, name: true },
       })
     : [];
   const nameById = new Map(tenantNames.map((user) => [user.id, user.name]));
+
+  const hourlyActivity7Days = aggregateHourlyActivity(
+    sentTimestamps7Days.map((row) => row.sentAt ?? row.createdAt),
+    receivedTimestamps7Days.map((row) => row.timestamp),
+  );
 
   const stats: ShowcaseStats = {
     revenueTotal: Number(revenueTotal._sum.amount ?? 0),
@@ -102,6 +181,17 @@ export async function GET(request: NextRequest) {
       name: nameById.get(row.tenantId)?.trim() || "Tenant",
       messagesSent: row._count._all,
     })),
+    messagesSentToday,
+    messagesReceivedToday,
+    activeUserCountToday: activityToday.length,
+    activeUsersToday: activityToday.slice(0, 20).map((row) => ({
+      name: nameById.get(row.tenantId)?.trim() || "Tenant",
+      messagesSentToday: row.messagesSentToday,
+      messagesReceivedToday: row.messagesReceivedToday,
+    })),
+    hourlyActivity7Days,
+    quietestHours: quietestHours(hourlyActivity7Days, 3),
+    deployRecommendation: buildDeployRecommendation(hourlyActivity7Days),
   };
 
   return NextResponse.json({
