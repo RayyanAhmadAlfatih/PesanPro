@@ -53,6 +53,7 @@ enum EntitlementFeature {
   API_REQUESTS_PER_MINUTE
   MEDIA_STORAGE_BYTES
   MEDIA_MAX_UPLOAD_BYTES
+  CATALOG_PRODUCTS
 }
 
 enum UsageOperation {
@@ -244,6 +245,9 @@ model User {
   createdPromos               Promo[]                     @relation("PromoCreator")
   promoRedemptions            PromoRedemption[]
   planPriceChanges            PlanPriceHistory[]          @relation("PlanPriceChanger")
+  catalogSettings             CatalogSettings?
+  catalogProducts             CatalogProduct[]
+  catalogOrders               CatalogOrder[]
 
   @@index([ownerId, role])
   @@index([status])
@@ -2006,4 +2010,81 @@ model TrialClaim {
   user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([userId])
+}
+
+// Katalog produk tenant. Foto hanya URL https milik pemilik usaha; PesanPro
+// tidak mengunggah atau menyimpan file katalog (model zero-media tetap utuh).
+model CatalogSettings {
+  id              String   @id @default(cuid())
+  tenantId        String   @unique
+  slug            String   @unique @db.VarChar(64)
+  shopName        String   @db.VarChar(120)
+  whatsappNumber  String?  @db.VarChar(20)
+  // Ongkir rata tahap 1. 0 berarti ongkir ditanyakan ke admin lewat WA.
+  flatShippingFee Int      @default(0)
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  tenant User @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+}
+
+model CatalogProduct {
+  id          String   @id @default(cuid())
+  tenantId    String
+  name        String   @db.VarChar(160)
+  description String?  @db.VarChar(500)
+  price       Int
+  // Stok yang masih tersedia untuk dipesan. Stok order yang ditahan sudah
+  // dikurangkan dari angka ini saat order dibuat, jadi tidak dobel terjual.
+  stock       Int      @default(0)
+  imageUrl    String?  @db.VarChar(2048)
+  isHidden    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant User           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  orders CatalogOrder[]
+
+  @@index([tenantId, isHidden, createdAt])
+}
+
+enum CatalogOrderStatus {
+  PENDING_PAYMENT
+  CONFIRMED
+  CANCELLED
+  EXPIRED
+}
+
+model CatalogOrder {
+  id             String             @id @default(cuid())
+  tenantId       String
+  productId      String?
+  code           String             @unique @db.VarChar(24)
+  // Snapshot nama dan harga saat order dibuat. Harga selalu dari database,
+  // bukan kiriman pelanggan, dan tidak berubah kalau produk diedit sesudahnya.
+  productName    String             @db.VarChar(160)
+  unitPrice      Int
+  quantity       Int
+  shippingFee    Int                @default(0)
+  total          Int
+  customerName   String             @db.VarChar(120)
+  customerPhone  String?            @db.VarChar(20)
+  address        String?            @db.VarChar(500)
+  note           String?            @db.VarChar(500)
+  status         CatalogOrderStatus @default(PENDING_PAYMENT)
+  idempotencyKey String             @db.VarChar(80)
+  expiresAt      DateTime
+  confirmedAt    DateTime?
+  cancelledAt    DateTime?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  tenant  User            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  product CatalogProduct? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, status, createdAt])
+  @@index([status, expiresAt])
+  @@index([productId, status])
 }

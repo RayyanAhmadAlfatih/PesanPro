@@ -1,0 +1,294 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Role } from "@prisma/client";
+
+const mocks = vi.hoisted(() => ({
+  resolveTenantId: vi.fn(),
+  requireEntitlement: vi.fn(),
+  settingsFindUnique: vi.fn(),
+  productFindMany: vi.fn(),
+  productFindFirst: vi.fn(),
+  productCount: vi.fn(),
+  productCreate: vi.fn(),
+  productUpdateMany: vi.fn(),
+  productDeleteMany: vi.fn(),
+  orderFindMany: vi.fn(),
+  orderFindFirst: vi.fn(),
+  orderFindUnique: vi.fn(),
+  orderCreate: vi.fn(),
+  orderUpdateMany: vi.fn(),
+  orderGroupBy: vi.fn(),
+  userFindUnique: vi.fn(),
+  transaction: vi.fn(),
+}));
+
+vi.mock("./billing", () => ({
+  resolveTenantId: mocks.resolveTenantId,
+  requireEntitlement: mocks.requireEntitlement,
+}));
+vi.mock("./prisma", () => ({
+  prisma: {
+    catalogSettings: { findUnique: mocks.settingsFindUnique },
+    catalogProduct: {
+      findMany: mocks.productFindMany,
+      findFirst: mocks.productFindFirst,
+      count: mocks.productCount,
+      create: mocks.productCreate,
+      updateMany: mocks.productUpdateMany,
+      deleteMany: mocks.productDeleteMany,
+    },
+    catalogOrder: {
+      findMany: mocks.orderFindMany,
+      findFirst: mocks.orderFindFirst,
+      findUnique: mocks.orderFindUnique,
+      create: mocks.orderCreate,
+      updateMany: mocks.orderUpdateMany,
+      groupBy: mocks.orderGroupBy,
+    },
+    user: { findUnique: mocks.userFindUnique },
+    $transaction: mocks.transaction,
+  },
+}));
+
+import {
+  buildCatalogOrderWhatsappText,
+  cancelCatalogOrder,
+  catalogProductInputSchema,
+  catalogSlugSchema,
+  confirmCatalogOrder,
+  createCatalogProduct,
+  createPublicCatalogOrder,
+  deleteCatalogProduct,
+  expireCatalogOrders,
+  getPublicCatalog,
+  slugifyShopName,
+  updateCatalogProduct,
+} from "./catalog";
+
+const actor = { id: "user-1", role: "USER" as Role };
+const now = new Date("2026-12-18T10:00:00.000Z");
+
+function tx() {
+  return {
+    catalogProduct: {
+      count: mocks.productCount,
+      create: mocks.productCreate,
+      findFirst: mocks.productFindFirst,
+      updateMany: mocks.productUpdateMany,
+    },
+    catalogOrder: {
+      findFirst: mocks.orderFindFirst,
+      findUnique: mocks.orderFindUnique,
+      create: mocks.orderCreate,
+      updateMany: mocks.orderUpdateMany,
+    },
+  };
+}
+
+const settings = {
+  id: "settings-1",
+  tenantId: "tenant-1",
+  slug: "gilbywangi",
+  shopName: "Gilbywangi",
+  whatsappNumber: "6281234567890",
+  flatShippingFee: 10000,
+  isActive: true,
+  createdAt: now,
+  updatedAt: now,
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.resolveTenantId.mockResolvedValue("tenant-1");
+  mocks.requireEntitlement.mockResolvedValue({ feature: "CATALOG_PRODUCTS", enabled: true, limit: BigInt(20), source: "PLAN" });
+  mocks.transaction.mockImplementation(async (operation: (client: unknown) => unknown) => operation(tx()));
+  mocks.orderFindMany.mockResolvedValue([]);
+  mocks.settingsFindUnique.mockResolvedValue(settings);
+  mocks.orderFindUnique.mockResolvedValue(null);
+});
+
+describe("slug dan validasi", () => {
+  it("membuat slug dari nama usaha", () => {
+    expect(slugifyShopName("Gilbywangi Parfum Laundry!")).toBe("gilbywangi-parfum-laundry");
+    expect(slugifyShopName("Toko Café Sari")).toBe("toko-cafe-sari");
+    expect(slugifyShopName("Dashboard")).toBe("dashboard-usaha");
+  });
+
+  it("menolak slug cadangan dan format salah", () => {
+    expect(catalogSlugSchema.safeParse("dashboard").success).toBe(false);
+    expect(catalogSlugSchema.safeParse("Toko Saya").success).toBe(false);
+    expect(catalogSlugSchema.safeParse("toko-saya").success).toBe(true);
+  });
+
+  it("foto hanya boleh URL https tanpa kredensial", () => {
+    const base = { name: "Parfum", price: 10000, stock: 1 };
+    expect(catalogProductInputSchema.safeParse({ ...base, imageUrl: "https://contoh.id/foto.jpg" }).success).toBe(true);
+    expect(catalogProductInputSchema.safeParse({ ...base, imageUrl: "http://contoh.id/foto.jpg" }).success).toBe(false);
+    expect(catalogProductInputSchema.safeParse({ ...base, imageUrl: "https://user:pass@contoh.id/foto.jpg" }).success).toBe(false);
+    expect(catalogProductInputSchema.safeParse({ ...base, stock: -1 }).success).toBe(false);
+    expect(catalogProductInputSchema.safeParse({ ...base, price: -5 }).success).toBe(false);
+  });
+});
+
+describe("produk dashboard", () => {
+  it("menolak tambah produk saat batas paket tercapai", async () => {
+    mocks.productCount.mockResolvedValue(20);
+    await expect(createCatalogProduct(actor, { name: "Parfum", price: 10000, stock: 1 }))
+      .rejects.toMatchObject({ code: "CATALOG_PRODUCT_LIMIT_REACHED", status: 409 });
+    expect(mocks.productCreate).not.toHaveBeenCalled();
+  });
+
+  it("edit dan hapus produk tenant lain tidak ketemu", async () => {
+    mocks.productUpdateMany.mockResolvedValue({ count: 0 });
+    await expect(updateCatalogProduct(actor, "produk-tenant-lain", { name: "X", price: 1, stock: 1 }))
+      .rejects.toMatchObject({ code: "CATALOG_PRODUCT_NOT_FOUND", status: 404 });
+    expect(mocks.productUpdateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: "produk-tenant-lain", tenantId: "tenant-1" },
+    }));
+
+    mocks.productDeleteMany.mockResolvedValue({ count: 0 });
+    await expect(deleteCatalogProduct(actor, "produk-tenant-lain"))
+      .rejects.toMatchObject({ code: "CATALOG_PRODUCT_NOT_FOUND", status: 404 });
+    expect(mocks.productDeleteMany).toHaveBeenCalledWith({ where: { id: "produk-tenant-lain", tenantId: "tenant-1" } });
+  });
+});
+
+describe("order publik", () => {
+  const input = {
+    productId: "product-1",
+    quantity: 2,
+    customerName: "Budi",
+    address: "Purworejo",
+    idempotencyKey: "order-key-123",
+    // Kiriman pelanggan yang mencoba memanipulasi harga harus diabaikan.
+    price: 1,
+    total: 1,
+  };
+
+  it("harga dari database dan stok dikurangkan atomik hanya kalau cukup", async () => {
+    mocks.productFindFirst.mockResolvedValue({ id: "product-1", name: "Parfum 1 liter", price: 50000 });
+    mocks.productUpdateMany.mockResolvedValue({ count: 1 });
+    mocks.orderCreate.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({
+      id: "order-1", ...data, status: "PENDING_PAYMENT", confirmedAt: null, cancelledAt: null,
+      createdAt: now, updatedAt: now,
+    }));
+
+    const result = await createPublicCatalogOrder("gilbywangi", input);
+
+    expect(mocks.productUpdateMany).toHaveBeenCalledWith({
+      where: { id: "product-1", tenantId: "tenant-1", isHidden: false, stock: { gte: 2 } },
+      data: { stock: { decrement: 2 } },
+    });
+    expect(result.order.unitPrice).toBe(50000);
+    expect(result.order.total).toBe(110000);
+    expect(result.whatsappUrl).toContain("https://wa.me/6281234567890?text=");
+    expect(decodeURIComponent(result.whatsappUrl)).toContain("Kode order: PP-");
+  });
+
+  it("stok tidak cukup: order tidak dibuat", async () => {
+    mocks.productFindFirst.mockResolvedValue({ id: "product-1", name: "Parfum 1 liter", price: 50000 });
+    mocks.productUpdateMany.mockResolvedValue({ count: 0 });
+
+    await expect(createPublicCatalogOrder("gilbywangi", input))
+      .rejects.toMatchObject({ code: "CATALOG_STOCK_NOT_ENOUGH", status: 409 });
+    expect(mocks.orderCreate).not.toHaveBeenCalled();
+  });
+
+  it("klik ganda dengan kunci sama mengembalikan order yang sama tanpa menahan stok lagi", async () => {
+    mocks.orderFindUnique.mockResolvedValue({
+      id: "order-1", tenantId: "tenant-1", productId: "product-1", code: "PP-ABCD1234",
+      productName: "Parfum 1 liter", unitPrice: 50000, quantity: 2, shippingFee: 10000,
+      total: 110000, customerName: "Budi", customerPhone: null, address: "Purworejo",
+      note: null, status: "PENDING_PAYMENT", idempotencyKey: "order-key-123",
+      expiresAt: new Date(now.getTime() + 1000), confirmedAt: null, cancelledAt: null,
+      createdAt: now, updatedAt: now,
+    });
+
+    const result = await createPublicCatalogOrder("gilbywangi", input);
+
+    expect(result.duplicate).toBe(true);
+    expect(result.order.code).toBe("PP-ABCD1234");
+    expect(mocks.productUpdateMany).not.toHaveBeenCalled();
+    expect(mocks.orderCreate).not.toHaveBeenCalled();
+  });
+
+  it("katalog publik berhenti saat langganan pemilik mati", async () => {
+    mocks.requireEntitlement.mockRejectedValue(new Error("subscription expired"));
+    await expect(getPublicCatalog("gilbywangi")).resolves.toBeNull();
+    await expect(createPublicCatalogOrder("gilbywangi", input))
+      .rejects.toMatchObject({ code: "CATALOG_NOT_FOUND", status: 404 });
+    expect(mocks.productUpdateMany).not.toHaveBeenCalled();
+  });
+
+  it("produk tenant lain atau tersembunyi tidak bisa dipesan", async () => {
+    mocks.productFindFirst.mockResolvedValue(null);
+    await expect(createPublicCatalogOrder("gilbywangi", input))
+      .rejects.toMatchObject({ code: "CATALOG_PRODUCT_NOT_FOUND", status: 404 });
+    expect(mocks.productFindFirst).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: "product-1", tenantId: "tenant-1", isHidden: false },
+    }));
+  });
+});
+
+describe("konfirmasi, batal, kedaluwarsa", () => {
+  it("konfirmasi tidak menyentuh stok lagi", async () => {
+    mocks.orderUpdateMany.mockResolvedValue({ count: 1 });
+    mocks.orderFindFirst.mockResolvedValue({
+      id: "order-1", code: "PP-1", productId: "product-1", productName: "Parfum",
+      unitPrice: 50000, quantity: 1, shippingFee: 0, total: 50000, customerName: "Budi",
+      customerPhone: null, address: null, note: null, status: "CONFIRMED",
+      expiresAt: now, confirmedAt: now, cancelledAt: null, createdAt: now, updatedAt: now,
+      tenantId: "tenant-1", idempotencyKey: "k",
+    });
+
+    const order = await confirmCatalogOrder(actor, "order-1");
+
+    expect(order.status).toBe("CONFIRMED");
+    expect(mocks.orderUpdateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ id: "order-1", tenantId: "tenant-1", status: "PENDING_PAYMENT" }),
+    }));
+    expect(mocks.productUpdateMany).not.toHaveBeenCalled();
+  });
+
+  it("batal manual mengembalikan stok satu kali", async () => {
+    mocks.orderFindFirst.mockResolvedValue({ id: "order-1", productId: "product-1", quantity: 3, status: "PENDING_PAYMENT" });
+    mocks.orderUpdateMany.mockResolvedValue({ count: 1 });
+    mocks.orderFindUnique.mockResolvedValue({
+      id: "order-1", code: "PP-1", productId: "product-1", productName: "Parfum",
+      unitPrice: 50000, quantity: 3, shippingFee: 0, total: 150000, customerName: "Budi",
+      customerPhone: null, address: null, note: null, status: "CANCELLED",
+      expiresAt: now, confirmedAt: null, cancelledAt: now, createdAt: now, updatedAt: now,
+      tenantId: "tenant-1", idempotencyKey: "k",
+    });
+    mocks.productUpdateMany.mockResolvedValue({ count: 1 });
+
+    await cancelCatalogOrder(actor, "order-1");
+
+    expect(mocks.productUpdateMany).toHaveBeenCalledWith({
+      where: { id: "product-1", tenantId: "tenant-1" },
+      data: { stock: { increment: 3 } },
+    });
+  });
+
+  it("kedaluwarsa mengembalikan stok, dan jalan kedua tidak mengembalikan lagi", async () => {
+    mocks.orderFindMany.mockResolvedValue([
+      { id: "order-1", tenantId: "tenant-1", productId: "product-1", quantity: 2 },
+    ]);
+    mocks.orderUpdateMany.mockResolvedValueOnce({ count: 1 }).mockResolvedValueOnce({ count: 0 });
+    mocks.productUpdateMany.mockResolvedValue({ count: 1 });
+
+    await expect(expireCatalogOrders(now)).resolves.toBe(1);
+    await expect(expireCatalogOrders(now)).resolves.toBe(0);
+    expect(mocks.productUpdateMany).toHaveBeenCalledTimes(1);
+  });
+
+  it("teks WA memuat kode order dan total", () => {
+    const text = buildCatalogOrderWhatsappText({
+      shopName: "Gilbywangi", code: "PP-ABCD1234", productName: "Parfum 1 liter",
+      quantity: 2, unitPrice: 50000, shippingFee: 0, total: 100000,
+      customerName: "Budi", address: "Purworejo",
+    });
+    expect(text).toContain("Kode order: PP-ABCD1234");
+    expect(text).toContain("Total sebelum ongkir: Rp100.000");
+    expect(text).toContain("ditahan 3 jam");
+  });
+});

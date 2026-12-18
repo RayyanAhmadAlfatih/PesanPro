@@ -263,6 +263,18 @@ app.prepare().then(async () => {
   }, 60_000);
   trialSweep.unref?.();
 
+  // Order katalog yang lewat batas tahan stok (3 jam) dibatalkan dan stoknya
+  // kembali. Jalurnya compare-and-set per order, jadi aman diulang.
+  const catalogOrderSweep = setInterval(() => {
+    void import("../lib/catalog")
+      .then(({ expireCatalogOrders }) => expireCatalogOrders())
+      .then((count) => {
+        if (count > 0) logger.info("Catalog", `Expired ${count} unpaid catalog order(s); stock returned`);
+      })
+      .catch((error) => logger.error("Catalog", "Catalog order expiry sweep failed", error));
+  }, 5 * 60_000);
+  catalogOrderSweep.unref?.();
+
   // Graceful shutdown (Gate 0)
   let memoryWatchdog: MemoryWatchdog | null = null;
   const shutdown = async (signal: string) => {
@@ -274,6 +286,7 @@ app.prepare().then(async () => {
       clearInterval(dailyMaintenance);
       clearInterval(subscriptionReminders);
       clearInterval(trialSweep);
+      clearInterval(catalogOrderSweep);
       await emailWorker?.stop();
       await webhookWorker?.stop();
       await autoReplyWorker?.stop();

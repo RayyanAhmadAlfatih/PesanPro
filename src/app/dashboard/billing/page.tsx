@@ -122,6 +122,7 @@ const FEATURE_LABELS: Record<string, string> = {
   AUTOREPLY_RULES: "Balasan otomatis",
   WEBHOOKS: "Webhook, notifikasi ke sistem lain",
   API_REQUESTS_PER_MINUTE: "Permintaan API per menit",
+  CATALOG_PRODUCTS: "Produk katalog",
 };
 
 const USAGE_ROWS = [

@@ -68,6 +68,7 @@ const GRACE_RESTRICTED_FEATURES = new Set<EntitlementFeature>([
   "WEBHOOKS",
   "MEDIA_STORAGE_BYTES",
   "MEDIA_MAX_UPLOAD_BYTES",
+  "CATALOG_PRODUCTS",
 ]);
 
 async function getTenant(client: BillingClient, userId: string) {

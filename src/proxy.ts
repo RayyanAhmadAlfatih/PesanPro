@@ -84,6 +84,14 @@ export async function proxy(request: NextRequest) {
             return NextResponse.next();
         }
 
+        // Order dari halaman katalog publik (/k/<slug>) dibuat pelanggan tanpa
+        // akun. Route-nya sendiri yang membatasi per IP dan per katalog,
+        // memvalidasi input, dan menahan stok secara atomik. Bypass sempit:
+        // hanya POST order katalog.
+        if (request.method === "POST" && /^\/api\/public\/catalog\/[a-z0-9-]+\/orders$/.test(pathname)) {
+            return NextResponse.next();
+        }
+
         // Skip auth endpoints
         if (pathname.startsWith("/api/auth") || pathname.startsWith("/api/test")) {
             return NextResponse.next();

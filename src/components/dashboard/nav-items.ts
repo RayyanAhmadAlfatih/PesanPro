@@ -10,6 +10,7 @@ import {
     Megaphone,
     MessageCircleReply,
     Plug,
+    ShoppingBag,
     QrCode,
     Settings,
     Users,
@@ -52,6 +53,7 @@ export const navGroups: NavGroup[] = [
             { href: "/dashboard/scheduler", label: "Jadwal Kirim", icon: CalendarClock },
             { href: "/dashboard/message-queue", label: "Antrian Pesan", icon: ListRestart },
             { href: "/dashboard/integrations", label: "Integrasi", icon: Plug },
+            { href: "/dashboard/catalog", label: "Katalog", icon: ShoppingBag },
         ],
     },
     {

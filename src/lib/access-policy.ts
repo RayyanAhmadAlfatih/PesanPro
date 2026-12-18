@@ -19,6 +19,7 @@ const TENANT_DASHBOARD_PREFIXES = [
   "/dashboard/autoreply",
   "/dashboard/scheduler",
   "/dashboard/integrations",
+  "/dashboard/catalog",
   "/dashboard/billing",
   "/dashboard/inbox",
   "/dashboard/security",

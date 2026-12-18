@@ -40,6 +40,7 @@ const NUMERIC_LIMITS: Array<{ feature: string; label: string; unitMs?: boolean }
   { feature: "WEBHOOKS", label: "Webhook" },
   { feature: "API_REQUESTS_PER_MINUTE", label: "Permintaan API per menit" },
   { feature: "API_REQUESTS_MONTHLY", label: "Permintaan API per bulan" },
+  { feature: "CATALOG_PRODUCTS", label: "Produk katalog" },
 ];
 
 const SWITCH_LIMITS = [
