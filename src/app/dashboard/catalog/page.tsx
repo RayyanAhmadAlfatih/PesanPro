@@ -119,7 +119,7 @@ export default function CatalogPage() {
   const catalogUrl = typeof window === "undefined" ? `/k/${settings.slug}` : `${window.location.origin}/k/${settings.slug}`;
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-5 p-4 sm:p-6">
+    <div className="mx-auto w-full min-w-0 max-w-5xl space-y-5 overflow-x-clip">
       <header>
         <h1 className="font-[family-name:var(--font-display)] text-2xl font-extrabold tracking-tight">Katalog</h1>
         <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
@@ -128,7 +128,7 @@ export default function CatalogPage() {
         </p>
       </header>
 
-      <Card>
+      <Card className="min-w-0 overflow-hidden">
         <CardHeader><CardTitle className="text-base">Pengaturan katalog</CardTitle></CardHeader>
         <CardContent className="space-y-4">
           <div className="flex flex-wrap items-center gap-2 rounded-md border border-[var(--pp-line)] bg-[var(--pp-paper)] p-3">
@@ -189,7 +189,7 @@ export default function CatalogPage() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="min-w-0 overflow-hidden">
         <CardHeader>
           <CardTitle className="text-base">
             Produk {limit === null ? `(${products.length})` : `(${products.length} dari ${limit})`}
@@ -310,7 +310,7 @@ export default function CatalogPage() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="min-w-0 overflow-hidden">
         <CardHeader><CardTitle className="text-base">Order katalog</CardTitle></CardHeader>
         <CardContent>
           {orders.length === 0 ? (
