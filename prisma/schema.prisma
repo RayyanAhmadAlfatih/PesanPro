@@ -248,6 +248,8 @@ model User {
   catalogSettings             CatalogSettings?
   catalogProducts             CatalogProduct[]
   catalogOrders               CatalogOrder[]
+  followUpSettings            FollowUpSettings?
+  followUpJobs                FollowUpJob[]
 
   @@index([ownerId, role])
   @@index([status])
@@ -836,6 +838,7 @@ model Session {
   fallbackCampaignVersions CampaignVersion[]     @relation("CampaignFallbackSession")
   autoReplyTriggerLogs     AutoReplyTriggerLog[]
   autoReplyCooldowns       AutoReplyCooldown[]
+  followUpJobs             FollowUpJob[]
 }
 
 model PasswordResetToken {
@@ -2082,9 +2085,76 @@ model CatalogOrder {
 
   tenant  User            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   product CatalogProduct? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  followUpJobs FollowUpJob[]
 
   @@unique([tenantId, idempotencyKey])
   @@index([tenantId, status, createdAt])
   @@index([status, expiresAt])
   @@index([productId, status])
+}
+
+// Follow-up otomatis v1 (18 Des 2026). Bawaan MATI, pemilik menyalakan
+// sendiri per pemicu. Tidak menyimpan isi chat pelanggan; hanya waktu chat
+// masuk terakhir (anchorAt) dan pesan tulisan pemilik dari pengaturan.
+enum FollowUpTrigger {
+  SILENT_CUSTOMER
+  CATALOG_ORDER
+}
+
+enum FollowUpJobStatus {
+  PENDING
+  PROCESSING
+  SENT
+  CANCELLED
+  SKIPPED
+  FAILED
+}
+
+model FollowUpSettings {
+  id                        String   @id @default(cuid())
+  tenantId                  String   @unique
+  silentEnabled             Boolean  @default(false)
+  silentDelayHours          Int      @default(24)
+  silentMessage             String?  @db.Text
+  silentSecondEnabled       Boolean  @default(false)
+  silentSecondDelayDays     Int      @default(3)
+  silentSecondMessage       String?  @db.Text
+  orderEnabled              Boolean  @default(false)
+  orderReminderMinutesBefore Int     @default(60)
+  orderMessage              String?  @db.Text
+  createdAt                 DateTime @default(now())
+  updatedAt                 DateTime @updatedAt
+
+  tenant User @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+}
+
+model FollowUpJob {
+  id             String            @id @default(cuid())
+  tenantId       String
+  sessionId      String?
+  catalogOrderId String?
+  trigger        FollowUpTrigger
+  step           Int               @default(1)
+  recipientJid   String            @db.VarChar(80)
+  // Kunci anti-ganda: satu follow-up per pelanggan/order per langkah.
+  dedupeKey      String            @unique @db.VarChar(191)
+  status         FollowUpJobStatus @default(PENDING)
+  anchorAt       DateTime
+  dueAt          DateTime
+  messageJobId   String?           @db.VarChar(191)
+  reasonCode     String?           @db.VarChar(64)
+  attempts       Int               @default(0)
+  lockedBy       String?
+  leaseExpiresAt DateTime?
+  sentAt         DateTime?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  tenant       User          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  session      Session?      @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  catalogOrder CatalogOrder? @relation(fields: [catalogOrderId], references: [id], onDelete: SetNull)
+
+  @@index([status, dueAt])
+  @@index([tenantId, createdAt])
+  @@index([catalogOrderId])
 }

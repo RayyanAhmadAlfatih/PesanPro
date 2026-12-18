@@ -9,6 +9,7 @@ import {
     ListRestart,
     Megaphone,
     MessageCircleReply,
+    MessagesSquare,
     Plug,
     ShoppingBag,
     QrCode,
@@ -54,6 +55,7 @@ export const navGroups: NavGroup[] = [
             { href: "/dashboard/message-queue", label: "Antrian Pesan", icon: ListRestart },
             { href: "/dashboard/integrations", label: "Integrasi", icon: Plug },
             { href: "/dashboard/catalog", label: "Katalog", icon: ShoppingBag },
+            { href: "/dashboard/followup", label: "Follow-up", icon: MessagesSquare },
         ],
     },
     {

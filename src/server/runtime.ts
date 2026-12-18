@@ -275,6 +275,20 @@ app.prepare().then(async () => {
   }, 5 * 60_000);
   catalogOrderSweep.unref?.();
 
+  // Follow-up otomatis: buat job pemicu pelanggan diam + pengingat order
+  // katalog, lalu proses yang jatuh tempo. Bawaan mati per tenant.
+  const followUpSweep = setInterval(() => {
+    void import("../lib/followup")
+      .then(({ runFollowUpSweep }) => runFollowUpSweep())
+      .then((result) => {
+        if (result.created > 0 || result.processed > 0) {
+          logger.info("FollowUp", `Sweep created ${result.created}, processed ${result.processed}`);
+        }
+      })
+      .catch((error) => logger.error("FollowUp", "Follow-up sweep failed", error));
+  }, 5 * 60_000);
+  followUpSweep.unref?.();
+
   // Graceful shutdown (Gate 0)
   let memoryWatchdog: MemoryWatchdog | null = null;
   const shutdown = async (signal: string) => {
@@ -287,6 +301,7 @@ app.prepare().then(async () => {
       clearInterval(subscriptionReminders);
       clearInterval(trialSweep);
       clearInterval(catalogOrderSweep);
+      clearInterval(followUpSweep);
       await emailWorker?.stop();
       await webhookWorker?.stop();
       await autoReplyWorker?.stop();

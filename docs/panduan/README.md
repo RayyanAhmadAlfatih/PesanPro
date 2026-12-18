@@ -26,6 +26,7 @@ Baca berurutan:
 | 9 | [16 — Perangkat dan QR](16-perangkat-dan-qr.md) | Sambungkan WhatsApp, arti status, putus dan sambung lagi |
 | 10 | [17 — Keamanan akun](17-keamanan-akun.md) | Kata sandi, kunci rahasia, dan langkah kalau bocor |
 | 11 | [18 — Katalog](18-katalog.md) | Daftar produk dan harga, pelanggan pesan lewat WhatsApp, stok ditahan 3 jam |
+| 12 | [19 — Follow-up](19-followup.md) | Pesan lanjutan otomatis: pelanggan diam dan pengingat order belum dibayar |
 | Kapan pun ada masalah | [08 — Troubleshooting dan FAQ](08-troubleshooting-faq.md) | Perangkat putus, pesan gagal, kuota habis, OTP tidak datang |
 
 Punya toko online atau formulir? Langsung ke [07 — Integrasi tanpa kode](07-integrasi-tanpa-kode.md): plugin WordPress untuk Contact Form 7, WooCommerce, Elementor, dan konektor Google Forms.
