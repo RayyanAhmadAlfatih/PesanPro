@@ -59,6 +59,7 @@ vi.mock("./prisma", () => ({
   },
 }));
 
+import { Prisma } from "@prisma/client";
 import { QuotaExceededError } from "./usage";
 import { createBroadcast } from "./broadcast-service";
 
@@ -147,25 +148,24 @@ describe("createBroadcast message quota", () => {
   });
 
   it("rejects a 5000-recipient broadcast against a 3000 quota before creating a log", async () => {
-    mocks.consumeUsage.mockRejectedValueOnce(new QuotaExceededError("MESSAGES_MONTHLY", BigInt(3000)));
+    mocks.reserveUsage.mockRejectedValueOnce(new QuotaExceededError("MESSAGES_MONTHLY", BigInt(3000)));
 
     await expect(createBroadcast(actor, input(5000), key)).rejects.toMatchObject({
       name: "QuotaExceededError",
       feature: "MESSAGES_MONTHLY",
     });
 
-    expect(mocks.consumeUsage).toHaveBeenCalledWith({
+    expect(mocks.reserveUsage).toHaveBeenCalledWith({
       userId: "user-1",
       feature: "MESSAGES_MONTHLY",
       amount: BigInt(5000),
       idempotencyKey: `broadcast-messages:${key}`,
     });
     expect(mocks.broadcastCreate).not.toHaveBeenCalled();
-    expect(mocks.broadcastFindUnique).not.toHaveBeenCalled();
-    expect(mocks.reserveUsage).not.toHaveBeenCalled();
+    expect(mocks.commitReservedUsage).not.toHaveBeenCalled();
   });
 
-  it("reuses the same usage key on replay so the committed quota cannot double-charge", async () => {
+  it("returns existing broadcast on replay without reserving or charging quota again", async () => {
     const existing = storedBroadcast(2);
     mocks.broadcastFindUnique.mockResolvedValueOnce(null).mockResolvedValueOnce(existing);
 
@@ -174,12 +174,31 @@ describe("createBroadcast message quota", () => {
 
     expect(first.idempotent).toBe(false);
     expect(replay.idempotent).toBe(true);
-    expect(mocks.consumeUsage).toHaveBeenCalledTimes(2);
-    expect(mocks.consumeUsage.mock.calls.map(([call]) => call.idempotencyKey)).toEqual([
-      `broadcast-messages:${key}`,
-      `broadcast-messages:${key}`,
-    ]);
+    expect(mocks.reserveUsage).toHaveBeenCalledTimes(1);
+    // Create commits once; the replay settles again so a reservation whose
+    // commit previously failed cannot leak (usage layer makes it idempotent).
+    expect(mocks.commitReservedUsage).toHaveBeenCalledTimes(2);
+    expect(mocks.commitReservedUsage).toHaveBeenLastCalledWith({
+      userId: "user-1",
+      feature: "MESSAGES_MONTHLY",
+      idempotencyKey: `broadcast-messages:${key}`,
+      amount: BigInt(2),
+    });
     expect(mocks.broadcastCreate).toHaveBeenCalledTimes(1);
+  });
+
+  it("releases reserved quota when broadcast creation fails", async () => {
+    mocks.broadcastCreate.mockRejectedValueOnce(new Error("DB error"));
+
+    await expect(createBroadcast(actor, input(2), key)).rejects.toThrow("DB error");
+
+    expect(mocks.reserveUsage).toHaveBeenCalledTimes(1);
+    expect(mocks.commitReservedUsage).not.toHaveBeenCalled();
+    expect(mocks.releaseReservedUsage).toHaveBeenCalledWith({
+      userId: "user-1",
+      feature: "MESSAGES_MONTHLY",
+      idempotencyKey: `broadcast-messages:${key}`,
+    });
   });
 
   it("does not bill SKIPPED recipients", async () => {
@@ -187,9 +206,52 @@ describe("createBroadcast message quota", () => {
 
     await createBroadcast(actor, input(3), key);
 
-    expect(mocks.consumeUsage).toHaveBeenCalledWith(expect.objectContaining({ amount: BigInt(2) }));
+    expect(mocks.reserveUsage).toHaveBeenCalledWith(expect.objectContaining({ amount: BigInt(2) }));
+    expect(mocks.commitReservedUsage).toHaveBeenCalledTimes(1);
     expect(mocks.broadcastCreate).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({ total: 3, skipped: 1 }),
     }));
+  });
+  it("settles unsettled quota on replay after the post-create commit failed", async () => {
+    mocks.commitReservedUsage.mockRejectedValueOnce(new Error("commit failed"));
+    await expect(createBroadcast(actor, input(2), key)).rejects.toThrow("commit failed");
+
+    mocks.broadcastFindUnique.mockResolvedValue(storedBroadcast(2));
+    const replay = await createBroadcast(actor, input(2), key);
+
+    expect(replay.idempotent).toBe(true);
+    expect(mocks.reserveUsage).toHaveBeenCalledTimes(1);
+    expect(mocks.commitReservedUsage).toHaveBeenCalledTimes(2);
+    expect(mocks.releaseReservedUsage).not.toHaveBeenCalled();
+  });
+
+  it("does not release a shared reservation when its own create fails", async () => {
+    // Concurrent create with the same key holds the reservation; this
+    // attempt only shared it, so releasing would let the winner send free.
+    mocks.reserveUsage.mockResolvedValue({ idempotent: true });
+    mocks.broadcastCreate.mockRejectedValueOnce(new Error("DB error"));
+
+    await expect(createBroadcast(actor, input(2), key)).rejects.toThrow("DB error");
+    expect(mocks.releaseReservedUsage).not.toHaveBeenCalled();
+  });
+
+  it("releases its own fresh reservation on a raced key conflict", async () => {
+    const conflict = new Prisma.PrismaClientKnownRequestError("unique", {
+      code: "P2002",
+      clientVersion: "test",
+    });
+    mocks.broadcastCreate.mockRejectedValueOnce(conflict);
+    mocks.broadcastFindUnique
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ ...storedBroadcast(2), requestHash: "hash-other" });
+
+    await expect(createBroadcast(actor, input(2), key)).rejects.toMatchObject({
+      name: "IdempotencyConflictError",
+    });
+    expect(mocks.releaseReservedUsage).toHaveBeenCalledWith({
+      userId: "user-1",
+      feature: "MESSAGES_MONTHLY",
+      idempotencyKey: `broadcast-messages:${key}`,
+    });
   });
 });

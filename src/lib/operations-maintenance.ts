@@ -40,7 +40,7 @@ export async function runOperationalMaintenance(now = new Date()) {
   // queued or in-flight work is never dropped by a retention sweep.
   const contentBefore = boundaries.messageBefore;
   const skip = () => Promise.resolve({ count: 0 });
-  const [audit, heartbeats, alerts, autoReplyLogs, overrides, rateLimits, privateMedia, idempotency, messages, pairingCodes, otpChallenges, webhookEvents, webhookDeliveries, webhookAttempts, webhookLogs, messageJobs, scheduledMessages, stories] = await Promise.all([
+  const [audit, heartbeats, alerts, autoReplyLogs, overrides, rateLimits, privateMedia, idempotency, messages, pairingCodes, otpChallenges, webhookEvents, webhookDeliveries, webhookAttempts, webhookLogs, messageJobs, scheduledMessages, broadcasts, followUpJobs, stories] = await Promise.all([
     purgeExpiredAuditLogs(env.AUDIT_RETENTION_DAYS, now),
     prisma.runtimeHeartbeat.deleteMany({ where: { heartbeatAt: { lt: boundaries.heartbeatBefore } } }),
     prisma.operationalAlert.deleteMany({
@@ -116,6 +116,22 @@ export async function runOperationalMaintenance(now = new Date()) {
         })
       : skip(),
     contentBefore
+      ? prisma.broadcastLog.deleteMany({
+          where: {
+            createdAt: { lt: contentBefore },
+            status: { in: ["COMPLETED", "CANCELLED", "FAILED"] },
+          },
+        })
+      : skip(),
+    contentBefore
+      ? prisma.followUpJob.deleteMany({
+          where: {
+            createdAt: { lt: contentBefore },
+            status: { in: ["SENT", "CANCELLED", "SKIPPED", "FAILED"] },
+          },
+        })
+      : skip(),
+    contentBefore
       ? prisma.story.deleteMany({ where: { timestamp: { lt: contentBefore } } })
       : skip(),
   ]);
@@ -138,6 +154,8 @@ export async function runOperationalMaintenance(now = new Date()) {
     expiredWebhookLogs: webhookLogs.count,
     expiredMessageJobs: messageJobs.count,
     expiredScheduledMessages: scheduledMessages.count,
+    expiredBroadcastLogs: broadcasts.count,
+    expiredFollowUpJobs: followUpJobs.count,
     expiredStories: stories.count,
     boundaries,
   };

@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { _internal, SSRFError, validatePublicUrl } from "./ssrf";
+import zlib from "node:zlib";
+import { Readable } from "node:stream";
+import { _internal, readDecodedBufferWithLimit, SSRFError, validatePublicUrl } from "./ssrf";
 
 describe("SSRF private IP detection", () => {
   const { isPrivateIPv4, isPrivateIPv6, isPrivateIP } = _internal;
@@ -60,5 +62,38 @@ describe("SSRF private IP detection", () => {
 
   it("validatePublicUrl rejects non-standard destination ports", async () => {
     await expect(validatePublicUrl("https://8.8.8.8:8443/media")).rejects.toThrow(SSRFError);
+  });
+});
+
+describe("readDecodedBufferWithLimit", () => {
+  const payload = Buffer.from("halo media ".repeat(200));
+
+  it("decompresses gzip, deflate, and br bodies", async () => {
+    await expect(
+      readDecodedBufferWithLimit(Readable.from([zlib.gzipSync(payload)]), "gzip", payload.length),
+    ).resolves.toEqual(payload);
+    await expect(
+      readDecodedBufferWithLimit(Readable.from([zlib.deflateSync(payload)]), "deflate", payload.length),
+    ).resolves.toEqual(payload);
+    await expect(
+      readDecodedBufferWithLimit(Readable.from([zlib.brotliCompressSync(payload)]), "br", payload.length),
+    ).resolves.toEqual(payload);
+    await expect(
+      readDecodedBufferWithLimit(Readable.from([payload]), "identity", payload.length),
+    ).resolves.toEqual(payload);
+  });
+
+  it("enforces maxBytes on decoded bytes (zip bomb)", async () => {
+    const bomb = zlib.gzipSync(Buffer.alloc(1024 * 1024, 65));
+    expect(bomb.length).toBeLessThan(4096);
+    await expect(
+      readDecodedBufferWithLimit(Readable.from([bomb]), "gzip", 4096),
+    ).rejects.toThrow(SSRFError);
+  });
+
+  it("rejects unsupported content-encoding", async () => {
+    await expect(
+      readDecodedBufferWithLimit(Readable.from([payload]), "zstd", payload.length),
+    ).rejects.toThrow(SSRFError);
   });
 });

@@ -8,6 +8,7 @@ import { logger } from "@/lib/logger";
 import { buildRemoteMediaContent, fetchRemoteMediaBuffer, remoteMediaFromRequestPayload } from "@/lib/remote-media";
 import { onMessageSent } from "@/lib/webhook";
 import { buildQuotedMessage } from "@/lib/whatsapp-message";
+import { prisma } from "@/lib/prisma";
 import { waManager } from "./manager";
 
 async function buildMessageContent(job: ClaimedMessageJob): Promise<AnyMessageContent> {
@@ -77,6 +78,39 @@ export async function dispatchQueuedMessage(job: ClaimedMessageJob) {
   }
   if (!instance?.socket || instance.status !== "CONNECTED") {
     throw new MessageJobError("SESSION_NOT_READY", "WhatsApp device is not ready", 503, true);
+  }
+
+  // Re-verify catalog order state right before sending so a payment or
+  // cancellation that happened while the follow-up sat in the queue never
+  // triggers a stale unpaid-order reminder.
+  if (job.operation === "followup.execute") {
+    const followUp = await prisma.followUpJob.findFirst({
+      where: { messageJobId: job.id, tenantId: job.tenantId },
+      select: { id: true, trigger: true, catalogOrderId: true },
+    });
+    if (followUp?.trigger === "CATALOG_ORDER" && followUp.catalogOrderId) {
+      const order = await prisma.catalogOrder.findFirst({
+        where: { id: followUp.catalogOrderId, tenantId: job.tenantId },
+        select: { status: true, expiresAt: true },
+      });
+      if (!order || order.status !== "PENDING_PAYMENT" || order.expiresAt <= new Date()) {
+        const reasonCode = !order
+          ? "ORDER_MISSING"
+          : order.status !== "PENDING_PAYMENT"
+            ? "ORDER_SETTLED"
+            : "ORDER_EXPIRED";
+        // The follow-up was marked SENT at enqueue time; cancelling here
+        // keeps the dashboard honest. Guarded on SENT so a job already
+        // resolved elsewhere is never overwritten. A database failure here
+        // propagates so the queue retries and re-checks, instead of the
+        // reminder silently staying "Terkirim".
+        await prisma.followUpJob.updateMany({
+          where: { id: followUp.id, tenantId: job.tenantId, status: "SENT" },
+          data: { status: "CANCELLED", reasonCode, sentAt: null },
+        });
+        throw new MessageJobError("ORDER_SETTLED", "Order sudah dibayar, dibatalkan, atau melewati batas waktu", 409, false);
+      }
+    }
   }
 
   const rateLimit = await checkPersistentRateLimit(`message-device:${job.sessionId}`, 30, 60_000);

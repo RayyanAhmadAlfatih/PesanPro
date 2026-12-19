@@ -9,7 +9,7 @@ import { IdempotencyConflictError } from "./message-job-service";
 import { MessageJobError } from "./message-job-errors";
 import { prisma } from "./prisma";
 import { validateBroadcastTemplate } from "./broadcast-template";
-import { consumeUsage } from "./usage";
+import { commitReservedUsage, releaseReservedUsage, reserveUsage } from "./usage";
 import { lockPrivateMediaForUse } from "./private-media-lifecycle";
 
 export type BroadcastActor = {
@@ -235,22 +235,48 @@ export async function createBroadcast(actor: BroadcastActor, input: BroadcastCre
       delayMaxMs: input.delayMaxMs,
       requireOptIn: input.requireOptIn,
     });
-  // Charge every recipient that will actually be enqueued in one atomic,
-  // idempotent step. Doing it before the idempotency lookup is safe because
-  // consumeUsage keys the ledger by createKey: a replay cannot double-charge.
-  const pendingCount = finalSnapshots.filter((snapshot) => snapshot.status === "PENDING").length;
-  if (pendingCount > 0) {
-    await consumeUsage({
-      userId: actor.id,
-      feature: "MESSAGES_MONTHLY",
-      amount: BigInt(pendingCount),
-      idempotencyKey: `broadcast-messages:${createKey}`,
-    });
-  }
+  const quotaKey = `broadcast-messages:${createKey}`;
+  // A replay must also settle a reservation whose commit failed after the
+  // BroadcastLog was created, otherwise the reserved quota leaks forever.
+  // commitReservedUsage is idempotent once charged, and charges directly if
+  // the reservation was released by a concurrent attempt that failed.
+  const settleExistingQuota = async (broadcast: BroadcastWithRecipients) => {
+    const chargedCount = broadcast.total - broadcast.skipped;
+    if (chargedCount > 0) {
+      await commitReservedUsage({
+        userId: actor.id,
+        feature: "MESSAGES_MONTHLY",
+        idempotencyKey: quotaKey,
+        amount: BigInt(chargedCount),
+      });
+    }
+  };
+
   const existing = await findExistingBroadcast(tenantId, createKey);
   if (existing) {
     if (existing.requestHash !== requestHash) throw new IdempotencyConflictError();
+    await settleExistingQuota(existing);
     return { broadcast: serializeBroadcast(existing), idempotent: true };
+  }
+
+  // Reserve quota for every recipient that will actually be enqueued. Commit
+  // only after the BroadcastLog row exists, and release on failure so a failed
+  // create never permanently burns monthly message quota. Only the attempt
+  // that created the reservation may release it: a concurrent create with
+  // the same key shares the reservation (idempotent reserve), and releasing
+  // it from the loser would let the winner send for free.
+  const pendingCount = finalSnapshots.filter((snapshot) => snapshot.status === "PENDING").length;
+  let quotaReserved = false;
+  let quotaOwned = false;
+  if (pendingCount > 0) {
+    const reservation = await reserveUsage({
+      userId: actor.id,
+      feature: "MESSAGES_MONTHLY",
+      amount: BigInt(pendingCount),
+      idempotencyKey: quotaKey,
+    });
+    quotaReserved = true;
+    quotaOwned = !reservation.idempotent;
   }
 
   // Tidak ada batas jumlah kali broadcast: yang memotong kuota hanya
@@ -294,17 +320,42 @@ export async function createBroadcast(actor: BroadcastActor, input: BroadcastCre
       include: broadcastInclude });
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     recordCreated = true;
+    if (quotaReserved) {
+      await commitReservedUsage({
+        userId: actor.id,
+        feature: "MESSAGES_MONTHLY",
+        idempotencyKey: quotaKey,
+        amount: BigInt(pendingCount),
+      });
+    }
     return { broadcast: serializeBroadcast(broadcast), idempotent: false };
   } catch (error) {
-    // Keep the reservation recoverable when only the post-create settlement failed.
+    // Keep the reservation recoverable when only the post-create settlement
+    // failed: a replay settles it via settleExistingQuota.
     if (recordCreated) throw error;
+    const releaseOwnedQuota = async () => {
+      if (quotaReserved && quotaOwned) {
+        await releaseReservedUsage({
+          userId: actor.id,
+          feature: "MESSAGES_MONTHLY",
+          idempotencyKey: quotaKey,
+        }).catch(() => undefined);
+      }
+    };
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       const raced = await findExistingBroadcast(tenantId, createKey);
       if (raced) {
-        if (raced.requestHash !== requestHash) throw new IdempotencyConflictError();
+        if (raced.requestHash !== requestHash) {
+          // Our own fresh reservation must not leak on a key conflict; a
+          // shared reservation belongs to the winner and stays untouched.
+          await releaseOwnedQuota();
+          throw new IdempotencyConflictError();
+        }
+        await settleExistingQuota(raced);
         return { broadcast: serializeBroadcast(raced), idempotent: true };
       }
     }
+    await releaseOwnedQuota();
     throw error;
   }
 }

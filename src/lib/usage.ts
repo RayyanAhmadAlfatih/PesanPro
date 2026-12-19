@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { EntitlementFeature, Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
 import { requireEntitlement, resolveTenantId } from "./billing";
@@ -166,6 +167,56 @@ export async function consumeUsage(input: {
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }));
 }
 
+/**
+ * A reservation that was RELEASED (the guarded operation failed) must not
+ * poison its idempotency key forever: a retry with the same key needs a
+ * fresh reservation, but the ledger unique constraint forbids a second
+ * RESERVE row under the same key. So retries form an attempt chain: attempt
+ * 1 uses the caller's key, attempt n > 1 uses a deterministic hashed key
+ * derived from it. Callers keep passing the base key; reserve/settle resolve
+ * the latest attempt inside the same Serializable transaction. The hashed
+ * key also stays within the VARCHAR(191) ledger column no matter how long
+ * the caller's key is.
+ */
+function attemptKey(baseKey: string, attempt: number): string {
+  if (attempt === 1) return baseKey;
+  const hash = crypto.createHash("sha256").update(`${baseKey}\0${attempt}`).digest("hex");
+  return `quota-attempt:${hash}`;
+}
+
+interface ReservationAttempt {
+  attempt: number;
+  key: string;
+  reserve?: { id: string; counterId: string | null; apiKeyId: string | null; amount: bigint };
+  commit?: { id: string; amount: bigint };
+  release?: { id: string; amount: bigint };
+}
+
+async function loadAttemptChain(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  feature: EntitlementFeature,
+  baseKey: string,
+): Promise<ReservationAttempt[]> {
+  const chain: ReservationAttempt[] = [];
+  for (let attempt = 1; attempt <= 1000; attempt += 1) {
+    const key = attemptKey(baseKey, attempt);
+    const rows = await tx.usageLedger.findMany({
+      where: { tenantId, feature, idempotencyKey: key, operation: { in: ["RESERVE", "COMMIT", "RELEASE"] } },
+      select: { id: true, counterId: true, apiKeyId: true, amount: true, operation: true },
+    });
+    if (rows.length === 0) break;
+    chain.push({
+      attempt,
+      key,
+      reserve: rows.find((row) => row.operation === "RESERVE"),
+      commit: rows.find((row) => row.operation === "COMMIT"),
+      release: rows.find((row) => row.operation === "RELEASE"),
+    });
+  }
+  return chain;
+}
+
 export async function reserveUsage(input: {
   userId: string;
   feature: EntitlementFeature;
@@ -179,18 +230,21 @@ export async function reserveUsage(input: {
     const tenantId = await resolveTenantId(input.userId, tx);
     if (!tenantId) throw new Error("Billing tenant not found");
 
-    const existing = await tx.usageLedger.findUnique({
-      where: {
-        tenantId_feature_operation_idempotencyKey: {
-          tenantId,
-          feature: input.feature,
-          operation: "RESERVE",
-          idempotencyKey: input.idempotencyKey,
-        },
-      },
-    });
-    if (existing) return { ledger: existing, idempotent: true };
+    const chain = await loadAttemptChain(tx, tenantId, input.feature, input.idempotencyKey);
+    const latest = chain[chain.length - 1];
+    // Already charged, or a concurrent attempt still holds the reservation:
+    // reserving again would double-hold quota for one operation.
+    if (latest?.commit) {
+      return { ledger: latest.commit, idempotent: true, effectiveIdempotencyKey: latest.key };
+    }
+    if (latest?.reserve && !latest.release) {
+      return { ledger: latest.reserve, idempotent: true, effectiveIdempotencyKey: latest.key };
+    }
 
+    // No attempt yet, or the latest attempt was released after a failure:
+    // this call owns a fresh reservation (a new attempt after a release).
+    const attempt = (latest?.attempt ?? 0) + 1;
+    const key = attemptKey(input.idempotencyKey, attempt);
     const entitlement = await requireEntitlement(input.userId, input.feature, tx);
     const counter = await getOrCreateCounter(tx, tenantId, input.feature, new Date());
     if (entitlement.limit !== null && counter.consumed + counter.reserved + input.amount > entitlement.limit) {
@@ -209,11 +263,11 @@ export async function reserveUsage(input: {
         feature: input.feature,
         operation: "RESERVE",
         amount: input.amount,
-        idempotencyKey: input.idempotencyKey,
+        idempotencyKey: key,
         meta: input.meta,
       },
     });
-    return { ledger, idempotent: false };
+    return { ledger, idempotent: false, effectiveIdempotencyKey: key };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }));
 }
 
@@ -222,53 +276,82 @@ async function settleReservation(input: {
   feature: EntitlementFeature;
   idempotencyKey: string;
   operation: "COMMIT" | "RELEASE";
+  /**
+   * COMMIT only: amount to charge when no reservation exists at all (the
+   * guarded record already exists, e.g. a broadcast replay settling a
+   * reservation whose commit previously failed before any ledger row).
+   */
+  amount?: bigint;
 }) {
   return withSerializableRetry(() => prisma.$transaction(async (tx) => {
     const tenantId = await resolveTenantId(input.userId, tx);
     if (!tenantId) throw new Error("Billing tenant not found");
 
-    const existing = await tx.usageLedger.findUnique({
-      where: {
-        tenantId_feature_operation_idempotencyKey: {
+    const chain = await loadAttemptChain(tx, tenantId, input.feature, input.idempotencyKey);
+    const latest = chain[chain.length - 1];
+
+    // Already charged: never settle twice, and a late RELEASE must not
+    // refund (or decrement another operation's reserved counter).
+    if (latest?.commit) return { ledger: latest.commit, idempotent: true };
+
+    if (latest?.reserve && !latest.release) {
+      const reservation = latest.reserve;
+      if (!reservation.counterId) throw new Error("Usage reservation not found");
+      const counter = await tx.usageCounter.findUnique({ where: { id: reservation.counterId } });
+      if (!counter || counter.reserved < reservation.amount) throw new Error("Usage reservation is inconsistent");
+
+      await tx.usageCounter.update({
+        where: { id: counter.id },
+        data: input.operation === "COMMIT"
+          ? { reserved: { decrement: reservation.amount }, consumed: { increment: reservation.amount } }
+          : { reserved: { decrement: reservation.amount } },
+      });
+      const ledger = await tx.usageLedger.create({
+        data: {
           tenantId,
+          counterId: counter.id,
+          apiKeyId: reservation.apiKeyId,
           feature: input.feature,
           operation: input.operation,
-          idempotencyKey: input.idempotencyKey,
+          amount: reservation.amount,
+          idempotencyKey: latest.key,
         },
-      },
-    });
-    if (existing) return { ledger: existing, idempotent: true };
+      });
+      return { ledger, idempotent: false };
+    }
 
-    const reservation = await tx.usageLedger.findUnique({
-      where: {
-        tenantId_feature_operation_idempotencyKey: {
-          tenantId,
-          feature: input.feature,
-          operation: "RESERVE",
-          idempotencyKey: input.idempotencyKey,
-        },
-      },
-    });
-    if (!reservation?.counterId) throw new Error("Usage reservation not found");
+    if (input.operation === "RELEASE") {
+      // Nothing held (never reserved, or the latest attempt already
+      // released): releasing again must not touch the counter.
+      if (latest?.release) return { ledger: latest.release, idempotent: true };
+      throw new Error("Usage reservation not found");
+    }
 
-    const counter = await tx.usageCounter.findUnique({ where: { id: reservation.counterId } });
-    if (!counter || counter.reserved < reservation.amount) throw new Error("Usage reservation is inconsistent");
-
+    // COMMIT with no live reservation: the latest attempt was released by a
+    // concurrent attempt that failed while this operation actually
+    // succeeded, or no reservation was ever recorded. The work happened, so
+    // charge it now as a fresh attempt instead of letting it go free. No
+    // limit check: the messages are already queued/sent, and consumed over
+    // the limit simply blocks future reservations.
+    const amount = latest?.reserve?.amount ?? input.amount;
+    if (!amount) throw new Error("Usage reservation not found");
+    assertPositiveAmount(amount);
+    const attempt = (latest?.attempt ?? 0) + 1;
+    const key = attemptKey(input.idempotencyKey, attempt);
+    const counter = await getOrCreateCounter(tx, tenantId, input.feature, new Date());
     await tx.usageCounter.update({
       where: { id: counter.id },
-      data: input.operation === "COMMIT"
-        ? { reserved: { decrement: reservation.amount }, consumed: { increment: reservation.amount } }
-        : { reserved: { decrement: reservation.amount } },
+      data: { consumed: { increment: amount } },
     });
     const ledger = await tx.usageLedger.create({
       data: {
         tenantId,
         counterId: counter.id,
-        apiKeyId: reservation.apiKeyId,
+        apiKeyId: latest?.reserve?.apiKeyId,
         feature: input.feature,
-        operation: input.operation,
-        amount: reservation.amount,
-        idempotencyKey: input.idempotencyKey,
+        operation: "COMMIT",
+        amount,
+        idempotencyKey: key,
       },
     });
     return { ledger, idempotent: false };

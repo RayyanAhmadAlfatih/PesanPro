@@ -52,6 +52,14 @@ const REASON_LABEL: Record<string, string> = {
   OPTED_OUT: "nomor berhenti berlangganan",
   QUOTA_EXCEEDED: "kuota pesan habis",
   SESSION_DISCONNECTED: "perangkat WhatsApp tidak tersambung",
+  SESSION_MISSING: "perangkat WhatsApp tidak ditemukan",
+  SELF_CHAT: "nomor sendiri dilewati",
+  RECIPIENT_NOT_PRIVATE: "bukan chat pribadi",
+  ORDER_MISSING: "order tidak ditemukan",
+  MESSAGE_EMPTY: "isi pesan masih kosong",
+  TENANT_MISSING: "akun tidak ditemukan",
+  RETRY: "dicoba ulang",
+  SEND_FAILED: "gagal dikirim",
   SETTINGS_DISABLED: "fitur dimatikan",
 };
 
@@ -174,6 +182,7 @@ export default function FollowUpPage() {
             </div>
             <Switch
               checked={settings.silentSecondEnabled}
+              disabled={!settings.silentEnabled}
               onCheckedChange={(checked) => patch({ silentSecondEnabled: checked })}
               aria-label="Nyalakan follow-up kedua"
             />

@@ -40,7 +40,7 @@ export interface NavGroup {
 
 export const navGroups: NavGroup[] = [
     {
-        label: "Main",
+        label: "Utama",
         items: [
             { href: "/dashboard", label: "Ringkasan", icon: LayoutDashboard },
             { href: "/dashboard/sessions", label: "Perangkat & QR", icon: QrCode },

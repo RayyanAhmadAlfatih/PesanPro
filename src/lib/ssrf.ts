@@ -1,5 +1,9 @@
 import dns from "dns/promises";
+import http from "node:http";
+import https from "node:https";
 import net from "net";
+import zlib from "node:zlib";
+import type { Readable } from "node:stream";
 
 export class SSRFError extends Error {
   constructor(message: string) {
@@ -254,16 +258,185 @@ export async function readResponseBufferWithLimit(response: Response, maxBytes: 
   return Buffer.concat(chunks, total);
 }
 
+type PinnedTarget = { url: URL; address: string };
+
+async function resolvePinnedPublicTarget(rawUrl: string): Promise<PinnedTarget> {
+  const url = await validatePublicUrl(rawUrl);
+  const hostname = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (net.isIP(hostname)) {
+    return { url, address: hostname };
+  }
+  const [aRecords, aaaaRecords] = await Promise.all([
+    dns.resolve4(hostname).catch(() => [] as string[]),
+    dns.resolve6(hostname).catch(() => [] as string[]),
+  ]);
+  const allIps = [...aRecords, ...aaaaRecords];
+  if (allIps.length === 0) {
+    throw new SSRFError(`Hostname did not resolve to a public IP: ${hostname}`);
+  }
+  for (const ip of allIps) {
+    if (isPrivateIP(ip)) {
+      throw new SSRFError(`Hostname ${hostname} resolves to private IP: ${ip}`);
+    }
+  }
+  return { url, address: allIps[0] };
+}
+
 /**
- * Helper to fetch and return buffer with size limit enforced on the stream
+ * Read a response body, undoing Content-Encoding, enforcing maxBytes on the
+ * DECODED bytes so a small gzip/br payload cannot expand past the limit
+ * (zip bomb). The pinned fetcher asks for identity encoding, but a server
+ * may still compress; the old fetch()-based path auto-decompressed, so
+ * returning raw compressed bytes would corrupt remote media.
+ */
+export function readDecodedBufferWithLimit(
+  source: Readable,
+  contentEncoding: string | undefined,
+  maxBytes: number,
+): Promise<Buffer> {
+  const encodings = (contentEncoding ?? "")
+    .split(",")
+    .map((value) => value.trim().toLowerCase())
+    .filter((value) => value && value !== "identity");
+  let stream: Readable = source;
+  // Encodings are listed in the order they were applied; undo in reverse.
+  for (const encoding of [...encodings].reverse()) {
+    if (encoding === "gzip" || encoding === "x-gzip") stream = stream.pipe(zlib.createGunzip());
+    else if (encoding === "deflate") stream = stream.pipe(zlib.createInflate());
+    else if (encoding === "br") stream = stream.pipe(zlib.createBrotliDecompress());
+    else {
+      source.destroy();
+      return Promise.reject(new SSRFError(`Unsupported content-encoding: ${encoding}`));
+    }
+  }
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let total = 0;
+    let settled = false;
+    const fail = (error: Error) => {
+      if (settled) return;
+      settled = true;
+      source.destroy();
+      reject(error);
+    };
+    source.on("error", fail);
+    stream.on("error", fail);
+    stream.on("data", (chunk: Buffer) => {
+      total += chunk.length;
+      if (total > maxBytes) {
+        fail(new SSRFError(`Response body too large: exceeds limit ${maxBytes}`));
+        return;
+      }
+      chunks.push(chunk);
+    });
+    stream.on("end", () => {
+      if (settled) return;
+      settled = true;
+      resolve(Buffer.concat(chunks, total));
+    });
+  });
+}
+
+function pinnedGetBuffer(
+  target: PinnedTarget,
+  timeoutMs: number,
+  maxBytes: number,
+): Promise<{ statusCode: number; statusMessage: string; location: string | null; buffer: Buffer }> {
+  return new Promise((resolve, reject) => {
+    const client = target.url.protocol === "https:" ? https : http;
+    let settled = false;
+    const finishReject = (error: Error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      reject(error);
+    };
+    const bareHostname = target.url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+    const req = client.request(
+      {
+        protocol: target.url.protocol,
+        hostname: target.address,
+        port: target.url.port || (target.url.protocol === "https:" ? 443 : 80),
+        path: `${target.url.pathname}${target.url.search}`,
+        method: "GET",
+        // SNI/cert name is the original hostname without IPv6 brackets;
+        // for IP literals the pinned address itself is verified.
+        ...(target.url.protocol === "https:" && !net.isIP(bareHostname)
+          ? { servername: bareHostname }
+          : {}),
+        headers: { Host: target.url.host, "Accept-Encoding": "identity" },
+      },
+      (res) => {
+        const statusCode = res.statusCode ?? 0;
+        const statusMessage = res.statusMessage ?? "";
+        const location = typeof res.headers.location === "string" ? res.headers.location : null;
+        if (statusCode >= 300 && statusCode < 400) {
+          res.resume();
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve({ statusCode, statusMessage, location, buffer: Buffer.alloc(0) });
+          return;
+        }
+        const encoding = typeof res.headers["content-encoding"] === "string"
+          ? res.headers["content-encoding"]
+          : undefined;
+        const declared = res.headers["content-length"];
+        // Content-Length counts encoded bytes; only pre-reject when the body
+        // is not compressed. Decoded size is enforced while streaming.
+        if (declared && (!encoding || encoding.trim().toLowerCase() === "identity")) {
+          const len = parseInt(String(declared), 10);
+          if (!Number.isNaN(len) && len > maxBytes) {
+            res.destroy(new SSRFError(`Response too large: ${len} bytes exceeds limit ${maxBytes}`));
+            return;
+          }
+        }
+        readDecodedBufferWithLimit(res, encoding, maxBytes).then(
+          (buffer) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            resolve({ statusCode, statusMessage, location, buffer });
+          },
+          finishReject,
+        );
+      },
+    );
+    const timer = setTimeout(() => {
+      req.destroy(new SSRFError(`Request timed out after ${timeoutMs}ms`));
+    }, timeoutMs);
+    req.on("error", finishReject);
+    req.end();
+  });
+}
+
+/**
+ * Helper to fetch and return buffer with DNS pinning, redirect re-validation,
+ * full-body timeout, and size limit enforced on the stream.
  */
 export async function safeFetchBuffer(
   rawUrl: string,
   opts: SafeFetchOptions = {}
 ): Promise<Buffer> {
-  const res = await safeFetch(rawUrl, {}, opts);
-  if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`);
-  return readResponseBufferWithLimit(res, opts.maxBytes ?? 10 * 1024 * 1024);
+  const { timeoutMs = 10000, maxBytes = 10 * 1024 * 1024, maxRedirects = 2 } = opts;
+  let currentUrl = rawUrl;
+  for (let redirect = 0; redirect <= maxRedirects; redirect++) {
+    const target = await resolvePinnedPublicTarget(currentUrl);
+    const res = await pinnedGetBuffer(target, timeoutMs, maxBytes);
+    if (res.statusCode >= 300 && res.statusCode < 400) {
+      if (redirect === maxRedirects) {
+        throw new SSRFError(`Too many redirects (max ${maxRedirects})`);
+      }
+      if (!res.location) throw new SSRFError("Redirect missing Location header");
+      currentUrl = new URL(res.location, target.url.toString()).toString();
+      continue;
+    }
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw new Error(`HTTP ${res.statusCode} ${res.statusMessage}`);
+    }
+    return res.buffer;
+  }
+  throw new SSRFError("Redirect handling failed");
 }
 
 // Export for testing

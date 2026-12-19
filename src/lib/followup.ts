@@ -44,6 +44,13 @@ export const followUpSettingsInputSchema = z
     if (value.silentSecondEnabled && !value.silentSecondMessage?.trim()) {
       ctx.addIssue({ code: "custom", path: ["silentSecondMessage"], message: "Isi pesan follow-up kedua wajib diisi kalau dinyalakan" });
     }
+    if (value.silentEnabled && value.silentSecondEnabled && value.silentSecondDelayDays * 24 <= value.silentDelayHours) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["silentSecondDelayDays"],
+        message: "Jeda pesan kedua harus lebih lama daripada jeda pesan pertama",
+      });
+    }
     if (value.orderEnabled && !value.orderMessage?.trim()) {
       ctx.addIssue({ code: "custom", path: ["orderMessage"], message: "Isi pesan pengingat order wajib diisi kalau dinyalakan" });
     }
@@ -378,9 +385,13 @@ async function processJob(job: FollowUpJob, now: Date): Promise<string> {
 
     const owner = await prisma.user.findUnique({
       where: { id: job.tenantId },
-      select: { id: true, role: true, ownerId: true },
+      select: { id: true, role: true, ownerId: true, whatsappNumber: true },
     });
     if (!owner) return cancel("TENANT_MISSING");
+    const ownerPhone = normalizeWhatsappNumber(owner.whatsappNumber);
+    if (ownerPhone && normalizeRecipient(ownerPhone) === job.recipientJid) {
+      return cancel("SELF_CHAT");
+    }
     const result = await enqueueMessage({
       actor: { id: owner.id, role: owner.role, ownerId: owner.ownerId },
       operation: "followup.execute",
