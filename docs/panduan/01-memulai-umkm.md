@@ -24,7 +24,7 @@ Sesudah itu akun Anda langsung masuk masa coba dengan batas berikut:
 | Lama masa coba | 14 hari |
 | Pesan | 500 pesan |
 | Perangkat WhatsApp | 1 perangkat |
-| Balasan Otomatis | 10 aturan |
+| Balasan Otomatis | 30 aturan |
 | Broadcast | Maksimal 50 penerima per broadcast, tanpa batas jumlah kali |
 
 Satu nomor WhatsApp hanya bisa memakai masa coba satu kali. Kalau nomor yang Anda sambungkan sudah pernah memakai masa coba, akun terkunci dan Anda diarahkan ke menu **Tagihan** untuk memilih paket berbayar.
