@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { WOOCOMMERCE_ZIP_FILENAME, resolveWooCommercePluginZipBytes } from "@/lib/wordpress-addon-packages";
+import { logger } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,7 @@ export async function GET() {
       },
     });
   } catch (error) {
-    console.error("WooCommerce plugin download failed:", error);
+    logger.error("PublicAPI", "WooCommerce plugin download failed:", error);
     return NextResponse.json(
       { status: false, error: "PLUGIN_PACKAGE_UNAVAILABLE", message: "Paket plugin WooCommerce belum tersedia. Coba lagi atau hubungi admin." },
       { status: 500 },

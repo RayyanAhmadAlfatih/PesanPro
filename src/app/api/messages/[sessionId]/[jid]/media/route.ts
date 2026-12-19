@@ -6,6 +6,7 @@ import { enqueueMessage } from "@/lib/message-job-service";
 import { storePrivateMedia } from "@/lib/private-media";
 import { parsePrivateMediaUpload } from "@/lib/private-media-upload";
 import { getMediaUploadLimits } from "@/lib/media-upload-policy";
+import { logger } from "@/lib/logger";
 
 export async function POST(
     request: NextRequest,
@@ -73,7 +74,7 @@ export async function POST(
     } catch (e) {
         const commercialError = commercialErrorResponse(e);
         if (commercialError) return commercialError;
-        console.error("Media send error", e);
+        logger.error("API", "Media send error", e);
         return NextResponse.json({ status: false, message: "Failed to send media", error: "Failed to send media" }, { status: 500 });
     }
 }

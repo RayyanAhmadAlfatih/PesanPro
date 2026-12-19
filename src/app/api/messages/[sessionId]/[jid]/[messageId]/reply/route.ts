@@ -4,6 +4,7 @@ import { getAuthenticatedUser, canAccessSession } from "@/lib/api-auth";
 import { getOutgoingMessageText, parseOutgoingMessage } from "@/lib/whatsapp-message";
 import { commercialErrorResponse } from "@/lib/commercial-errors";
 import { enqueueMessage } from "@/lib/message-job-service";
+import { logger } from "@/lib/logger";
 
 /**
  * POST /api/messages/{sessionId}/{jid}/{messageId}/reply
@@ -56,7 +57,7 @@ export async function POST(
     } catch (error) {
         const commercialError = commercialErrorResponse(error);
         if (commercialError) return commercialError;
-        console.error("Reply message error:", error);
+        logger.error("API", "Reply message error:", error);
         return NextResponse.json({ status: false, message: "Failed to send reply", error: "Failed to send reply" }, { status: 500 });
     }
 }

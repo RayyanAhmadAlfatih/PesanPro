@@ -3,6 +3,7 @@ import { getAuthenticatedUser, canAccessSession } from "@/lib/api-auth";
 import { waManager } from "@/modules/whatsapp/manager";
 
 import { prisma } from "@/lib/prisma";
+import { logger } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
 
@@ -88,7 +89,7 @@ export async function GET(
         });
 
     } catch (error: unknown) {
-        console.error("Session Monitor API Error:", error);
+        logger.error("API", "Session Monitor API Error:", error);
         return NextResponse.json({ status: false, message: "Failed to fetch session metrics" }, { status: 500 });
     }
 }

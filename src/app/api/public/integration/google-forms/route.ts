@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { GOOGLE_FORMS_ZIP_FILENAME, resolveGoogleFormsZipBytes } from "@/lib/google-forms-package";
+import { logger } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +25,7 @@ export async function GET() {
       },
     });
   } catch (error) {
-    console.error("Google Forms package download failed:", error);
+    logger.error("PublicAPI", "Google Forms package download failed:", error);
     return NextResponse.json(
       { status: false, error: "PLUGIN_PACKAGE_UNAVAILABLE", message: "Paket Google Forms belum tersedia. Coba lagi atau hubungi admin." },
       { status: 500 },

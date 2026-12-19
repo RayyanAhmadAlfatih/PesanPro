@@ -1,4 +1,5 @@
 import nextEnv from "@next/env";
+import { logger } from "@/lib/logger";
 
 nextEnv.loadEnvConfig(process.cwd());
 
@@ -7,6 +8,6 @@ try {
   await import("next/dist/server/node-environment.js");
   await import("./runtime");
 } catch (error) {
-  console.error("[Server] Bootstrap failed:", error);
+  logger.error("App", "[Server] Bootstrap failed:", error);
   process.exitCode = 1;
 }

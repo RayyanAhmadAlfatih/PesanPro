@@ -6,6 +6,7 @@ import { DeviceLimitError, DevicePermissionError } from "@/lib/device-policy";
 import { EntitlementDeniedError, SubscriptionInactiveError } from "@/lib/billing";
 import { recordAudit } from "@/lib/audit";
 import { getClientIp } from "@/lib/rate-limit";
+import { logger } from "@/lib/logger";
 
 export const dynamic = 'force-dynamic';
 
@@ -26,7 +27,7 @@ export async function GET(request: NextRequest) {
         const sessions = await getAccessibleSessions(user.id, user.role);
         return NextResponse.json({ status: true, message: "Sessions retrieved successfully", data: sessions });
     } catch (error) {
-        console.error("Get sessions error:", error);
+        logger.error("Sessions", "Get sessions error:", error);
         return NextResponse.json({ status: false, message: "Failed to fetch sessions", error: "Failed to fetch sessions" }, { status: 500 });
     }
 }

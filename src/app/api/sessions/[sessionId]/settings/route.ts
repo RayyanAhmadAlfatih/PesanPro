@@ -6,6 +6,7 @@ import { z } from "zod";
 import { recordAudit } from "@/lib/audit";
 import { getClientIp } from "@/lib/rate-limit";
 import { Prisma } from "@prisma/client";
+import { logger } from "@/lib/logger";
 
 const settingsSchema = z.object({
     config: z.record(z.string(), z.unknown()).refine(
@@ -43,7 +44,7 @@ export async function GET(
 
         return NextResponse.json({ status: true, message: "Session settings fetched successfully", data: session });
     } catch (e) {
-        console.error("Get session settings error:", e);
+        logger.error("API", "Get session settings error:", e);
         return NextResponse.json({ status: false, message: "Failed to get settings", error: "Failed to get settings" }, { status: 500 });
     }
 }
@@ -95,7 +96,7 @@ export async function PATCH(
         return NextResponse.json({ status: true, message: "Session settings updated successfully", data: updated });
 
     } catch (e) {
-        console.error("Update session settings error:", e);
+        logger.error("API", "Update session settings error:", e);
         return NextResponse.json({ status: false, message: "Failed to update settings", error: "Failed to update settings" }, { status: 500 });
     }
 }
@@ -132,7 +133,7 @@ export async function DELETE(
         return NextResponse.json({ status: true, message: "Session deleted successfully" });
 
     } catch (e) {
-        console.error("Delete session error:", e);
+        logger.error("API", "Delete session error:", e);
         return NextResponse.json({ status: false, message: "Failed to delete session", error: "Failed to delete session" }, { status: 500 });
     }
 }

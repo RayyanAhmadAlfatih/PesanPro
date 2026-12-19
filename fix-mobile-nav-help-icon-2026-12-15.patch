@@ -1,0 +1,13 @@
+diff --git a/src/components/dashboard/mobile-nav.tsx b/src/components/dashboard/mobile-nav.tsx
+index 60ff8e2..3f5e5f8 100644
+--- a/src/components/dashboard/mobile-nav.tsx
++++ b/src/components/dashboard/mobile-nav.tsx
+@@ -4,2 +4,3 @@ export function MobileNav({ appName = "PesanPro" }: { appName?: string }) {
+     const [open, setOpen] = useState(false);
++    const HelpIcon = helpNavItem.icon;
+     const pathname = usePathname();
+@@ -65,3 +66,3 @@ export function MobileNav({ appName = "PesanPro" }: { appName?: string }) {
+                         >
+-                            <helpNavItem.icon size={17} className="flex-shrink-0" />
++                            <HelpIcon size={17} className="flex-shrink-0" />
+                             <span className="truncate">{helpNavItem.label}</span>

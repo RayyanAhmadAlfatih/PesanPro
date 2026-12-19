@@ -2,6 +2,7 @@ import { NextResponse, NextRequest } from "next/server";
 import { waManager } from "@/modules/whatsapp/manager";
 import { canAccessSession, getAuthenticatedUser, safeBotConfigSelect, safeWebhookSelect } from "@/lib/api-auth";
 import { prisma } from "@/lib/prisma";
+import { logger } from "@/lib/logger";
 
 export async function GET(
     request: NextRequest,
@@ -75,7 +76,7 @@ export async function GET(
         });
 
     } catch (error) {
-        console.error("Get session details error:", error);
+        logger.error("API", "Get session details error:", error);
         return NextResponse.json({ status: false, message: "Internal Server Error", error: "Internal Server Error" }, { status: 500 });
     }
 }

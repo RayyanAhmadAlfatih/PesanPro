@@ -1,0 +1,953 @@
+From 2382814576a459fe287c3b25805f5bd37f6f6cdc Mon Sep 17 00:00:00 2001
+From: Muse <muse@local>
+Date: Mon, 14 Dec 2026 19:01:49 +0700
+Subject: [PATCH 1/2] muse_ai-76: kartu status trial + indikator pemakaian
+ navbar
+
+---
+ src/app/api/billing/summary/route.ts         |   5 +-
+ src/app/dashboard/page.tsx                   | 105 ++++++++++++++-
+ src/components/dashboard/navbar.tsx          |   2 +
+ src/components/dashboard/usage-indicator.tsx | 128 +++++++++++++++++++
+ src/lib/usage-view.test.ts                   |  84 ++++++++++++
+ src/lib/usage-view.ts                        | 118 +++++++++++++++++
+ 6 files changed, 439 insertions(+), 3 deletions(-)
+ create mode 100644 src/components/dashboard/usage-indicator.tsx
+ create mode 100644 src/lib/usage-view.test.ts
+ create mode 100644 src/lib/usage-view.ts
+
+diff --git a/src/app/api/billing/summary/route.ts b/src/app/api/billing/summary/route.ts
+index 88d6421..1416227 100644
+--- a/src/app/api/billing/summary/route.ts
++++ b/src/app/api/billing/summary/route.ts
+@@ -12,7 +12,7 @@ export async function GET() {
+   const billing = await getBillingSnapshot(session.user.id);
+   if (!billing) return NextResponse.json({ error: "Billing subscription not found" }, { status: 404 });
+ 
+-  const [usage, profile] = await Promise.all([
++  const [usage, profile, deviceCount] = await Promise.all([
+     prisma.usageCounter.findMany({
+       where: { tenantId: billing.tenantId, periodEnd: { gt: new Date() } },
+       select: { feature: true, consumed: true, reserved: true, periodStart: true, periodEnd: true },
+@@ -24,12 +24,15 @@ export async function GET() {
+       where: { id: session.user.id },
+       select: { whatsappNumber: true },
+     }),
++    // Untuk indikator pemakaian navbar (#76): perangkat terdaftar milik tenant ini.
++    prisma.session.count({ where: { userId: billing.tenantId } }),
+   ]);
+ 
+   return NextResponse.json({
+     data: {
+       ...billing,
+       whatsappNumber: profile?.whatsappNumber ?? null,
++      deviceCount,
+       usage: usage.map((item) => ({
+         ...item,
+         consumed: item.consumed.toString(),
+diff --git a/src/app/dashboard/page.tsx b/src/app/dashboard/page.tsx
+index dc49ff6..f472086 100644
+--- a/src/app/dashboard/page.tsx
++++ b/src/app/dashboard/page.tsx
+@@ -2,13 +2,14 @@ import { prisma } from "@/lib/prisma";
+ import { Card, CardContent } from "@/components/ui/card";
+ import { Button } from "@/components/ui/button";
+ import Link from "next/link";
+-import { Plus, Wifi, WifiOff, QrCode, ArrowRight, CreditCard } from "lucide-react";
++import { Plus, Wifi, WifiOff, QrCode, ArrowRight, CreditCard, CheckCircle2, Circle, TriangleAlert } from "lucide-react";
+ import { auth } from "@/lib/auth";
+ import { getAccessibleSessions } from "@/lib/api-auth";
+ import { getBillingSnapshot } from "@/lib/billing";
+ import { subscriptionStatusView } from "@/lib/billing-status";
+ import { redirect } from "next/navigation";
+ import { canAccessDashboardPath } from "@/lib/access-policy";
++import { buildUsageView } from "@/lib/usage-view";
+ 
+ export const dynamic = "force-dynamic";
+ 
+@@ -30,7 +31,11 @@ export default async function DashboardPage() {
+ 
+   const planView = subscriptionStatusView(billing ? { status: billing.status, plan: billing.plan, trialDenied: Boolean(billing.trialDeniedAt) } : null);
+   const planName = billing?.plan.name ?? null;
+-  const planEndsAt = billing && "endsAt" in billing && billing.endsAt ? new Date(billing.endsAt) : null;
++  const planEndsAtRaw = billing
++    ? ("trialEndsAt" in billing && billing.status === "TRIAL" ? billing.trialEndsAt : null) ??
++      ("endsAt" in billing ? billing.endsAt : null)
++    : null;
++  const planEndsAt = planEndsAtRaw ? new Date(planEndsAtRaw) : null;
+   const planTone = billing
+     ? billing.status === "ACTIVE" && billing.plan.code !== "PENDING"
+       ? "bg-[var(--pp-mint)]"
+@@ -39,6 +44,31 @@ export default async function DashboardPage() {
+         : "bg-[var(--pp-highlight)]"
+     : "bg-[var(--pp-highlight)]";
+ 
++  // Kartu status trial (#76): angka pemakaian dari penghitung yang sama
++  // dengan halaman Tagihan, bukan hitungan terpisah.
++  const usageCounters = billing
++    ? await prisma.usageCounter
++        .findMany({
++          where: { tenantId: billing.tenantId, periodEnd: { gt: new Date() } },
++          select: { feature: true, consumed: true, reserved: true },
++        })
++        .catch(() => [])
++    : [];
++  const usageView = billing
++    ? buildUsageView({
++        status: billing.status,
++        planCode: billing.plan.code,
++        trialEndsAt: "trialEndsAt" in billing ? billing.trialEndsAt : null,
++        endsAt: "endsAt" in billing ? billing.endsAt : null,
++        entitlements: billing.entitlements,
++        usage: usageCounters.map((item) => ({
++          feature: item.feature,
++          consumed: item.consumed.toString(),
++          reserved: item.reserved.toString(),
++        })),
++      })
++    : null;
++
+   let autoReplyCount = 0;
+   try {
+     const sessionIds = sessions.map((item) => item.sessionId);
+@@ -92,6 +122,77 @@ export default async function DashboardPage() {
+         </Card>
+       </section>
+ 
++
++      {usageView?.isTrial && (
++        <section aria-label="Status masa coba">
++          <Card className={usageView.showTrialWarning ? "border-[var(--pp-terracotta)]" : "border-[var(--pp-ink)]"}>
++            <CardContent className="p-5">
++              <div className="flex flex-wrap items-start justify-between gap-4">
++                <div>
++                  <p className="font-bold">Masa coba gratis</p>
++                  <p className="mt-0.5 text-sm text-muted-foreground">
++                    {usageView.daysLeft !== null
++                      ? `Sisa ${usageView.daysLeft} hari${planEndsAt ? `, berakhir ${formatDateId(planEndsAt)}` : ""}.`
++                      : "Masa coba sedang berjalan."}
++                  </p>
++                </div>
++                <span className="inline-flex rounded-full border border-[var(--pp-ink)] bg-[var(--pp-highlight)] px-2.5 py-1 text-xs font-bold">
++                  {usageView.messagesUsed.toLocaleString("id-ID")}
++                  {usageView.messagesLimit !== null
++                    ? ` dari ${usageView.messagesLimit.toLocaleString("id-ID")} pesan`
++                    : " pesan terpakai"}
++                </span>
++              </div>
++
++              {usageView.percent !== null && (
++                <div
++                  className="mt-4 h-2 overflow-hidden rounded-full border border-[var(--pp-line)] bg-[var(--pp-white)]"
++                  role="progressbar"
++                  aria-valuenow={usageView.percent}
++                  aria-valuemin={0}
++                  aria-valuemax={100}
++                  aria-label="Persentase pesan masa coba terpakai"
++                >
++                  <div
++                    className={`h-full ${usageView.tone === "danger" ? "bg-[var(--pp-danger)]" : usageView.tone === "warning" ? "bg-[var(--pp-highlight)]" : "bg-[var(--pp-mint)]"}`}
++                    style={{ width: `${usageView.percent}%` }}
++                  />
++                </div>
++              )}
++
++              {usageView.showTrialWarning && (
++                <p className="mt-3 flex items-start gap-2 text-sm font-semibold text-[var(--pp-terracotta)]">
++                  <TriangleAlert size={16} className="mt-0.5 flex-shrink-0" aria-hidden="true" />
++                  Masa coba hampir habis. Pilih paket di Tagihan supaya pengiriman tidak berhenti.
++                </p>
++              )}
++
++              <ul className="mt-4 space-y-2 text-sm">
++                {[
++                  { done: connectedSessions > 0, label: "Sambungkan perangkat WhatsApp lewat QR", href: "/dashboard/sessions" },
++                  { done: autoReplyCount > 0, label: "Buat aturan Balasan Otomatis pertama", href: "/dashboard/autoreply" },
++                  { done: usageView.messagesUsed > 0, label: "Kirim pesan pertama", href: "/dashboard/broadcast" },
++                ].map((step) => (
++                  <li key={step.label}>
++                    <Link href={step.href} className="flex min-h-11 items-center gap-2.5 rounded-md px-2 py-1.5 transition-colors hover:bg-[var(--pp-mint)]">
++                      {step.done ? (
++                        <CheckCircle2 size={18} className="flex-shrink-0 text-[var(--pp-ink)]" aria-hidden="true" />
++                      ) : (
++                        <Circle size={18} className="flex-shrink-0 text-muted-foreground" aria-hidden="true" />
++                      )}
++                      <span className={step.done ? "text-muted-foreground line-through" : "font-semibold"}>
++                        {step.label}
++                      </span>
++                      <span className="sr-only">{step.done ? "(sudah)" : "(belum)"}</span>
++                    </Link>
++                  </li>
++                ))}
++              </ul>
++            </CardContent>
++          </Card>
++        </section>
++      )}
++
+       <section aria-labelledby="quick-title">
+         <div className="mb-3 flex items-end justify-between gap-4"><div><h2 id="quick-title" className="pp-section-title">Akses cepat</h2><p className="mt-1 text-sm text-muted-foreground">Mulai pekerjaan utama tanpa mencari menu.</p></div></div>
+         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+diff --git a/src/components/dashboard/navbar.tsx b/src/components/dashboard/navbar.tsx
+index 027147a..b257173 100644
+--- a/src/components/dashboard/navbar.tsx
++++ b/src/components/dashboard/navbar.tsx
+@@ -5,6 +5,7 @@ import { MobileNav } from "@/components/dashboard/mobile-nav";
+ import { SessionSelector } from "@/components/dashboard/session-selector";
+ import { Button } from "@/components/ui/button";
+ import { RealtimeClock } from "@/components/dashboard/realtime-clock";
++import { UsageIndicator } from "@/components/dashboard/usage-indicator";
+ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+ import { Bell, Inbox, Trash2 } from "lucide-react";
+ import { useRouter } from "next/navigation";
+@@ -146,6 +147,7 @@ export function Navbar({ appName }: NavbarProps) {
+ 
+             <div className="flex items-center gap-2 sm:gap-4 min-w-0">
+                 <span className="hidden sm:inline"><RealtimeClock /></span>
++                <UsageIndicator />
+                 {session?.user?.id && <SessionSelector />}
+                 <div className="hidden h-7 w-px bg-[var(--pp-line)] sm:block" />
+ 
+diff --git a/src/components/dashboard/usage-indicator.tsx b/src/components/dashboard/usage-indicator.tsx
+new file mode 100644
+index 0000000..e6b1df4
+--- /dev/null
++++ b/src/components/dashboard/usage-indicator.tsx
+@@ -0,0 +1,128 @@
++"use client";
++
++import { useEffect, useState } from "react";
++import Link from "next/link";
++import { Gauge } from "lucide-react";
++import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
++import { buildUsageView, type UsageView } from "@/lib/usage-view";
++
++/**
++ * Indikator pemakaian ringkas di navbar (#76): persen pesan terpakai selalu
++ * terlihat di sebelah jam, detailnya muncul saat diklik/diketuk.
++ * Angka diambil dari /api/billing/summary, sumber yang sama dengan
++ * halaman Tagihan, jadi tidak ada hitungan kedua yang bisa beda.
++ * Paket tanpa batas (superadmin) tidak menampilkan indikator.
++ */
++export function UsageIndicator() {
++    const [view, setView] = useState<UsageView | null>(null);
++    const [deviceCount, setDeviceCount] = useState<number | null>(null);
++
++    useEffect(() => {
++        let cancelled = false;
++        fetch("/api/billing/summary")
++            .then((res) => (res.ok ? res.json() : null))
++            .then((body) => {
++                if (cancelled || !body?.data) return;
++                const data = body.data;
++                setView(
++                    buildUsageView({
++                        status: data.status,
++                        planCode: data.plan?.code ?? "",
++                        trialEndsAt: data.trialEndsAt ?? null,
++                        endsAt: data.endsAt ?? null,
++                        entitlements: data.entitlements ?? [],
++                        usage: data.usage ?? [],
++                    }),
++                );
++                setDeviceCount(typeof data.deviceCount === "number" ? data.deviceCount : null);
++            })
++            .catch(() => {
++                // Indikator ini pelengkap; gagal muat tidak boleh mengganggu navbar.
++            });
++        return () => {
++            cancelled = true;
++        };
++    }, []);
++
++    if (!view || view.percent === null || view.messagesLimit === null) return null;
++
++    const toneClass =
++        view.tone === "danger"
++            ? "border-[var(--pp-danger)] bg-[var(--pp-danger)] text-white"
++            : view.tone === "warning"
++              ? "border-[var(--pp-ink)] bg-[var(--pp-highlight)] text-[var(--pp-ink)]"
++              : "border-[var(--pp-line)] bg-[var(--pp-white)] text-foreground";
++
++    return (
++        <Popover>
++            <PopoverTrigger asChild>
++                <button
++                    type="button"
++                    aria-label={`Pemakaian pesan ${view.percent} persen. Lihat detail pemakaian`}
++                    className={`flex min-h-11 items-center gap-1.5 rounded-md border px-2.5 text-xs font-bold transition-colors hover:bg-[var(--pp-mint)] ${toneClass}`}
++                >
++                    <Gauge size={15} aria-hidden="true" />
++                    <span>{view.percent}%</span>
++                </button>
++            </PopoverTrigger>
++            <PopoverContent
++                align="end"
++                className="w-72 rounded-xl border border-[var(--pp-ink)] bg-[var(--pp-paper)] p-4 shadow-[0_1px_3px_rgba(26,51,0,0.12)]"
++            >
++                <p className="text-sm font-bold">
++                    {view.isTrial ? "Masa coba" : "Pemakaian paket"}
++                </p>
++                <dl className="mt-3 space-y-2 text-sm">
++                    <div className="flex items-center justify-between gap-3">
++                        <dt className="text-muted-foreground">Pesan</dt>
++                        <dd className="font-semibold">
++                            {view.messagesUsed.toLocaleString("id-ID")} dari{" "}
++                            {view.messagesLimit.toLocaleString("id-ID")}
++                        </dd>
++                    </div>
++                    <div className="flex items-center justify-between gap-3">
++                        <dt className="text-muted-foreground">Perangkat</dt>
++                        <dd className="font-semibold">
++                            {deviceCount ?? 0}
++                            {view.devicesLimit !== null ? ` dari ${view.devicesLimit}` : ""}
++                        </dd>
++                    </div>
++                    <div className="flex items-center justify-between gap-3">
++                        <dt className="text-muted-foreground">Broadcast</dt>
++                        <dd className="font-semibold">
++                            {view.broadcastsUsed.toLocaleString("id-ID")}
++                            {view.broadcastsLimit !== null
++                                ? ` dari ${view.broadcastsLimit.toLocaleString("id-ID")}`
++                                : ""}
++                        </dd>
++                    </div>
++                    {view.daysLeft !== null && (
++                        <div className="flex items-center justify-between gap-3">
++                            <dt className="text-muted-foreground">Sisa waktu</dt>
++                            <dd className="font-semibold">{view.daysLeft} hari</dd>
++                        </div>
++                    )}
++                </dl>
++                <div
++                    className="mt-3 h-2 overflow-hidden rounded-full border border-[var(--pp-line)] bg-[var(--pp-white)]"
++                    role="progressbar"
++                    aria-valuenow={view.percent}
++                    aria-valuemin={0}
++                    aria-valuemax={100}
++                    aria-label="Persentase pesan terpakai"
++                >
++                    <div
++                        className={`h-full ${view.tone === "danger" ? "bg-[var(--pp-danger)]" : view.tone === "warning" ? "bg-[var(--pp-highlight)]" : "bg-[var(--pp-mint)]"}`}
++                        style={{ width: `${view.percent}%` }}
++                    />
++                </div>
++                <Link
++                    href="/dashboard/billing"
++                    className="mt-4 flex min-h-11 items-center justify-center rounded-md border border-[var(--pp-ink)] bg-[var(--pp-ink)] px-3 text-sm font-bold text-white transition-colors hover:opacity-90"
++                >
++                    Buka Tagihan
++                </Link>
++            </PopoverContent>
++        </Popover>
++    );
++}
+diff --git a/src/lib/usage-view.test.ts b/src/lib/usage-view.test.ts
+new file mode 100644
+index 0000000..07dc3d3
+--- /dev/null
++++ b/src/lib/usage-view.test.ts
+@@ -0,0 +1,84 @@
++import { describe, expect, it } from "vitest";
++import { buildUsageView, daysLeftUntil, usagePercent, usageTone } from "./usage-view";
++
++const entitlements = [
++  { feature: "MESSAGES_MONTHLY", enabled: true, limit: "500" },
++  { feature: "BROADCASTS_MONTHLY", enabled: true, limit: "4" },
++  { feature: "DEVICES", enabled: true, limit: "1" },
++];
++
++describe("usage view (#76)", () => {
++  it("counts consumed + reserved against the plan limit", () => {
++    const view = buildUsageView({
++      status: "TRIAL",
++      planCode: "TRIAL",
++      trialEndsAt: "2026-12-28T00:00:00.000Z",
++      entitlements,
++      usage: [{ feature: "MESSAGES_MONTHLY", consumed: "120", reserved: "5" }],
++      now: new Date("2026-12-14T12:00:00.000Z"),
++    });
++    expect(view.isTrial).toBe(true);
++    expect(view.messagesUsed).toBe(125);
++    expect(view.messagesLimit).toBe(500);
++    expect(view.percent).toBe(25);
++    expect(view.daysLeft).toBe(14);
++    expect(view.showTrialWarning).toBe(false);
++  });
++
++  it("warns trial users at <=3 days left or >80% used", () => {
++    const byDays = buildUsageView({
++      status: "TRIAL",
++      planCode: "TRIAL",
++      trialEndsAt: "2026-12-17T00:00:00.000Z",
++      entitlements,
++      usage: [],
++      now: new Date("2026-12-14T12:00:00.000Z"),
++    });
++    expect(byDays.showTrialWarning).toBe(true);
++
++    const byUsage = buildUsageView({
++      status: "TRIAL",
++      planCode: "TRIAL",
++      trialEndsAt: "2026-12-28T00:00:00.000Z",
++      entitlements,
++      usage: [{ feature: "MESSAGES_MONTHLY", consumed: 401, reserved: 0 }],
++      now: new Date("2026-12-14T12:00:00.000Z"),
++    });
++    expect(byUsage.percent).toBe(80);
++    expect(byUsage.showTrialWarning).toBe(true);
++    expect(byUsage.tone).toBe("warning");
++
++    const over = buildUsageView({
++      status: "TRIAL",
++      planCode: "TRIAL",
++      trialEndsAt: "2026-12-28T00:00:00.000Z",
++      entitlements,
++      usage: [{ feature: "MESSAGES_MONTHLY", consumed: 420, reserved: 0 }],
++      now: new Date("2026-12-14T12:00:00.000Z"),
++    });
++    expect(over.showTrialWarning).toBe(true);
++    expect(over.tone).toBe("warning");
++  });
++
++  it("paid users are not trial and get no trial warning", () => {
++    const view = buildUsageView({
++      status: "ACTIVE",
++      planCode: "STARTER",
++      endsAt: "2026-12-16T00:00:00.000Z",
++      entitlements,
++      usage: [{ feature: "MESSAGES_MONTHLY", consumed: 499, reserved: 0 }],
++      now: new Date("2026-12-14T12:00:00.000Z"),
++    });
++    expect(view.isTrial).toBe(false);
++    expect(view.showTrialWarning).toBe(false);
++    expect(view.tone).toBe("danger");
++  });
++
++  it("unlimited or missing limits produce no percent", () => {
++    expect(usagePercent(10, null)).toBeNull();
++    expect(usagePercent(10, 0)).toBeNull();
++    expect(usageTone(null)).toBe("normal");
++    expect(daysLeftUntil(null)).toBeNull();
++    expect(daysLeftUntil("2026-12-13T00:00:00.000Z", new Date("2026-12-14T00:00:00.000Z"))).toBe(0);
++  });
++});
+diff --git a/src/lib/usage-view.ts b/src/lib/usage-view.ts
+new file mode 100644
+index 0000000..75ed0de
+--- /dev/null
++++ b/src/lib/usage-view.ts
+@@ -0,0 +1,118 @@
++/**
++ * Ringkasan pemakaian untuk kartu trial (#76) dan indikator navbar.
++ * Satu tempat hitung supaya dashboard dan navbar tidak pernah beda angka:
++ * keduanya membaca snapshot tagihan + penghitung pemakaian yang sama
++ * dengan halaman Tagihan.
++ */
++
++export interface UsageEntitlement {
++  feature: string;
++  enabled: boolean;
++  limit: string | number | null;
++}
++
++export interface UsageCounter {
++  feature: string;
++  consumed: string | number;
++  reserved: string | number;
++}
++
++export type UsageTone = "normal" | "warning" | "danger";
++
++export interface UsageView {
++  isTrial: boolean;
++  messagesUsed: number;
++  messagesLimit: number | null;
++  broadcastsUsed: number;
++  broadcastsLimit: number | null;
++  devicesLimit: number | null;
++  /** 0-100, dibulatkan. Null kalau paketnya tanpa batas pesan. */
++  percent: number | null;
++  tone: UsageTone;
++  /** Sisa hari masa coba/paket, dibulatkan ke atas. Null kalau tanpa tanggal akhir. */
++  daysLeft: number | null;
++  /** Peringatan kartu trial: sisa <= 3 hari atau pemakaian > 80%. */
++  showTrialWarning: boolean;
++}
++
++function toNumber(value: string | number | null | undefined): number | null {
++  if (value === null || value === undefined) return null;
++  const parsed = Number(value);
++  return Number.isFinite(parsed) ? parsed : null;
++}
++
++export function entitlementLimit(
++  entitlements: UsageEntitlement[],
++  feature: string,
++): number | null {
++  const item = entitlements.find((entry) => entry.feature === feature);
++  if (!item || !item.enabled) return null;
++  return toNumber(item.limit);
++}
++
++export function usedFor(usage: UsageCounter[], feature: string): number {
++  const item = usage.find((entry) => entry.feature === feature);
++  if (!item) return 0;
++  return (toNumber(item.consumed) ?? 0) + (toNumber(item.reserved) ?? 0);
++}
++
++export function usagePercent(used: number, limit: number | null): number | null {
++  if (limit === null || limit <= 0) return null;
++  return Math.min(100, Math.round((used / limit) * 100));
++}
++
++export function usageTone(percent: number | null): UsageTone {
++  if (percent === null) return "normal";
++  if (percent >= 95) return "danger";
++  if (percent > 80) return "warning";
++  return "normal";
++}
++
++export function daysLeftUntil(end: Date | string | null | undefined, now = new Date()): number | null {
++  if (!end) return null;
++  const endDate = end instanceof Date ? end : new Date(end);
++  if (Number.isNaN(endDate.getTime())) return null;
++  const diffMs = endDate.getTime() - now.getTime();
++  if (diffMs <= 0) return 0;
++  return Math.ceil(diffMs / (24 * 60 * 60 * 1000));
++}
++
++export function buildUsageView(input: {
++  status: string;
++  planCode: string;
++  trialEndsAt?: Date | string | null;
++  endsAt?: Date | string | null;
++  entitlements: UsageEntitlement[];
++  usage: UsageCounter[];
++  now?: Date;
++}): UsageView {
++  const isTrial = input.planCode === "TRIAL" && input.status === "TRIAL";
++  const messagesUsed = usedFor(input.usage, "MESSAGES_MONTHLY");
++  const messagesLimit = entitlementLimit(input.entitlements, "MESSAGES_MONTHLY");
++  const percent = usagePercent(messagesUsed, messagesLimit);
++  // Warna/peringatan pakai angka asli, bukan yang dibulatkan:
++  // 401 dari 500 itu sudah lewat 80% walau tampilannya "80%".
++  const rawPercent =
++    messagesLimit !== null && messagesLimit > 0
++      ? (messagesUsed / messagesLimit) * 100
++      : null;
++  const daysLeft = daysLeftUntil(
++    isTrial ? input.trialEndsAt ?? input.endsAt : input.endsAt,
++    input.now,
++  );
++  return {
++    isTrial,
++    messagesUsed,
++    messagesLimit,
++    broadcastsUsed: usedFor(input.usage, "BROADCASTS_MONTHLY"),
++    broadcastsLimit: entitlementLimit(input.entitlements, "BROADCASTS_MONTHLY"),
++    devicesLimit: entitlementLimit(input.entitlements, "DEVICES"),
++    percent,
++    tone: usageTone(rawPercent),
++    daysLeft,
++    showTrialWarning:
++      isTrial &&
++      ((daysLeft !== null && daysLeft <= 3) ||
++        (rawPercent !== null && rawPercent > 80)),
++  };
++}
+-- 
+2.43.0
+
+
+From 6831250d2344b6780a7fe6a837353c957595ef9a Mon Sep 17 00:00:00 2001
+From: Muse <muse@local>
+Date: Mon, 14 Dec 2026 19:01:49 +0700
+Subject: [PATCH 2/2] muse_ai-83: Integrasi dan Antrian Pesan ke sidebar,
+ Bantuan selalu kelihatan
+
+---
+ src/app/dashboard/security/page.tsx        | 34 +--------
+ src/components/dashboard/mobile-nav.tsx    | 77 ++++++--------------
+ src/components/dashboard/nav-items.test.ts | 24 +++++++
+ src/components/dashboard/nav-items.ts      | 81 ++++++++++++++++++++++
+ src/components/dashboard/sidebar-nav.tsx   | 72 +++----------------
+ 5 files changed, 139 insertions(+), 149 deletions(-)
+ create mode 100644 src/components/dashboard/nav-items.test.ts
+ create mode 100644 src/components/dashboard/nav-items.ts
+
+diff --git a/src/app/dashboard/security/page.tsx b/src/app/dashboard/security/page.tsx
+index f833d6b..77a6d7f 100644
+--- a/src/app/dashboard/security/page.tsx
++++ b/src/app/dashboard/security/page.tsx
+@@ -1,51 +1,23 @@
+ import type { Metadata } from "next";
+-import Link from "next/link";
+-import { ChevronRight, LifeBuoy, ListRestart, Plug } from "lucide-react";
+ import { ChangePasswordForm } from "@/components/dashboard/change-password-form";
+ 
+ export const metadata: Metadata = {
+     title: "Pengaturan | PesanPro",
+ };
+ 
+-const otherPages = [
+-    { href: "/dashboard/integrations", label: "Integrasi", description: "Form masuk, webhook keluar, dan kunci API", icon: Plug },
+-    { href: "/dashboard/message-queue", label: "Antrian pesan", description: "Lihat pesan yang sedang atau gagal dikirim", icon: ListRestart },
+-    { href: "/dashboard/support", label: "Bantuan", description: "Cara menghubungi admin", icon: LifeBuoy },
+-];
+-
+ // Halaman pengaturan milik setiap pengguna login. Konfigurasi sistem tinggal
+ // di /dashboard/settings yang dibungkus SuperadminOnly, supaya tenant tidak
+-// pernah bisa membuka setelan platform dari sini.
++// pernah bisa membuka setelan platform dari sini. Integrasi, Antrian Pesan,
++// dan Bantuan sekarang menu sidebar sendiri (#83), tidak lagi ngumpet di sini.
+ export default function SecurityPage() {
+     return (
+         <div className="space-y-8">
+             <div>
+                 <h1 className="pp-page-title">Pengaturan</h1>
+-                <p className="mt-1 text-sm text-muted-foreground">Ganti password, lalu buka pengaturan lain dari sini.</p>
++                <p className="mt-1 text-sm text-muted-foreground">Ganti kata sandi akun Anda.</p>
+             </div>
+ 
+             <ChangePasswordForm />
+-
+-            <section aria-labelledby="halaman-lain">
+-                <h2 id="halaman-lain" className="pp-section-title">Halaman lain</h2>
+-                <ul className="mt-3 divide-y divide-[var(--pp-line)] rounded-md border border-[var(--pp-line)] bg-[var(--pp-white)]">
+-                    {otherPages.map(({ href, label, description, icon: Icon }) => (
+-                        <li key={href}>
+-                            <Link
+-                                href={href}
+-                                className="flex min-h-11 items-center gap-3 px-4 py-3 text-sm transition-colors hover:bg-[var(--pp-mint)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--pp-ink)]"
+-                            >
+-                                <Icon size={18} aria-hidden="true" className="flex-shrink-0 text-[var(--pp-ink)]" />
+-                                <span className="min-w-0 flex-1">
+-                                    <span className="block font-semibold">{label}</span>
+-                                    <span className="block text-muted-foreground">{description}</span>
+-                                </span>
+-                                <ChevronRight size={16} aria-hidden="true" className="flex-shrink-0 text-muted-foreground" />
+-                            </Link>
+-                        </li>
+-                    ))}
+-                </ul>
+-            </section>
+         </div>
+     );
+ }
+diff --git a/src/components/dashboard/mobile-nav.tsx b/src/components/dashboard/mobile-nav.tsx
+index a70859b..6425f73 100644
+--- a/src/components/dashboard/mobile-nav.tsx
++++ b/src/components/dashboard/mobile-nav.tsx
+@@ -5,66 +5,12 @@ import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle, SheetDescri
+ import { Button } from "@/components/ui/button";
+ import { Menu } from "lucide-react";
+ import Link from "next/link";
+-import {
+-    LayoutDashboard,
+-    Users,
+-    Settings,
+-    LogOut,
+-    QrCode,
+-    CalendarClock,
+-    Bell,
+-    BellRing,
+-    Megaphone,
+-    MessageCircleReply,
+-    CreditCard,
+-    BadgeDollarSign,
+-    LifeBuoy,
+-} from "lucide-react";
++import { LogOut } from "lucide-react";
+ import { usePathname } from "next/navigation";
+ import { useSession, signOut } from "next-auth/react";
+ import pkg from "../../../package.json";
+ import { canAccessDashboardPath } from "@/lib/access-policy";
+-
+-interface NavGroup {
+-    label: string;
+-    items: { href: string; label: string; icon: React.ElementType; external?: boolean }[];
+-}
+-
+-const navGroups: NavGroup[] = [
+-    {
+-        label: "Main",
+-        items: [
+-            { href: "/dashboard", label: "Ringkasan", icon: LayoutDashboard },
+-            { href: "/dashboard/sessions", label: "Perangkat & QR", icon: QrCode },
+-        ],
+-    },
+-    {
+-        label: "Pengiriman",
+-        items: [
+-            { href: "/dashboard/broadcast", label: "Kirim Massal", icon: Megaphone },
+-            { href: "/dashboard/autoreply", label: "Balasan Otomatis", icon: MessageCircleReply },
+-            { href: "/dashboard/scheduler", label: "Jadwal Kirim", icon: CalendarClock },
+-        ],
+-    },
+-    {
+-        label: "Akun",
+-        items: [
+-            { href: "/dashboard/billing", label: "Tagihan", icon: CreditCard },
+-            { href: "/dashboard/support", label: "Bantuan", icon: LifeBuoy },
+-            { href: "/dashboard/security", label: "Pengaturan", icon: Settings },
+-        ],
+-    },
+-    {
+-        label: "Operasi",
+-        items: [
+-            { href: "/dashboard/users", label: "Pengguna", icon: Users },
+-            { href: "/dashboard/superadmin", label: "SuperAdmin", icon: BadgeDollarSign },
+-            { href: "/dashboard/settings", label: "Pengaturan aplikasi", icon: Settings },
+-            { href: "/dashboard/notifications", label: "Kirim Pengumuman", icon: Bell },
+-            { href: "/dashboard/announcements", label: "Pengumuman Pop-up", icon: BellRing },
+-        ],
+-    },
+-];
++import { helpNavItem, navGroups } from "./nav-items";
+ 
+ export function MobileNav({ appName = "PesanPro" }: { appName?: string }) {
+     const [open, setOpen] = useState(false);
+@@ -130,6 +76,25 @@ export function MobileNav({ appName = "PesanPro" }: { appName?: string }) {
+                     })}
+                 </nav>
+ 
++
++                {canAccessDashboardPath(userRole, helpNavItem.href) && (
++                    <div className="border-t border-[var(--pp-line)] px-3 py-2">
++                        <Link
++                            href={helpNavItem.href}
++                            onClick={() => setOpen(false)}
++                            className={`
++                                group relative flex min-h-[42px] items-center gap-3 rounded-md border px-3 text-sm font-semibold transition-colors
++                                ${isActive(helpNavItem.href)
++                                    ? "border-[var(--pp-ink)] bg-[var(--pp-highlight)] text-[var(--pp-ink)]"
++                                    : "border-transparent text-muted-foreground hover:bg-[var(--pp-mint)] hover:text-foreground"
++                                }
++                            `}
++                        >
++                            <helpNavItem.icon size={17} className="flex-shrink-0" />
++                            <span className="truncate">{helpNavItem.label}</span>
++                        </Link>
++                    </div>
++                )}
+                 <div className="border-t border-[var(--pp-line)] bg-[var(--pp-paper)] p-4">
+                     <div className="flex items-center gap-3 mb-3">
+                         <div className="flex size-9 items-center justify-center rounded-md border border-[var(--pp-ink)] bg-[var(--pp-mint)] text-xs font-bold">
+diff --git a/src/components/dashboard/nav-items.test.ts b/src/components/dashboard/nav-items.test.ts
+new file mode 100644
+index 0000000..66c0578
+--- /dev/null
++++ b/src/components/dashboard/nav-items.test.ts
+@@ -0,0 +1,24 @@
++import { describe, expect, it } from "vitest";
++import { helpNavItem, navGroups } from "./nav-items";
++
++describe("dashboard nav (#83)", () => {
++  it("Integrasi and Antrian Pesan live in the sidebar groups", () => {
++    const hrefs = navGroups.flatMap((group) => group.items.map((item) => item.href));
++    expect(hrefs).toContain("/dashboard/integrations");
++    expect(hrefs).toContain("/dashboard/message-queue");
++  });
++
++  it("Bantuan is pinned separately and not duplicated in a group", () => {
++    const hrefs = navGroups.flatMap((group) => group.items.map((item) => item.href));
++    expect(helpNavItem.href).toBe("/dashboard/support");
++    expect(hrefs).not.toContain("/dashboard/support");
++  });
++
++  it("no menu href is duplicated", () => {
++    const hrefs = [
++      ...navGroups.flatMap((group) => group.items.map((item) => item.href)),
++      helpNavItem.href,
++    ];
++    expect(new Set(hrefs).size).toBe(hrefs.length);
++  });
++});
+diff --git a/src/components/dashboard/nav-items.ts b/src/components/dashboard/nav-items.ts
+new file mode 100644
+index 0000000..d150528
+--- /dev/null
++++ b/src/components/dashboard/nav-items.ts
+@@ -0,0 +1,81 @@
++import {
++    BadgeDollarSign,
++    Bell,
++    BellRing,
++    CalendarClock,
++    CreditCard,
++    LayoutDashboard,
++    LifeBuoy,
++    ListRestart,
++    Megaphone,
++    MessageCircleReply,
++    Plug,
++    QrCode,
++    Settings,
++    Users,
++} from "lucide-react";
++
++/**
++ * Satu daftar menu untuk sidebar desktop dan menu mobile (#83).
++ * Sebelumnya daftar ini disalin di dua file, jadi menu bisa muncul di
++ * satu tempat tapi hilang di tempat lain. Integrasi dan Antrian pesan
++ * tinggal di grup Pengiriman yang selalu terlihat, bukan lagi ngumpet
++ * di Pengaturan > Halaman lain. Bantuan dipisah sebagai menu tetap di
++ * bawah sidebar supaya selalu ketemu.
++ */
++
++export interface NavItem {
++    href: string;
++    label: string;
++    icon: React.ElementType;
++    external?: boolean;
++}
++
++export interface NavGroup {
++    label: string;
++    items: NavItem[];
++}
++
++export const navGroups: NavGroup[] = [
++    {
++        label: "Main",
++        items: [
++            { href: "/dashboard", label: "Ringkasan", icon: LayoutDashboard },
++            { href: "/dashboard/sessions", label: "Perangkat & QR", icon: QrCode },
++        ],
++    },
++    {
++        label: "Pengiriman",
++        items: [
++            { href: "/dashboard/broadcast", label: "Kirim Massal", icon: Megaphone },
++            { href: "/dashboard/autoreply", label: "Balasan Otomatis", icon: MessageCircleReply },
++            { href: "/dashboard/scheduler", label: "Jadwal Kirim", icon: CalendarClock },
++            { href: "/dashboard/message-queue", label: "Antrian Pesan", icon: ListRestart },
++            { href: "/dashboard/integrations", label: "Integrasi", icon: Plug },
++        ],
++    },
++    {
++        label: "Akun",
++        items: [
++            { href: "/dashboard/billing", label: "Tagihan", icon: CreditCard },
++            { href: "/dashboard/security", label: "Pengaturan", icon: Settings },
++        ],
++    },
++    {
++        label: "Operasi",
++        items: [
++            { href: "/dashboard/users", label: "Pengguna", icon: Users },
++            { href: "/dashboard/superadmin", label: "SuperAdmin", icon: BadgeDollarSign },
++            { href: "/dashboard/settings", label: "Pengaturan aplikasi", icon: Settings },
++            { href: "/dashboard/notifications", label: "Kirim Pengumuman", icon: Bell },
++            { href: "/dashboard/announcements", label: "Pengumuman Pop-up", icon: BellRing },
++        ],
++    },
++];
++
++/** Menu tetap di bawah sidebar/menu mobile, di luar grup yang bisa dilipat. */
++export const helpNavItem: NavItem = {
++    href: "/dashboard/support",
++    label: "Bantuan",
++    icon: LifeBuoy,
++};
+diff --git a/src/components/dashboard/sidebar-nav.tsx b/src/components/dashboard/sidebar-nav.tsx
+index 6fb8033..f2c79da 100644
+--- a/src/components/dashboard/sidebar-nav.tsx
++++ b/src/components/dashboard/sidebar-nav.tsx
+@@ -5,20 +5,6 @@ import Link from "next/link";
+ import { usePathname } from "next/navigation";
+ import { useSession } from "next-auth/react";
+ import { ChevronDown, PanelLeftClose, PanelLeft } from "lucide-react";
+-import {
+-    LayoutDashboard,
+-    Users,
+-    Settings,
+-    QrCode,
+-    CalendarClock,
+-    Bell,
+-    BellRing,
+-    Megaphone,
+-    MessageCircleReply,
+-    CreditCard,
+-    BadgeDollarSign,
+-    LifeBuoy,
+-} from "lucide-react";
+ import { useSidebar } from "./sidebar-context";
+ import {
+     Tooltip,
+@@ -27,54 +13,7 @@ import {
+     TooltipTrigger,
+ } from "@/components/ui/tooltip";
+ import { canAccessDashboardPath } from "@/lib/access-policy";
+-
+-interface NavGroup {
+-    label: string;
+-    items: NavItem[];
+-}
+-
+-interface NavItem {
+-    href: string;
+-    label: string;
+-    icon: React.ElementType;
+-    external?: boolean;
+-}
+-
+-const navGroups: NavGroup[] = [
+-    {
+-        label: "Main",
+-        items: [
+-            { href: "/dashboard", label: "Ringkasan", icon: LayoutDashboard },
+-            { href: "/dashboard/sessions", label: "Perangkat & QR", icon: QrCode },
+-        ],
+-    },
+-    {
+-        label: "Pengiriman",
+-        items: [
+-            { href: "/dashboard/broadcast", label: "Kirim Massal", icon: Megaphone },
+-            { href: "/dashboard/autoreply", label: "Balasan Otomatis", icon: MessageCircleReply },
+-            { href: "/dashboard/scheduler", label: "Jadwal Kirim", icon: CalendarClock },
+-        ],
+-    },
+-    {
+-        label: "Akun",
+-        items: [
+-            { href: "/dashboard/billing", label: "Tagihan", icon: CreditCard },
+-            { href: "/dashboard/support", label: "Bantuan", icon: LifeBuoy },
+-            { href: "/dashboard/security", label: "Pengaturan", icon: Settings },
+-        ],
+-    },
+-    {
+-        label: "Operasi",
+-        items: [
+-            { href: "/dashboard/users", label: "Pengguna", icon: Users },
+-            { href: "/dashboard/superadmin", label: "SuperAdmin", icon: BadgeDollarSign },
+-            { href: "/dashboard/settings", label: "Pengaturan aplikasi", icon: Settings },
+-            { href: "/dashboard/notifications", label: "Kirim Pengumuman", icon: Bell },
+-            { href: "/dashboard/announcements", label: "Pengumuman Pop-up", icon: BellRing },
+-        ],
+-    },
+-];
++import { helpNavItem, navGroups, type NavItem } from "./nav-items";
+ 
+ export function SidebarNav({ userRole: serverRole }: { userRole?: string | null }) {
+     const pathname = usePathname();
+@@ -174,6 +113,15 @@ export function SidebarNav({ userRole: serverRole }: { userRole?: string | null
+             </nav>
+ 
+             <div className="border-t border-[var(--pp-line)] px-3 py-3">
++                {canAccessDashboardPath(userRole, helpNavItem.href) && (
++                    <div className="mb-1">
++                        <NavLink
++                            item={helpNavItem}
++                            active={isActive(helpNavItem.href)}
++                            isCollapsed={isCollapsed}
++                        />
++                    </div>
++                )}
+                 <button
+                     onClick={toggleCollapse}
+                     className="flex min-h-10 w-full items-center justify-center gap-2 rounded-md px-3 py-2 text-xs font-semibold text-muted-foreground hover:bg-[var(--pp-mint)] hover:text-foreground"
+-- 
+2.43.0
+

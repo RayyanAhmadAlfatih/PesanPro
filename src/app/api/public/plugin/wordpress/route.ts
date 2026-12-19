@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { PLUGIN_ZIP_FILENAME, resolvePluginZipBytes } from "@/lib/wordpress-plugin-zip";
+import { logger } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +25,7 @@ export async function GET() {
       },
     });
   } catch (error) {
-    console.error("Plugin download failed:", error);
+    logger.error("PublicAPI", "Plugin download failed:", error);
     return NextResponse.json(
       { status: false, error: "PLUGIN_PACKAGE_UNAVAILABLE", message: "Paket plugin belum tersedia. Coba lagi atau hubungi admin." },
       { status: 500 },

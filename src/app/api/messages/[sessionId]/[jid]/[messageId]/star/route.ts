@@ -3,6 +3,7 @@ import { waManager } from "@/modules/whatsapp/manager";
 import { getAuthenticatedUser, canAccessSession } from "@/lib/api-auth";
 import { normalizeRecipient } from "@/lib/message-recipient";
 import { commercialErrorResponse } from "@/lib/commercial-errors";
+import { logger } from "@/lib/logger";
 
 /**
  * POST /api/messages/{sessionId}/{jid}/{messageId}/star
@@ -57,7 +58,7 @@ export async function POST(
     } catch (error) {
         const commercialError = commercialErrorResponse(error);
         if (commercialError) return commercialError;
-        console.error("Star message error:", error);
+        logger.error("API", "Star message error:", error);
         return NextResponse.json({ status: false, message: "Failed to star/unstar message", error: "Failed to star/unstar message" }, { status: 500 });
     }
 }

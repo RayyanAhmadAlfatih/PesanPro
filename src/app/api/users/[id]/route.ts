@@ -8,6 +8,7 @@ import { passwordSchema } from "@/lib/password-policy";
 import { recordAudit } from "@/lib/audit";
 import { getClientIp } from "@/lib/rate-limit";
 import { waManager } from "@/modules/whatsapp/manager";
+import { logger } from "@/lib/logger";
 
 const updateUserSchema = z.object({
     name: z.string().trim().min(2).max(100).optional(),
@@ -94,7 +95,7 @@ export async function PATCH(
         return NextResponse.json({ status: true, message: "User updated successfully", data: updatedUser });
 
     } catch (error) {
-        console.error("Update user error:", error);
+        logger.error("API", "Update user error:", error);
         return NextResponse.json({ status: false, message: "Failed to update user", error: "Failed to update user" }, { status: 500 });
     }
 }
@@ -235,7 +236,7 @@ export async function DELETE(
             await tx.user.delete({ where: { id } });
         }, { timeout: 30000 });
     } catch (error) {
-        console.error("Delete user error:", error);
+        logger.error("API", "Delete user error:", error);
         const errorMessage = error instanceof Error ? error.message : "Failed to delete user";
         return NextResponse.json({ status: false, message: errorMessage, error: errorMessage }, { status: 500 });
     }
@@ -252,7 +253,7 @@ export async function DELETE(
             userAgent: request.headers.get("user-agent"),
         });
     } catch (auditError) {
-        console.error("Record audit error on user delete:", auditError);
+        logger.error("API", "Record audit error on user delete:", auditError);
     }
 
     return NextResponse.json({ status: true, message: "User deleted successfully" });

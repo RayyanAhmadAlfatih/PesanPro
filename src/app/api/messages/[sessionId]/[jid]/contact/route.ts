@@ -5,6 +5,7 @@ import { normalizeRecipient } from "@/lib/message-recipient";
 import { fireSentWebhook } from "@/lib/webhook";
 import { runWithMessageQuota } from "@/lib/message-quota";
 import { commercialErrorResponse } from "@/lib/commercial-errors";
+import { logger } from "@/lib/logger";
 
 // POST: Send contact card
 export async function POST(
@@ -74,7 +75,7 @@ export async function POST(
     } catch (error) {
         const commercialError = commercialErrorResponse(error);
         if (commercialError) return commercialError;
-        console.error("Send contact error:", error);
+        logger.error("API", "Send contact error:", error);
         return NextResponse.json({ status: false, message: "Failed to send contact", error: "Failed to send contact" }, { status: 500 });
     }
 }

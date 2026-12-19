@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSocketServer } from "@/lib/socket-server";
+import { logger } from "@/lib/logger";
 
 const notificationSchema = z.object({
     title: z.string().trim().min(1).max(160),
@@ -117,7 +118,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ status: false, message: "Invalid Request", error: "Provide targetUserId or broadcast=true" }, { status: 400 });
 
     } catch (e) {
-        console.error(e);
+        logger.error("API", e);
         return NextResponse.json({ status: false, message: "Error creating notification", error: "Error creating notification" }, { status: 500 });
     }
 }

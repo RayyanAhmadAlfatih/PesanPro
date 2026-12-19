@@ -4,6 +4,7 @@ import { getAuthenticatedUser, canAccessSession } from "@/lib/api-auth";
 import { normalizeRecipient } from "@/lib/message-recipient";
 import { commercialErrorResponse } from "@/lib/commercial-errors";
 import { getErrorMessage } from "@/lib/error-utils";
+import { logger } from "@/lib/logger";
 
 // DELETE: Delete message for everyone
 export async function DELETE(
@@ -45,7 +46,7 @@ export async function DELETE(
     } catch (error: unknown) {
         const commercialError = commercialErrorResponse(error);
         if (commercialError) return commercialError;
-        console.error("Delete message error:", error);
+        logger.error("API", "Delete message error:", error);
         const errorMessage = getErrorMessage(error);
         
         if (errorMessage.includes("too old") || errorMessage.includes("time limit")) {
@@ -101,7 +102,7 @@ export async function PATCH(
     } catch (error: unknown) {
         const commercialError = commercialErrorResponse(error);
         if (commercialError) return commercialError;
-        console.error("Edit message error:", error);
+        logger.error("API", "Edit message error:", error);
         return NextResponse.json({ status: false, message: "Failed to edit message", error: "Failed to edit message" }, { status: 500 });
     }
 }

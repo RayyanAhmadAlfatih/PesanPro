@@ -4,6 +4,7 @@ import { getAuthenticatedUser, canAccessSession } from "@/lib/api-auth";
 import { normalizeRecipient } from "@/lib/message-recipient";
 import { runWithMessageQuota } from "@/lib/message-quota";
 import { commercialErrorResponse } from "@/lib/commercial-errors";
+import { logger } from "@/lib/logger";
 
 // POST: Send formatted text message with options (List/Button alternative)
 export async function POST(
@@ -79,7 +80,7 @@ export async function POST(
     } catch (error) {
         const commercialError = commercialErrorResponse(error);
         if (commercialError) return commercialError;
-        console.error("Send list error:", error);
+        logger.error("API", "Send list error:", error);
         return NextResponse.json({ status: false, message: "Failed to send list message", error: "Failed to send list message" }, { status: 500 });
     }
 }

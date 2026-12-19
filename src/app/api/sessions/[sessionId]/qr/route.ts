@@ -2,6 +2,7 @@ import { NextResponse, NextRequest } from "next/server";
 import { waManager } from "@/modules/whatsapp/manager";
 import { getAuthenticatedUser, canAccessSession } from "@/lib/api-auth";
 import QRCode from "qrcode";
+import { logger } from "@/lib/logger";
 
 // GET: Get QR code for session
 export async function GET(
@@ -54,7 +55,7 @@ export async function GET(
         });
 
     } catch (error) {
-        console.error("Get QR error:", error);
+        logger.error("API", "Get QR error:", error);
         return NextResponse.json({ status: false, message: "Failed to get QR code", error: "Failed to get QR code" }, { status: 500 });
     }
 }

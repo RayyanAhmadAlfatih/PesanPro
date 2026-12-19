@@ -1,5 +1,6 @@
 import type { AnyMessageContent, WAMessage, WAMessageContent, WAMessageKey } from "@whiskeysockets/baileys";
 import { prisma } from "@/lib/prisma";
+import { logger } from "./logger";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -113,7 +114,7 @@ export async function buildQuotedMessage(sessionId: string, jid: string, message
                 break;
         }
     } catch (error: unknown) {
-        console.warn("Could not fetch original message for quoted reply context:", error);
+        logger.warn("App", "Could not fetch original message for quoted reply context:", error);
     }
 
     return { key, message, participant, messageTimestamp, pushName };

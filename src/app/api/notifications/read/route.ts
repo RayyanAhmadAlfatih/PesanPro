@@ -2,6 +2,7 @@
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
+import { logger } from "@/lib/logger";
 
 export async function PATCH(req: Request) {
     const session = await auth();
@@ -37,7 +38,7 @@ export async function PATCH(req: Request) {
 
         return NextResponse.json({ status: true, message: "Notifications marked as read" });
     } catch (e) {
-        console.error(e);
+        logger.error("API", e);
         return NextResponse.json({ status: false, message: "Error updating notifications", error: "Error updating notifications" }, { status: 500 });
     }
 }

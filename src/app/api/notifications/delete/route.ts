@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
+import { logger } from "@/lib/logger";
 
 export async function DELETE(req: Request) {
     const session = await auth();
@@ -24,7 +25,7 @@ export async function DELETE(req: Request) {
 
         return NextResponse.json({ status: true, message: "Notification deleted" });
     } catch (e) {
-        console.error(e);
+        logger.error("API", e);
         return NextResponse.json({ status: false, message: "Error deleting notification", error: "Error deleting notification" }, { status: 500 });
     }
 }

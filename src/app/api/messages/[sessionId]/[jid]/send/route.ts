@@ -4,6 +4,7 @@ import { getAuthenticatedUser, canAccessSession } from "@/lib/api-auth";
 import { checkPersistentRateLimit, rateLimitHeaders } from "@/lib/rate-limit";
 import { commercialErrorResponse } from "@/lib/commercial-errors";
 import { enqueueMessage } from "@/lib/message-job-service";
+import { logger } from "@/lib/logger";
 
 export async function POST(
     request: NextRequest,
@@ -74,7 +75,7 @@ export async function POST(
     } catch (error: unknown) {
         const commercialError = commercialErrorResponse(error);
         if (commercialError) return commercialError;
-        console.error("Send message error:", error);
+        logger.error("SendMessage", "Send message error:", error);
         return NextResponse.json({ status: false, message: "Failed to send message", error: "Failed to send message" }, { status: 500 });
     }
 }
