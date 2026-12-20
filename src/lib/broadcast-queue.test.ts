@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { MessageJobError } from "./message-job-errors";
 
 const mocks = vi.hoisted(() => ({
   enqueueMessage: vi.fn(),
@@ -132,6 +133,7 @@ describe("durable broadcast queue", () => {
       idempotencyKey: "recipient-1",
       sessionPublicId: "device-1",
       recipient: "628123456789@s.whatsapp.net",
+      guardBroadcastClaim: { broadcastId: "broadcast-1", claimToken: "worker-a:claim-a", leaseMs: 30_000 },
     }));
     expect(mocks.recipientUpdateMany).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({ id: "recipient-1", status: "PENDING" }),
@@ -145,6 +147,15 @@ describe("durable broadcast queue", () => {
 
     await expect(executeClaimedBroadcast(claim())).resolves.toEqual({ action: "CLAIM_LOST", finalized: false });
     expect(mocks.enqueueMessage).not.toHaveBeenCalled();
+  });
+
+  it("stops when the claim is lost inside the guarded enqueue", async () => {
+    mocks.enqueueMessage.mockRejectedValue(new MessageJobError("BROADCAST_CLAIM_LOST", "Broadcast claim lost before enqueue", 409, true));
+
+    const result = await executeClaimedBroadcast(claim());
+
+    expect(result).toEqual({ action: "CLAIM_LOST", finalized: false });
+    expect(mocks.recipientUpdateMany).not.toHaveBeenCalled();
   });
 
   it("rechecks suppression immediately before enqueue", async () => {

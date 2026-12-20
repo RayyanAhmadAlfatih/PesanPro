@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   followUpFindFirst: vi.fn(),
   followUpUpdateMany: vi.fn(),
   orderFindFirst: vi.fn(),
+  broadcastRecipientFindFirst: vi.fn(),
   sendMessage: vi.fn(),
 }));
 
@@ -11,6 +12,7 @@ vi.mock("@/lib/prisma", () => ({
   prisma: {
     followUpJob: { findFirst: mocks.followUpFindFirst, updateMany: mocks.followUpUpdateMany },
     catalogOrder: { findFirst: mocks.orderFindFirst },
+    broadcastRecipient: { findFirst: mocks.broadcastRecipientFindFirst },
   },
 }));
 vi.mock("./manager", () => ({
@@ -39,7 +41,7 @@ vi.mock("@/lib/logger", () => ({
 
 import { dispatchQueuedMessage } from "./message-adapter";
 
-function job() {
+function job(overrides: Record<string, unknown> = {}) {
   return {
     id: "job-1",
     tenantId: "tenant-1",
@@ -53,6 +55,7 @@ function job() {
     media: null,
     caption: null,
     session: { sessionId: "device-1" },
+    ...overrides,
   } as never;
 }
 
@@ -95,5 +98,29 @@ describe("dispatchQueuedMessage catalog-order follow-up", () => {
       }),
     );
     expect(mocks.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it("does not send a broadcast job after its broadcast is cancelled", async () => {
+    mocks.broadcastRecipientFindFirst.mockResolvedValue({ id: "recipient-1" });
+
+    await expect(dispatchQueuedMessage(job({
+      operation: "broadcast.execute",
+      idempotencyKey: "recipient-1",
+    }))).rejects.toMatchObject({ code: "BROADCAST_CANCELLED" });
+
+    expect(mocks.broadcastRecipientFindFirst).toHaveBeenCalledWith({
+      where: { id: "recipient-1", broadcastLog: { status: "CANCELLED" } },
+      select: { id: true },
+    });
+    expect(mocks.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it("keeps ordinary queued messages outside the broadcast guard", async () => {
+    mocks.sendMessage.mockResolvedValue({ key: { id: "WA-2" } });
+
+    await dispatchQueuedMessage(job({ operation: "messages.text.create" }));
+
+    expect(mocks.sendMessage).toHaveBeenCalledTimes(1);
+    expect(mocks.broadcastRecipientFindFirst).not.toHaveBeenCalled();
   });
 });

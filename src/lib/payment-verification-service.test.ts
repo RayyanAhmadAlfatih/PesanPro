@@ -176,6 +176,19 @@ describe("manual payment verification", () => {
     expect(result.subscription).toMatchObject({ planId: "plan-pro", status: "ACTIVE" });
   });
 
+  it("takes the per-user lock before reading the current subscription period", async () => {
+    const tx = client();
+    await reviewPaymentVerificationInTransaction(tx as never, {
+      verificationId: "payment-1",
+      status: "APPROVED",
+      reviewNote: "Transfer verified",
+      reviewerEmail: "admin@example.com",
+      reviewedAt,
+    });
+
+    expect(tx.user.update.mock.invocationCallOrder[0]).toBeLessThan(tx.subscription.findUnique.mock.invocationCallOrder[0]);
+  });
+
   it("grants a full year when the submission was yearly", async () => {
     const tx = client("YEARLY");
     await reviewPaymentVerificationInTransaction(tx as never, {

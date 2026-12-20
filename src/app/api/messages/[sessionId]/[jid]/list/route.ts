@@ -1,9 +1,10 @@
 import { NextResponse, NextRequest } from "next/server";
-import { waManager } from "@/modules/whatsapp/manager";
-import { getAuthenticatedUser, canAccessSession } from "@/lib/api-auth";
+import { getAuthenticatedUser } from "@/lib/api-auth";
+import { requireIdempotencyKey } from "@/lib/api-v1";
 import { normalizeRecipient } from "@/lib/message-recipient";
-import { runWithMessageQuota } from "@/lib/message-quota";
+import { enqueueMessage } from "@/lib/message-job-service";
 import { commercialErrorResponse } from "@/lib/commercial-errors";
+import { logger } from "@/lib/logger";
 
 // POST: Send formatted text message with options (List/Button alternative)
 export async function POST(
@@ -48,18 +49,6 @@ export async function POST(
             return NextResponse.json({ status: false, message: "Each option must be a non-empty string of at most 100 characters", error: "Each option must be a non-empty string of at most 100 characters" }, { status: 400 });
         }
 
-        // Check if user can access this session
-        const canAccess = await canAccessSession(user.id, user.role, sessionId);
-        if (!canAccess) {
-            return NextResponse.json({ status: false, message: "Forbidden - Cannot access this session", error: "Forbidden - Cannot access this session" }, { status: 403 });
-        }
-
-        const instance = waManager.getInstance(sessionId);
-        if (!instance?.socket) {
-            return NextResponse.json({ status: false, message: "Session not ready", error: "Session not ready" }, { status: 503 });
-        }
-        const socket = instance.socket;
-
         // Format text with title and options list
         let formattedText = `*${title}*\n\n`;
         options.forEach((option: string, index: number) => {
@@ -69,17 +58,23 @@ export async function POST(
             formattedText += `\n_${footer}_`;
         }
 
-        // Send formatted text message
-        await runWithMessageQuota({ userId: user.id, sessionId, endpoint: "message.list" }, () => socket.sendMessage(jid, {
-            text: formattedText
-        }));
+        // List remains a formatted TEXT job, but now uses the durable queue.
+        await enqueueMessage({
+            actor: { id: user.id, role: user.role, ownerId: user.ownerId, apiKeyId: user.apiKeyId },
+            operation: "message.list",
+            idempotencyKey: requireIdempotencyKey(request.headers),
+            sessionPublicId: sessionId,
+            recipient: jid,
+            type: "TEXT",
+            text: formattedText,
+        });
 
         return NextResponse.json({ status: true, message: "Operation successful" });
 
     } catch (error) {
         const commercialError = commercialErrorResponse(error);
         if (commercialError) return commercialError;
-        console.error("Send list error:", error);
+        logger.error("LegacyMessageRoute", "Send list failed", error);
         return NextResponse.json({ status: false, message: "Failed to send list message", error: "Failed to send list message" }, { status: 500 });
     }
 }

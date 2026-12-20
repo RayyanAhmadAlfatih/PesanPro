@@ -162,6 +162,15 @@ export async function reviewPaymentVerificationInTransaction(
     throw new PaymentVerificationReviewError("PAYMENT_PLAN_UNAVAILABLE", "The selected plan is no longer active");
   }
 
+  // Serialize paid-plan writers for this customer before reading the current
+  // period. Without this user-row lock, two different approvals can both read
+  // the same snapshot and deadlock or extend from a stale period.
+  // updatedAt is the only field written; sessionVersion is deliberately untouched.
+  await tx.user.update({
+    where: { id: verification.userId },
+    data: { updatedAt: input.reviewedAt },
+  });
+
   // One approved payment buys one month or one year, whichever the customer
   // actually paid for. The cycle is read from the submission, never inferred
   // from the amount. A same-plan renewal extends the current paid window

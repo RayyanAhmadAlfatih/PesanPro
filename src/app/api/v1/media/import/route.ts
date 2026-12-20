@@ -8,7 +8,7 @@ import { apiV1Error, apiV1Exception, apiV1Success, getRequestId } from "@/lib/ap
 import { getMediaUploadLimits } from "@/lib/media-upload-policy";
 import { storePrivateMedia } from "@/lib/private-media";
 import { resolvePrivateMediaPath } from "@/lib/private-media-storage";
-import { safeFetch, readResponseBufferWithLimit } from "@/lib/ssrf";
+import { SSRFError, safeFetchBufferWithMetadata } from "@/lib/ssrf";
 
 const schema = z.object({
   url: z.string().url().max(2048),
@@ -26,13 +26,24 @@ export async function POST(request: NextRequest) {
     // Media hasil impor dari URL diambil lewat memori dengan batas dokumen;
     // alur unggahan langsung memakai streaming ke disk.
     const maxBytes = limits.documentBytes;
-    const response = await safeFetch(input.url, {}, { timeoutMs: 15_000, maxBytes, maxRedirects: 2 });
-    if (!response.ok) return apiV1Error(requestId, "MEDIA_FETCH_FAILED", "Remote media could not be downloaded", 422);
     let buffer: Buffer;
+    let contentType: string | null;
     try {
-      buffer = await readResponseBufferWithLimit(response, maxBytes);
-    } catch {
-      return apiV1Error(requestId, "MEDIA_TOO_LARGE", "Remote media exceeds the upload limit", 413);
+      const fetched = await safeFetchBufferWithMetadata(input.url, {
+        timeoutMs: 15_000,
+        maxBytes,
+        maxRedirects: 2,
+      });
+      buffer = fetched.buffer;
+      contentType = fetched.contentType;
+    } catch (error) {
+      if (error instanceof SSRFError && /too large|exceeds limit/i.test(error.message)) {
+        return apiV1Error(requestId, "MEDIA_TOO_LARGE", "Remote media exceeds the upload limit", 413);
+      }
+      if (error instanceof SSRFError) {
+        return apiV1Error(requestId, "MEDIA_FETCH_FAILED", "Remote media URL is not allowed", 422);
+      }
+      return apiV1Error(requestId, "MEDIA_FETCH_FAILED", "Remote media could not be downloaded", 422);
     }
 
     //storePrivateMedia menuntut file sementara; tulis buffer hasil unduhan ke
@@ -44,7 +55,7 @@ export async function POST(request: NextRequest) {
       actor: { id: user.id, role: user.role, ownerId: user.ownerId },
       sessionPublicId: input.sessionId,
       originalName: input.fileName || path.basename(new URL(input.url).pathname) || "remote-media",
-      declaredMimeType: response.headers.get("content-type") || "application/octet-stream",
+      declaredMimeType: contentType || "application/octet-stream",
       tempPath,
       head: buffer.subarray(0, 64 * 1024),
       sizeBytes: buffer.length,

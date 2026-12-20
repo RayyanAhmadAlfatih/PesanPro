@@ -250,10 +250,13 @@ app.prepare().then(async () => {
   // device dilakukan di sini dan bukan di proses scheduler.
   const trialSweep = setInterval(() => {
     void import("../lib/trial")
-      .then(async ({ sweepExpiredTrials }) => {
+      .then(async ({ sweepExpiredTrials, isExpiredTrialSession }) => {
         const result = await sweepExpiredTrials();
         if (result.expired === 0) return;
         for (const sessionId of result.sessionIds) {
+          // Payment approval may have activated the user after the sweep query.
+          // Never disconnect a device whose subscription is active now.
+          if (!await isExpiredTrialSession(sessionId)) continue;
           await waManager.logoutSession(sessionId).catch((error) =>
             logger.error("Billing", `Failed to disconnect ${sessionId} after trial expiry`, error));
         }

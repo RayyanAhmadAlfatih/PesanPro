@@ -128,6 +128,7 @@ export async function failMessageJob(job: ClaimedMessageJob, error: unknown) {
   const now = new Date();
   const effectiveMaxAttempts = Math.max(job.maxAttempts, MESSAGE_MAX_ATTEMPTS);
   const shouldRetry = safeError.retryable && job.attempts < effectiveMaxAttempts;
+  const broadcastCancelled = safeError.code === "BROADCAST_CANCELLED";
   const owned = await prisma.messageJob.findFirst({
     where: { id: job.id, status: "PROCESSING", lockedBy: job.claimToken },
     select: { id: true },
@@ -140,11 +141,12 @@ export async function failMessageJob(job: ClaimedMessageJob, error: unknown) {
     const updated = await tx.messageJob.updateMany({
       where: { id: job.id, status: "PROCESSING", lockedBy: job.claimToken },
       data: {
-        status: shouldRetry ? "QUEUED" : "FAILED",
+        status: shouldRetry ? "QUEUED" : broadcastCancelled ? "CANCELLED" : "FAILED",
         maxAttempts: effectiveMaxAttempts,
         availableAt,
-        failedAt: shouldRetry ? null : now,
-        deadLetteredAt: shouldRetry ? null : now,
+        failedAt: shouldRetry || broadcastCancelled ? null : now,
+        deadLetteredAt: shouldRetry || broadcastCancelled ? null : now,
+        ...(broadcastCancelled ? { cancelledAt: now } : {}),
         safeErrorCode: safeError.code,
         safeErrorMessage: safeError.message,
         lastErrorAt: now,
@@ -156,10 +158,18 @@ export async function failMessageJob(job: ClaimedMessageJob, error: unknown) {
     if (updated.count === 0) return false;
     if (!shouldRetry) {
       // Only recipients that have not already been delivered are downgraded;
-      // a late failure must not rewrite a SENT snapshot as FAILED.
+      // a late failure must not rewrite a SENT snapshot as FAILED. A cancelled
+      // broadcast is terminal too, including an orphaned recipient row.
       await tx.broadcastRecipient.updateMany({
-        where: { messageJobId: job.id, status: "ENQUEUED" },
-        data: { status: "FAILED", failedAt: now, safeErrorCode: safeError.code, safeErrorMessage: safeError.message },
+        where: broadcastCancelled ? {
+          OR: [
+            { messageJobId: job.id, status: { in: ["ENQUEUED", "PENDING", "CLAIMED"] } },
+            { id: job.idempotencyKey, status: { in: ["ENQUEUED", "PENDING", "CLAIMED"] } },
+          ],
+        } : { messageJobId: job.id, status: "ENQUEUED" },
+        data: broadcastCancelled
+          ? { status: "CANCELLED", skippedAt: now, failedAt: null, safeErrorCode: "BROADCAST_CANCELLED", safeErrorMessage: safeError.message }
+          : { status: "FAILED", failedAt: now, safeErrorCode: safeError.code, safeErrorMessage: safeError.message },
       });
     }
     await tx.messageJobAttempt.update({
@@ -171,7 +181,7 @@ export async function failMessageJob(job: ClaimedMessageJob, error: unknown) {
         finishedAt: now,
       },
     });
-    if (!shouldRetry && job.whatsappMessageId) {
+    if (!shouldRetry && !broadcastCancelled && job.whatsappMessageId) {
       await tx.messageDeliveryEvent.upsert({
         where: {
           jobId_type_whatsappMessageId: {
@@ -184,7 +194,7 @@ export async function failMessageJob(job: ClaimedMessageJob, error: unknown) {
         update: {},
       });
     }
-    if (!shouldRetry) {
+    if (!shouldRetry && !broadcastCancelled) {
       await createWebhookOutboxEvent(tx, {
         tenantId: job.tenantId,
         sessionDbId: job.sessionId,

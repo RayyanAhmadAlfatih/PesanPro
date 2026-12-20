@@ -28,6 +28,14 @@ export async function applyAdminSubscriptionInTransaction(
     throw new MessageJobError("USER_NOT_FOUND", "User not found", 404, false);
   }
 
+  // Share the per-user mutex with payment approval so both paths calculate
+  // from the latest committed subscription instead of racing each other.
+  // Do not increment sessionVersion here; the existing update below owns that.
+  await tx.user.update({
+    where: { id: input.userId },
+    data: { updatedAt: new Date() },
+  });
+
   const plan = await tx.plan.findUnique({
     where: { id: input.planId },
     include: { entitlements: { where: { feature: "DEVICES" } } },

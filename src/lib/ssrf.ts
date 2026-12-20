@@ -341,7 +341,7 @@ function pinnedGetBuffer(
   target: PinnedTarget,
   timeoutMs: number,
   maxBytes: number,
-): Promise<{ statusCode: number; statusMessage: string; location: string | null; buffer: Buffer }> {
+): Promise<{ statusCode: number; statusMessage: string; location: string | null; contentType: string | null; buffer: Buffer }> {
   return new Promise((resolve, reject) => {
     const client = target.url.protocol === "https:" ? https : http;
     let settled = false;
@@ -370,12 +370,13 @@ function pinnedGetBuffer(
         const statusCode = res.statusCode ?? 0;
         const statusMessage = res.statusMessage ?? "";
         const location = typeof res.headers.location === "string" ? res.headers.location : null;
+        const contentType = typeof res.headers["content-type"] === "string" ? res.headers["content-type"] : null;
         if (statusCode >= 300 && statusCode < 400) {
           res.resume();
           if (settled) return;
           settled = true;
           clearTimeout(timer);
-          resolve({ statusCode, statusMessage, location, buffer: Buffer.alloc(0) });
+          resolve({ statusCode, statusMessage, location, contentType, buffer: Buffer.alloc(0) });
           return;
         }
         const encoding = typeof res.headers["content-encoding"] === "string"
@@ -396,7 +397,7 @@ function pinnedGetBuffer(
             if (settled) return;
             settled = true;
             clearTimeout(timer);
-            resolve({ statusCode, statusMessage, location, buffer });
+            resolve({ statusCode, statusMessage, location, contentType, buffer });
           },
           finishReject,
         );
@@ -410,14 +411,20 @@ function pinnedGetBuffer(
   });
 }
 
+export type SafeFetchBufferResult = {
+  buffer: Buffer;
+  contentType: string | null;
+};
+
 /**
- * Helper to fetch and return buffer with DNS pinning, redirect re-validation,
- * full-body timeout, and size limit enforced on the stream.
+ * Fetch a buffer with DNS pinning, redirect re-validation, full-body timeout,
+ * and a decoded-size limit. Metadata is returned for callers that must retain
+ * the remote content type for media validation.
  */
-export async function safeFetchBuffer(
+export async function safeFetchBufferWithMetadata(
   rawUrl: string,
   opts: SafeFetchOptions = {}
-): Promise<Buffer> {
+): Promise<SafeFetchBufferResult> {
   const { timeoutMs = 10000, maxBytes = 10 * 1024 * 1024, maxRedirects = 2 } = opts;
   let currentUrl = rawUrl;
   for (let redirect = 0; redirect <= maxRedirects; redirect++) {
@@ -434,9 +441,18 @@ export async function safeFetchBuffer(
     if (res.statusCode < 200 || res.statusCode >= 300) {
       throw new Error(`HTTP ${res.statusCode} ${res.statusMessage}`);
     }
-    return res.buffer;
+    return { buffer: res.buffer, contentType: res.contentType };
   }
   throw new SSRFError("Redirect handling failed");
+}
+
+/** Buffer-only compatibility wrapper used by the durable remote-media path. */
+export async function safeFetchBuffer(
+  rawUrl: string,
+  opts: SafeFetchOptions = {}
+): Promise<Buffer> {
+  const result = await safeFetchBufferWithMetadata(rawUrl, opts);
+  return result.buffer;
 }
 
 // Export for testing

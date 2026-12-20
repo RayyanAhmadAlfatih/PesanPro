@@ -1,10 +1,10 @@
 import { NextResponse, NextRequest } from "next/server";
-import { waManager } from "@/modules/whatsapp/manager";
-import { getAuthenticatedUser, canAccessSession } from "@/lib/api-auth";
+import { getAuthenticatedUser } from "@/lib/api-auth";
+import { requireIdempotencyKey } from "@/lib/api-v1";
 import { normalizeRecipient } from "@/lib/message-recipient";
-import { fireSentWebhook } from "@/lib/webhook";
-import { runWithMessageQuota } from "@/lib/message-quota";
+import { enqueueMessage } from "@/lib/message-job-service";
 import { commercialErrorResponse } from "@/lib/commercial-errors";
+import { logger } from "@/lib/logger";
 
 // POST: Send location message
 export async function POST(
@@ -37,37 +37,28 @@ export async function POST(
             return NextResponse.json({ status: false, message: "Longitude must be between -180 and 180", error: "Longitude must be between -180 and 180" }, { status: 400 });
         }
 
-        // Check if user can access this session
-        const canAccess = await canAccessSession(user.id, user.role, sessionId);
-        if (!canAccess) {
-            return NextResponse.json({ status: false, message: "Forbidden - Cannot access this session", error: "Forbidden - Cannot access this session" }, { status: 403 });
-        }
-
-        const instance = waManager.getInstance(sessionId);
-        if (!instance?.socket) {
-            return NextResponse.json({ status: false, message: "Session not ready", error: "Session not ready" }, { status: 503 });
-        }
-        const socket = instance.socket;
-
-        // Send location message
-        const sendResult = await runWithMessageQuota({ userId: user.id, sessionId, endpoint: "message.location" }, () => socket.sendMessage(jid, {
+        // Location is persisted with its coordinates and sent by the worker.
+        await enqueueMessage({
+            actor: { id: user.id, role: user.role, ownerId: user.ownerId, apiKeyId: user.apiKeyId },
+            operation: "message.location",
+            idempotencyKey: requireIdempotencyKey(request.headers),
+            sessionPublicId: sessionId,
+            recipient: jid,
+            type: "LOCATION",
             location: {
                 degreesLatitude: latitude,
                 degreesLongitude: longitude,
-                name: name || undefined,
-                address: address || undefined
-            }
-        }));
-
-        // Fire webhook for sent message (non-blocking)
-        fireSentWebhook(sessionId, jid, { type: 'location', text: name || address || `${latitude},${longitude}` }, sendResult).catch(() => {});
+                ...(name ? { name } : {}),
+                ...(address ? { address } : {}),
+            },
+        });
 
         return NextResponse.json({ status: true, message: "Operation successful" });
 
     } catch (error) {
         const commercialError = commercialErrorResponse(error);
         if (commercialError) return commercialError;
-        console.error("Send location error:", error);
+        logger.error("LegacyMessageRoute", "Send location failed", error);
         return NextResponse.json({ status: false, message: "Failed to send location", error: "Failed to send location" }, { status: 500 });
     }
 }

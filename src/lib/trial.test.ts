@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   claimCreate: vi.fn(),
   claimFindUnique: vi.fn(),
   sessionFindMany: vi.fn(),
+  sessionFindFirst: vi.fn(),
 }));
 
 vi.mock("./prisma", () => ({
@@ -21,11 +22,11 @@ vi.mock("./prisma", () => ({
       create: mocks.claimCreate,
       findUnique: mocks.claimFindUnique,
     },
-    session: { findMany: mocks.sessionFindMany },
+    session: { findMany: mocks.sessionFindMany, findFirst: mocks.sessionFindFirst },
   },
 }));
 
-import { claimTrialNumber, denyTrialForReusedNumber, normalizeTrialNumber, sweepExpiredTrials } from "./trial";
+import { claimTrialNumber, denyTrialForReusedNumber, isExpiredTrialSession, normalizeTrialNumber, sweepExpiredTrials } from "./trial";
 
 function activeTrial(now: Date, daysLeft = 7) {
   return {
@@ -172,5 +173,32 @@ describe("sweepExpiredTrials", () => {
 
     expect(result).toEqual({ expired: 0, sessionIds: [] });
     expect(mocks.sessionFindMany).not.toHaveBeenCalled();
+  });
+
+  it("mengecualikan user yang sudah diaktifkan pembayaran di tengah sweep", async () => {
+    mocks.subscriptionFindMany
+      .mockResolvedValueOnce([{ userId: "user-1" }, { userId: "user-2" }])
+      .mockResolvedValueOnce([{ userId: "user-2" }]);
+    mocks.subscriptionUpdateMany.mockResolvedValue({ count: 2 });
+    mocks.sessionFindMany.mockResolvedValue([{ sessionId: "wa-b" }]);
+
+    const result = await sweepExpiredTrials(now);
+
+    expect(result).toEqual({ expired: 1, sessionIds: ["wa-b"] });
+    expect(mocks.sessionFindMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ userId: { in: ["user-2"] } }),
+    }));
+  });
+
+  it("re-check status sebelum runtime memutus device", async () => {
+    mocks.sessionFindFirst.mockResolvedValue(null);
+
+    await expect(isExpiredTrialSession("wa-paid", now)).resolves.toBe(false);
+    expect(mocks.sessionFindFirst).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        sessionId: "wa-paid",
+        user: { subscription: { status: "EXPIRED", trialEndsAt: { lte: now } } },
+      }),
+    }));
   });
 });

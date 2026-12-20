@@ -1,11 +1,10 @@
-import { MessageJobType } from "@prisma/client";
 import { requireEntitlement } from "./billing";
 import { getEnv } from "./env";
 import { MessageJobError } from "./message-job-errors";
 
 const BYTES_PER_MB = 1024 * 1024;
 
-export type MediaKind = Exclude<MessageJobType, "TEXT">;
+export type MediaKind = "IMAGE" | "VIDEO" | "AUDIO" | "DOCUMENT";
 
 export type MediaUploadLimits = {
   imageBytes: number;

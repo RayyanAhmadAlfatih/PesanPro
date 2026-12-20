@@ -448,8 +448,39 @@ export async function cancelBroadcast(actor: BroadcastActor, broadcastId: string
       },
     });
     if (changed.count === 0) return null;
+    const recipientRows = await tx.broadcastRecipient.findMany({
+      where: { broadcastLogId: broadcastId },
+      select: { id: true, messageJobId: true },
+    });
+    const recipientIds = recipientRows.map((item) => item.id);
+    const linkedJobIds = recipientRows.flatMap((item) => item.messageJobId ? [item.messageJobId] : []);
+    // Include orphaned jobs from a crash between insert and recipient finalize.
+    // Broadcast jobs always use recipient.id as their idempotency key.
+    const queuedJobs = await tx.messageJob.findMany({
+      where: {
+        status: "QUEUED",
+        OR: [
+          { operation: "broadcast.execute", idempotencyKey: { in: recipientIds } },
+          { id: { in: linkedJobIds } },
+        ],
+      },
+      select: { id: true },
+    });
+    const queuedJobIds = queuedJobs.map((item) => item.id);
+    if (queuedJobIds.length > 0) {
+      await tx.messageJob.updateMany({
+        where: { id: { in: queuedJobIds }, status: "QUEUED" },
+        data: { status: "CANCELLED", cancelledAt: now, lockedBy: null, leaseExpiresAt: null, heartbeatAt: null },
+      });
+    }
     const recipients = await tx.broadcastRecipient.updateMany({
-      where: { broadcastLogId: broadcastId, status: { in: ["PENDING", "CLAIMED"] } },
+      where: {
+        broadcastLogId: broadcastId,
+        OR: [
+          { status: { in: ["PENDING", "CLAIMED"] } },
+          { messageJobId: { in: queuedJobIds } },
+        ],
+      },
       data: { status: "CANCELLED", skippedAt: now, safeErrorCode: "BROADCAST_CANCELLED", safeErrorMessage: "Broadcast was cancelled before enqueue" },
     });
     await tx.broadcastLog.update({ where: { id: broadcastId }, data: { cancelled: { increment: recipients.count } } });

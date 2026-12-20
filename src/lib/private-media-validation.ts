@@ -1,8 +1,8 @@
-import { MessageJobType } from "@prisma/client";
+import type { MediaKind } from "./media-upload-policy";
 import { MessageJobError } from "./message-job-errors";
 
 export type MediaInspection = {
-  mediaType: Exclude<MessageJobType, "TEXT">;
+  mediaType: MediaKind;
   mimeType: string;
   extension: string;
 };

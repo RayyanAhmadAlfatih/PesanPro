@@ -97,9 +97,35 @@ export async function sweepExpiredTrials(now = new Date()) {
   });
   if (locked.count === 0) return { expired: 0, sessionIds: [] as string[] };
 
+  // updateMany does not return which rows changed. Re-read the current state
+  // so a payment approval that activated one of the original users is excluded.
+  const stillExpired = await prisma.subscription.findMany({
+    where: { userId: { in: userIds }, status: "EXPIRED", trialEndsAt: { lte: now } },
+    select: { userId: true },
+  });
+  const expiredUserIds = stillExpired.map((item) => item.userId);
+  if (expiredUserIds.length === 0) return { expired: 0, sessionIds: [] as string[] };
+
   const sessions = await prisma.session.findMany({
-    where: { userId: { in: userIds }, status: { not: "LOGGED_OUT" } },
+    where: {
+      userId: { in: expiredUserIds },
+      status: { not: "LOGGED_OUT" },
+      user: { subscription: { status: "EXPIRED", trialEndsAt: { lte: now } } },
+    },
     select: { sessionId: true },
   });
-  return { expired: locked.count, sessionIds: sessions.map((session) => session.sessionId) };
+  return { expired: expiredUserIds.length, sessionIds: sessions.map((session) => session.sessionId) };
+}
+
+/** Re-check immediately before the runtime disconnects a device. */
+export async function isExpiredTrialSession(sessionId: string, now = new Date()) {
+  const session = await prisma.session.findFirst({
+    where: {
+      sessionId,
+      status: { not: "LOGGED_OUT" },
+      user: { subscription: { status: "EXPIRED", trialEndsAt: { lte: now } } },
+    },
+    select: { sessionId: true },
+  });
+  return Boolean(session);
 }

@@ -255,7 +255,16 @@ export async function executeClaimedBroadcast(claim: ClaimedBroadcast) {
     caption: type === "TEXT" ? undefined : renderedMessage,
     mediaId: claim.broadcast.media?.id,
     skipQuotaReservation: true,
+    guardBroadcastClaim: {
+      broadcastId: claim.broadcast.id,
+      claimToken: claim.claimToken,
+      leaseMs: claim.leaseMs,
+    },
+  }).catch((error: unknown) => {
+    if (error instanceof MessageJobError && error.code === "BROADCAST_CLAIM_LOST") return null;
+    throw error;
   });
+  if (!result) return { action: "CLAIM_LOST" as const, finalized: false };
   return {
     action: "ENQUEUED" as const,
     idempotent: result.idempotent,

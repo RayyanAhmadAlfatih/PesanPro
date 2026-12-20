@@ -18,7 +18,14 @@ const mocks = vi.hoisted(() => ({
   suppressionFindMany: vi.fn(),
   contactFindMany: vi.fn(),
   broadcastFindUnique: vi.fn(),
+  broadcastFindFirst: vi.fn(),
   broadcastCreate: vi.fn(),
+  broadcastUpdateMany: vi.fn(),
+  broadcastUpdate: vi.fn(),
+  recipientFindMany: vi.fn(),
+  recipientUpdateMany: vi.fn(),
+  messageJobFindMany: vi.fn(),
+  messageJobUpdateMany: vi.fn(),
   transaction: vi.fn(),
 }));
 
@@ -54,14 +61,22 @@ vi.mock("./prisma", () => ({
     session: { findUnique: mocks.sessionFindUnique },
     suppressionEntry: { findMany: mocks.suppressionFindMany },
     contact: { findMany: mocks.contactFindMany },
-    broadcastLog: { findUnique: mocks.broadcastFindUnique, create: mocks.broadcastCreate },
+    broadcastLog: {
+      findUnique: mocks.broadcastFindUnique,
+      findFirst: mocks.broadcastFindFirst,
+      create: mocks.broadcastCreate,
+      updateMany: mocks.broadcastUpdateMany,
+      update: mocks.broadcastUpdate,
+    },
+    broadcastRecipient: { findMany: mocks.recipientFindMany, updateMany: mocks.recipientUpdateMany },
+    messageJob: { findMany: mocks.messageJobFindMany, updateMany: mocks.messageJobUpdateMany },
     $transaction: mocks.transaction,
   },
 }));
 
 import { Prisma } from "@prisma/client";
 import { QuotaExceededError } from "./usage";
-import { createBroadcast } from "./broadcast-service";
+import { cancelBroadcast, createBroadcast } from "./broadcast-service";
 
 const actor = { id: "user-1", role: "USER" as Role };
 const key = "broadcast-key-12345";
@@ -252,6 +267,55 @@ describe("createBroadcast message quota", () => {
       userId: "user-1",
       feature: "MESSAGES_MONTHLY",
       idempotencyKey: `broadcast-messages:${key}`,
+    });
+  });
+});
+
+describe("cancelBroadcast queued jobs", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.resolveTenantId.mockResolvedValue("owner-1");
+  });
+
+  it("cancels queued and orphaned jobs without touching sent jobs", async () => {
+    const tx = {
+      broadcastLog: { updateMany: vi.fn().mockResolvedValue({ count: 1 }), update: vi.fn() },
+      broadcastRecipient: {
+        findMany: vi.fn().mockResolvedValue([
+          { id: "recipient-1", messageJobId: "job-1" },
+          { id: "recipient-2", messageJobId: null },
+        ]),
+        updateMany: vi.fn().mockResolvedValue({ count: 2 }),
+      },
+      messageJob: {
+        findMany: vi.fn().mockResolvedValue([{ id: "job-1" }, { id: "job-orphan" }]),
+        updateMany: vi.fn().mockResolvedValue({ count: 2 }),
+      },
+    };
+    mocks.transaction.mockImplementationOnce(async (fn: (transaction: unknown) => unknown) => fn(tx));
+    mocks.broadcastFindFirst.mockResolvedValue(storedBroadcast(2));
+
+    await cancelBroadcast(actor, "broadcast-1");
+
+    expect(tx.messageJob.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        status: "QUEUED",
+        OR: expect.arrayContaining([
+          expect.objectContaining({ operation: "broadcast.execute" }),
+          expect.objectContaining({ id: { in: ["job-1"] } }),
+        ]),
+      }),
+    }));
+    expect(tx.messageJob.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ["job-1", "job-orphan"] }, status: "QUEUED" },
+      data: expect.objectContaining({ status: "CANCELLED" }),
+    });
+    expect(tx.broadcastRecipient.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ status: "CANCELLED" }),
+    }));
+    expect(tx.broadcastLog.update).toHaveBeenCalledWith({
+      where: { id: "broadcast-1" },
+      data: { cancelled: { increment: 2 } },
     });
   });
 });

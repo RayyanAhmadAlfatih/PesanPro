@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -171,6 +172,20 @@ export async function POST(request: NextRequest) {
         where: { id: session.user.id },
         data: { whatsappNumber: whatsappToSave },
       });
+      // The user-row write serializes submissions for this customer. Re-check
+      // after taking that lock; the outer check alone is a TOCTOU race.
+      const pendingInsideTransaction = await tx.paymentVerification.findFirst({
+        where: { userId: session.user.id, status: "PENDING" },
+        select: { id: true },
+      });
+      if (pendingInsideTransaction) {
+        throw new MessageJobError(
+          "PAYMENT_ALREADY_PENDING",
+          "Masih ada bukti pembayaran yang menunggu pemeriksaan admin.",
+          409,
+          false,
+        );
+      }
       // Harga, promo, dan kuota dihitung ulang di transaksi yang sama. Body
       // request tidak pernah menentukan nominal transfer.
       const quote = await quotePurchase({
@@ -245,7 +260,7 @@ export async function POST(request: NextRequest) {
         discountAmount: quote.discountAmount,
         promoId: quote.promo?.id ?? null,
       };
-    });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     submission = created.record;
     queuedEmailCount = created.notifications;
     chargedAmount = created.chargedAmount;

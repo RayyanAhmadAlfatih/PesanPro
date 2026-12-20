@@ -10,6 +10,7 @@ import { resolveTenantId } from "./billing";
 import { commitReservedUsage, releaseReservedUsage, reserveUsage } from "./usage";
 import { lockPrivateMediaForUse } from "./private-media-lifecycle";
 import { validateRemoteMediaUrl } from "./remote-media";
+import { parseContacts, parseLocation, parsePoll, type ContactEntry, type LocationContent, type PollContent } from "./legacy-message-content";
 
 const IDEMPOTENCY_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 // Broadcast recipients are charged once in broadcast-service before enqueue.
@@ -37,11 +38,20 @@ export type EnqueueMessageInput = {
   fileName?: string;
   mimeType?: string;
   mentions?: string[];
+  contacts?: ContactEntry[];
+  location?: LocationContent;
+  poll?: PollContent;
   quotedMessageId?: string;
   maxAttempts?: number;
   priority?: number;
   /** Internal only: quota was already consumed by the broadcast batch. */
   skipQuotaReservation?: boolean;
+  /** Internal only: atomically re-check broadcast ownership before insert. */
+  guardBroadcastClaim?: {
+    broadcastId: string;
+    claimToken: string;
+    leaseMs: number;
+  };
 };
 
 export class IdempotencyConflictError extends MessageJobError {
@@ -105,13 +115,20 @@ export async function enqueueMessage(input: EnqueueMessageInput) {
   const session = await prisma.session.findUnique({ where: { sessionId: input.sessionPublicId }, select: { id: true, userId: true } });
   if (!session) throw new MessageJobError("SESSION_NOT_FOUND", "Device was not found", 404, false);
   const recipient = normalizeRecipient(input.recipient);
+  const isMediaType = input.type === "IMAGE" || input.type === "VIDEO" || input.type === "AUDIO" || input.type === "DOCUMENT";
   if (input.type === "TEXT" && !input.text?.trim()) throw new MessageJobError("INVALID_MESSAGE", "Text is required", 422, false);
   if (input.type === "TEXT" && (input.mediaId || input.mediaUrl)) {
     throw new MessageJobError("INVALID_MEDIA", "Text messages cannot include media", 422, false);
   }
-  if (input.type !== "TEXT" && Boolean(input.mediaId) === Boolean(input.mediaUrl)) {
+  if (isMediaType && Boolean(input.mediaId) === Boolean(input.mediaUrl)) {
     throw new MessageJobError("INVALID_MEDIA", "Provide exactly one mediaId or media URL", 422, false);
   }
+  if (!isMediaType && input.type !== "TEXT" && (input.mediaId || input.mediaUrl)) {
+    throw new MessageJobError("INVALID_MEDIA", "Legacy message types cannot include media", 422, false);
+  }
+  if (input.type === "CONTACT") input.contacts = parseContacts(input.contacts);
+  if (input.type === "LOCATION") input.location = parseLocation(input.location);
+  if (input.type === "POLL") input.poll = parsePoll(input.poll);
 
   const mediaUrl = input.mediaUrl ? await validateRemoteMediaUrl(input.mediaUrl) : undefined;
 
@@ -131,6 +148,18 @@ export async function enqueueMessage(input: EnqueueMessageInput) {
     fileName: input.fileName?.trim() || null,
     mimeType: input.mimeType?.trim().toLowerCase() || null,
     mentions: input.mentions ?? [],
+    contacts: input.contacts ?? null,
+    location: input.location ? {
+      degreesLatitude: input.location.degreesLatitude,
+      degreesLongitude: input.location.degreesLongitude,
+      ...(input.location.name !== undefined ? { name: input.location.name } : {}),
+      ...(input.location.address !== undefined ? { address: input.location.address } : {}),
+    } : null,
+    poll: input.poll ? {
+      name: input.poll.name,
+      values: [...input.poll.values],
+      selectableCount: input.poll.selectableCount,
+    } : null,
     quotedMessageId: input.quotedMessageId ?? null,
   } satisfies Prisma.InputJsonObject;
   const requestHash = hashCanonicalJson(requestPayload);
@@ -156,6 +185,23 @@ export async function enqueueMessage(input: EnqueueMessageInput) {
 
   try {
     const job = await prisma.$transaction(async (tx) => {
+      if (input.guardBroadcastClaim) {
+        const now = new Date();
+        const owned = await tx.broadcastLog.updateMany({
+          where: {
+            id: input.guardBroadcastClaim.broadcastId,
+            status: "RUNNING",
+            lockedBy: input.guardBroadcastClaim.claimToken,
+          },
+          data: {
+            heartbeatAt: now,
+            leaseExpiresAt: new Date(now.getTime() + input.guardBroadcastClaim.leaseMs),
+          },
+        });
+        if (owned.count !== 1) {
+          throw new MessageJobError("BROADCAST_CLAIM_LOST", "Broadcast claim lost before enqueue", 409, true);
+        }
+      }
       if (input.mediaId) await lockPrivateMediaForUse(tx, tenantId, input.mediaId);
       return tx.messageJob.create({ data: {
         tenantId,

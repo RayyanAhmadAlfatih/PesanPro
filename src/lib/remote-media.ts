@@ -1,5 +1,5 @@
 import path from "node:path";
-import type { MessageJobType, Prisma } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
 import type { AnyMessageContent } from "@whiskeysockets/baileys";
 import { MessageJobError } from "./message-job-errors";
 import { SSRFError, safeFetchBuffer, validatePublicUrl } from "./ssrf";
@@ -74,7 +74,7 @@ function remoteFileName(remote: RemoteMediaPayload) {
 }
 
 export function buildRemoteMediaContent(
-  type: Exclude<MessageJobType, "TEXT">,
+  type: "IMAGE" | "VIDEO" | "AUDIO" | "DOCUMENT",
   remote: RemoteMediaPayload,
   buffer: Buffer,
   caption?: string | null,

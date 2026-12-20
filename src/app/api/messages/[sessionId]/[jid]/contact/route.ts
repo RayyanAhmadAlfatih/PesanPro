@@ -1,10 +1,9 @@
 import { NextResponse, NextRequest } from "next/server";
-import { waManager } from "@/modules/whatsapp/manager";
-import { getAuthenticatedUser, canAccessSession } from "@/lib/api-auth";
-import { normalizeRecipient } from "@/lib/message-recipient";
-import { fireSentWebhook } from "@/lib/webhook";
-import { runWithMessageQuota } from "@/lib/message-quota";
+import { getAuthenticatedUser } from "@/lib/api-auth";
+import { requireIdempotencyKey } from "@/lib/api-v1";
+import { enqueueMessage } from "@/lib/message-job-service";
 import { commercialErrorResponse } from "@/lib/commercial-errors";
+import { logger } from "@/lib/logger";
 
 // POST: Send contact card
 export async function POST(
@@ -43,38 +42,24 @@ export async function POST(
             }
         }
 
-        // Check if user can access this session
-        const canAccess = await canAccessSession(user.id, user.role, sessionId);
-        if (!canAccess) {
-            return NextResponse.json({ status: false, message: "Forbidden - Cannot access this session", error: "Forbidden - Cannot access this session" }, { status: 403 });
-        }
-
-        const instance = waManager.getInstance(sessionId);
-        if (!instance?.socket) {
-            return NextResponse.json({ status: false, message: "Session not ready", error: "Session not ready" }, { status: 503 });
-        }
-        const socket = instance.socket;
-
-        // Same normalization as the queue-based /send endpoint.
-        const decodedJid = normalizeRecipient(decodeURIComponent(jid));
-
-        // Send contact message
-        const sendResult = await runWithMessageQuota({ userId: user.id, sessionId, endpoint: "message.contact" }, () => socket.sendMessage(decodedJid, {
-            contacts: {
-                displayName: contacts.length > 1 ? "Contacts" : contacts[0].displayName,
-                contacts: contacts
-            }
-        }));
-
-        // Fire webhook for sent message (non-blocking)
-        fireSentWebhook(sessionId, decodedJid, { type: 'contact', text: contacts[0]?.displayName || "" }, sendResult).catch(() => {});
+        // enqueueMessage performs the tenant/session check and reserves quota
+        // atomically with the durable job. The worker sends the contact later.
+        await enqueueMessage({
+            actor: { id: user.id, role: user.role, ownerId: user.ownerId, apiKeyId: user.apiKeyId },
+            operation: "message.contact",
+            idempotencyKey: requireIdempotencyKey(request.headers),
+            sessionPublicId: sessionId,
+            recipient: decodeURIComponent(jid),
+            type: "CONTACT",
+            contacts,
+        });
 
         return NextResponse.json({ status: true, message: "Operation successful" });
 
     } catch (error) {
         const commercialError = commercialErrorResponse(error);
         if (commercialError) return commercialError;
-        console.error("Send contact error:", error);
+        logger.error("LegacyMessageRoute", "Send contact failed", error);
         return NextResponse.json({ status: false, message: "Failed to send contact", error: "Failed to send contact" }, { status: 500 });
     }
 }

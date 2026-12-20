@@ -271,6 +271,9 @@ enum MessageJobType {
   VIDEO
   AUDIO
   DOCUMENT
+  CONTACT
+  LOCATION
+  POLL
 }
 
 enum MessageAttemptStatus {

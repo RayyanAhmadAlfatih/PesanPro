@@ -130,6 +130,7 @@ describe("POST /api/payment-verifications", () => {
       user: { update: vi.fn() },
       promoRedemption: { create: vi.fn() },
       paymentVerification: {
+        findFirst: vi.fn(async () => null),
         create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => ({
           ...data,
           status: "PENDING",
@@ -161,6 +162,25 @@ describe("POST /api/payment-verifications", () => {
     expect(response.status).toBe(409);
     expect(mocks.queuePaymentSubmittedEmails).not.toHaveBeenCalled();
     expect(mocks.queuePaymentSubmittedUserEmail).not.toHaveBeenCalled();
+  });
+
+  it("menolak bukti yang muncul sebagai PENDING setelah lock user", async () => {
+    const create = vi.fn();
+    mocks.prisma.$transaction.mockImplementationOnce(async (fn: (tx: unknown) => unknown) => fn({
+      user: { update: vi.fn() },
+      promoRedemption: { create: vi.fn() },
+      paymentVerification: {
+        findFirst: vi.fn(async () => ({ id: "pending-race" })),
+        create,
+      },
+    }));
+
+    const response = await POST(proofRequest());
+
+    expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toMatchObject({ code: "PAYMENT_ALREADY_PENDING" });
+    expect(create).not.toHaveBeenCalled();
+    expect(mocks.deleteStoredPaymentProof).toHaveBeenCalledTimes(1);
   });
 
   it("tidak mengantre email apa pun saat transfer manual dimatikan", async () => {
@@ -205,7 +225,7 @@ describe("POST /api/payment-verifications", () => {
     expect(accepted.status).toBe(201);
     const tx = mocks.prisma.$transaction.mock.calls[0][0];
     // Transaksi dipanggil dengan fungsi; jalankan untuk melihat update user.
-    const txMock = { user: { update: vi.fn() }, promoRedemption: { create: vi.fn() }, paymentVerification: { create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => ({ ...data, status: "PENDING" })) } };
+    const txMock = { user: { update: vi.fn() }, promoRedemption: { create: vi.fn() }, paymentVerification: { findFirst: vi.fn(async () => null), create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => ({ ...data, status: "PENDING" })) } };
     await tx(txMock);
     expect(txMock.user.update).toHaveBeenCalledWith({
       where: { id: "user-1" },

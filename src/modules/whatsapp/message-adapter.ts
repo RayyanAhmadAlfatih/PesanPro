@@ -8,14 +8,18 @@ import { logger } from "@/lib/logger";
 import { buildRemoteMediaContent, fetchRemoteMediaBuffer, remoteMediaFromRequestPayload } from "@/lib/remote-media";
 import { onMessageSent } from "@/lib/webhook";
 import { buildQuotedMessage } from "@/lib/whatsapp-message";
+import { legacyContentFromPayload } from "@/lib/legacy-message-content";
 import { prisma } from "@/lib/prisma";
 import { waManager } from "./manager";
 
 async function buildMessageContent(job: ClaimedMessageJob): Promise<AnyMessageContent> {
+  const requestPayload = typeof job.requestPayload === "object" && job.requestPayload !== null && !Array.isArray(job.requestPayload)
+    ? job.requestPayload
+    : {};
+  if (job.type === "CONTACT" || job.type === "LOCATION" || job.type === "POLL") {
+    return legacyContentFromPayload(job.type, requestPayload);
+  }
   if (job.type === "TEXT") {
-    const requestPayload = typeof job.requestPayload === "object" && job.requestPayload !== null && !Array.isArray(job.requestPayload)
-      ? job.requestPayload
-      : {};
     const mentions = Array.isArray(requestPayload.mentions)
       ? requestPayload.mentions.filter((value): value is string => typeof value === "string")
       : [];
@@ -126,6 +130,18 @@ export async function dispatchQueuedMessage(job: ClaimedMessageJob) {
   const quoted = quotedMessageId
     ? await buildQuotedMessage(job.session.sessionId, job.recipient, quotedMessageId)
     : undefined;
+  if (job.operation === "broadcast.execute") {
+    // The recipient id is also the durable idempotency key, including for an
+    // orphaned job whose messageJobId was never finalized. Completed broadcasts
+    // are intentionally allowed to deliver their already-enqueued jobs.
+    const cancelled = await prisma.broadcastRecipient.findFirst({
+      where: { id: job.idempotencyKey, broadcastLog: { status: "CANCELLED" } },
+      select: { id: true },
+    });
+    if (cancelled) {
+      throw new MessageJobError("BROADCAST_CANCELLED", "Broadcast was cancelled before delivery", 409, false);
+    }
+  }
   const result = await instance.socket.sendMessage(job.recipient, content, {
     messageId: job.whatsappMessageId ?? undefined,
     ...(quoted ? { quoted } : {}),
