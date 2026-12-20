@@ -10,7 +10,7 @@ describe("manual test script safety", () => {
     const source = files.join("\n");
     expect(source).not.toContain("wag_TESTAPIKEY123");
     expect(source).not.toContain("password123");
-    expect(source).not.toContain("https://wagateway.kingofcoding.my.id/api");
+    expect(source).not.toContain("https://pesanpro.kingofcoding.my.id/api");
     expect(source).not.toMatch(/Using API Key:\s*\$API_KEY/);
   });
 

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { collectReadinessSnapshot } from "@/lib/operations";
+import { readReadinessResult } from "@/lib/readiness-cache";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +14,14 @@ export const dynamic = "force-dynamic";
  */
 export async function GET() {
   try {
-    const snapshot = await collectReadinessSnapshot();
+    const result = await readReadinessResult();
+    if ("error" in result) {
+      return NextResponse.json({ status: "not_ready", check: "readiness", errorCode: "READINESS_CHECK_FAILED" }, {
+        status: 503,
+        headers: { "Cache-Control": "no-store" },
+      });
+    }
+    const snapshot = result.snapshot;
     return NextResponse.json({
       status: snapshot.ok ? "ok" : "not_ready",
       check: "readiness",

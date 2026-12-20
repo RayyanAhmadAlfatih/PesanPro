@@ -1,4 +1,5 @@
 import { purgeExpiredAuditLogs } from "./audit-retention";
+import { purgeSentEmailOutbox } from "./email-outbox";
 import { getEnv } from "./env";
 import { prisma } from "./prisma";
 import { purgeExpiredPrivateMedia } from "./private-media-lifecycle";
@@ -40,7 +41,7 @@ export async function runOperationalMaintenance(now = new Date()) {
   // queued or in-flight work is never dropped by a retention sweep.
   const contentBefore = boundaries.messageBefore;
   const skip = () => Promise.resolve({ count: 0 });
-  const [audit, heartbeats, alerts, autoReplyLogs, overrides, rateLimits, privateMedia, idempotency, messages, pairingCodes, otpChallenges, webhookEvents, webhookDeliveries, webhookAttempts, webhookLogs, messageJobs, scheduledMessages, broadcasts, followUpJobs, stories] = await Promise.all([
+  const [audit, heartbeats, alerts, autoReplyLogs, overrides, rateLimits, privateMedia, idempotency, messages, pairingCodes, otpChallenges, webhookEvents, webhookDeliveries, webhookAttempts, webhookLogs, messageJobs, scheduledMessages, broadcasts, followUpJobs, stories, emailOutbox] = await Promise.all([
     purgeExpiredAuditLogs(env.AUDIT_RETENTION_DAYS, now),
     prisma.runtimeHeartbeat.deleteMany({ where: { heartbeatAt: { lt: boundaries.heartbeatBefore } } }),
     prisma.operationalAlert.deleteMany({
@@ -134,6 +135,7 @@ export async function runOperationalMaintenance(now = new Date()) {
     contentBefore
       ? prisma.story.deleteMany({ where: { timestamp: { lt: contentBefore } } })
       : skip(),
+    purgeSentEmailOutbox(now),
   ]);
 
   return {
@@ -157,6 +159,7 @@ export async function runOperationalMaintenance(now = new Date()) {
     expiredBroadcastLogs: broadcasts.count,
     expiredFollowUpJobs: followUpJobs.count,
     expiredStories: stories.count,
+    expiredEmailOutbox: emailOutbox.count,
     boundaries,
   };
 }

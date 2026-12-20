@@ -3,7 +3,7 @@
 > Untuk siapa: semua pengguna PesanPro.
 > Ringkasan: cari gejala yang Anda alami, ikuti langkah perbaikannya dari atas. Hampir semua masalah selesai tanpa menghubungi admin.
 
-Alamat PesanPro: `https://wagateway.kingofcoding.my.id`
+Alamat PesanPro: `https://pesanpro.kingofcoding.my.id`
 
 ## Daftar isi
 
@@ -215,7 +215,7 @@ Bisa. Risiko naik kalau mengirim massal tanpa izin penerima, terlalu cepat, isi 
 
 ## API error 401, 403, 429
 
-Bagian ini untuk developer. Alamat dasar API: `https://wagateway.kingofcoding.my.id/api/v1`. Kunci API dikirim lewat header `x-api-key`. Detail lengkap ada di [05 — API untuk developer](05-api-developer.md).
+Bagian ini untuk developer. Alamat dasar API: `https://pesanpro.kingofcoding.my.id/api/v1`. Kunci API dikirim lewat header `x-api-key`. Detail lengkap ada di [05 — API untuk developer](05-api-developer.md).
 
 ### 401 — kunci tidak diterima
 

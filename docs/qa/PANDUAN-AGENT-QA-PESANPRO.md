@@ -20,7 +20,7 @@ sebelum pelanggan membayar. Fokusnya:
 
 | Hal             | Nilai                                                                         |
 | --------------- | ----------------------------------------------------------------------------- |
-| Aplikasi        | `https://wagateway.kingofcoding.my.id`                                        |
+| Aplikasi        | `https://pesanpro.kingofcoding.my.id`                                        |
 | Daftar tes      | `ROADMAP-LIVE-TEST.md` (427 tes, urut L0 → L18)                               |
 | Catatan temuan  | `docs/qa/GITHUB-ISSUES-*.md`                                                  |
 | Laporan         | `docs/qa/LAPORAN-*.md`                                                        |

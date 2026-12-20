@@ -7,7 +7,7 @@ import { FormPanel } from "@/components/dashboard/integrations/form-panel";
 import { WebhookPanel } from "@/components/dashboard/integrations/webhook-panel";
 import { ApiKeyPanel } from "@/components/dashboard/integrations/api-key-panel";
 
-const apiBaseUrl = (process.env.NEXT_PUBLIC_APP_URL || process.env.BASE_URL || "https://wagateway.kingofcoding.my.id").replace(/\/+$/, "");
+const apiBaseUrl = (process.env.NEXT_PUBLIC_APP_URL || process.env.BASE_URL || "https://pesanpro.kingofcoding.my.id").replace(/\/+$/, "");
 
 export const metadata = { title: "Integrasi" };
 

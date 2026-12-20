@@ -19,7 +19,7 @@ Semua integrasi memakai **integration token** yang diawali `ppint_`. Token ini b
 Alamat PesanPro yang dipakai di semua pengaturan plugin:
 
 ```text
-https://wagateway.kingofcoding.my.id
+https://pesanpro.kingofcoding.my.id
 ```
 
 Tulis persis seperti itu, tanpa garis miring di akhir.
@@ -65,10 +65,10 @@ Mapping di token juga punya tiga isian:
 Yang dibutuhkan: WordPress 6.7+, PHP 7.4+, Contact Form 7 aktif, dan WP-Cron berjalan.
 
 1. Buat token tipe **Contact Form 7** seperti langkah di atas.
-2. Di dashboard PesanPro, buka **Integrasi → Kunci API**, cari kartu **Plugin WordPress**, unduh ZIP Contact Form 7. Alamat langsungnya: `https://wagateway.kingofcoding.my.id/api/public/plugin/wordpress`
+2. Di dashboard PesanPro, buka **Integrasi → Kunci API**, cari kartu **Plugin WordPress**, unduh ZIP Contact Form 7. Alamat langsungnya: `https://pesanpro.kingofcoding.my.id/api/public/plugin/wordpress`
 3. Di WordPress, buka **Plugins → Add New → Upload Plugin**, pilih ZIP-nya, klik **Install Now**, lalu aktifkan.
 4. Buka **Settings → PesanPro CF7**.
-5. Isi **PesanPro base URL** dengan `https://wagateway.kingofcoding.my.id`.
+5. Isi **PesanPro base URL** dengan `https://pesanpro.kingofcoding.my.id`.
 6. Simpan token. Cara paling aman, tambahkan di `wp-config.php`:
 
    ```php
@@ -96,9 +96,9 @@ Placeholder yang bisa dipakai: `{{field:nama}}` untuk isi field, `{{all_fields}}
 Yang dibutuhkan: WordPress 6.7+, PHP 7.4+, WooCommerce aktif, WP-Cron berjalan.
 
 1. Buat token tipe **WooCommerce**.
-2. Unduh ZIP WooCommerce dari kartu **Plugin WordPress**, atau langsung dari `https://wagateway.kingofcoding.my.id/api/public/plugin/woocommerce`. Unggah dan aktifkan seperti plugin biasa.
+2. Unduh ZIP WooCommerce dari kartu **Plugin WordPress**, atau langsung dari `https://pesanpro.kingofcoding.my.id/api/public/plugin/woocommerce`. Unggah dan aktifkan seperti plugin biasa.
 3. Buka **Settings → PesanPro WooCommerce**.
-4. Isi **PesanPro base URL** dengan `https://wagateway.kingofcoding.my.id`.
+4. Isi **PesanPro base URL** dengan `https://pesanpro.kingofcoding.my.id`.
 5. Simpan token, disarankan di `wp-config.php`:
 
    ```php
@@ -129,9 +129,9 @@ Yang dibutuhkan: WordPress 6.7+, PHP 7.4+, Elementor Pro dengan widget Form akti
 Penting: Elementor memakai token tipe **WordPress (form kustom)**. Tidak ada tipe token khusus Elementor.
 
 1. Buat token tipe **WordPress (form kustom)**.
-2. Unduh ZIP Elementor Form dari kartu **Plugin WordPress**, atau langsung dari `https://wagateway.kingofcoding.my.id/api/public/plugin/elementor`. Unggah dan aktifkan.
+2. Unduh ZIP Elementor Form dari kartu **Plugin WordPress**, atau langsung dari `https://pesanpro.kingofcoding.my.id/api/public/plugin/elementor`. Unggah dan aktifkan.
 3. Buka **Settings → PesanPro Elementor**.
-4. Isi **PesanPro base URL** dengan `https://wagateway.kingofcoding.my.id` dan simpan token, disarankan di `wp-config.php`:
+4. Isi **PesanPro base URL** dengan `https://pesanpro.kingofcoding.my.id` dan simpan token, disarankan di `wp-config.php`:
 
    ```php
    define( 'PESANPRO_ELEMENTOR_TOKEN', 'ppint_xxxxxxxxxxxxxxxx' );
@@ -157,11 +157,11 @@ Placeholder: `{{field:nama}}` memakai ID field, `{{all_fields}}`, `{{formTitle}}
 Google Forms memakai connector Apps Script, bukan plugin WordPress.
 
 1. Buat token tipe **Google Forms**.
-2. Unduh connector dari `https://wagateway.kingofcoding.my.id/api/public/integration/google-forms`. ZIP-nya berisi `Code.gs`, `appsscript.json`, dan README ringkas.
+2. Unduh connector dari `https://pesanpro.kingofcoding.my.id/api/public/integration/google-forms`. ZIP-nya berisi `Code.gs`, `appsscript.json`, dan README ringkas.
 3. Buka form Anda, masuk **Extensions → Apps Script**.
 4. Ganti isi `Code.gs` dan `appsscript.json` dengan isi file dari ZIP.
 5. Buka **Project Settings → Script Properties**, isi:
-   - `PESANPRO_BASE_URL` = `https://wagateway.kingofcoding.my.id`
+   - `PESANPRO_BASE_URL` = `https://pesanpro.kingofcoding.my.id`
    - `PESANPRO_TOKEN` = token `ppint_...` Anda
    - `PESANPRO_STATIC_RECIPIENT` = nomor tetap tujuan, atau `PESANPRO_RECIPIENT_FIELD` = judul pertanyaan nomor WhatsApp
    - `PESANPRO_MESSAGE_TEMPLATE` = isi pesan, boleh dikosongkan
@@ -185,7 +185,7 @@ Jangan menaruh token di dalam kode Apps Script dan jangan membagikan project-nya
 Kalau form plugin Anda tidak ada di daftar, developer bisa mengirim sendiri ke alamat ini dengan token tipe **WordPress (form kustom)**:
 
 ```text
-POST https://wagateway.kingofcoding.my.id/api/v1/integrations/wordpress
+POST https://pesanpro.kingofcoding.my.id/api/v1/integrations/wordpress
 ```
 
 Header wajib:
@@ -233,7 +233,7 @@ define( 'DISABLE_WP_CRON', true );
 
 **403, paket tidak mencakup integrasi.** Periksa paket Anda di menu **Tagihan**.
 
-**404, alamat salah.** Base URL harus persis `https://wagateway.kingofcoding.my.id`, tanpa garis miring di akhir dan tanpa tambahan path.
+**404, alamat salah.** Base URL harus persis `https://pesanpro.kingofcoding.my.id`, tanpa garis miring di akhir dan tanpa tambahan path.
 
 **422 atau recipient_missing, nomor tujuan kosong atau tidak valid.** Nama field penerima tidak cocok dengan nama field di form, atau nomor billing pembeli kosong. Samakan nama field-nya, atau isi nomor tetap.
 

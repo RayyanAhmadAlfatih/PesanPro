@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ updateMany: vi.fn() }));
+const mocks = vi.hoisted(() => ({ updateMany: vi.fn(), deleteMany: vi.fn() }));
 
 vi.mock("./prisma", () => ({
-  prisma: { emailOutbox: { updateMany: mocks.updateMany } },
+  prisma: { emailOutbox: { updateMany: mocks.updateMany, deleteMany: mocks.deleteMany } },
 }));
 
-import { calculateEmailBackoffMs, executeClaimedEmail, failClaimedEmail } from "./email-outbox";
+import { calculateEmailBackoffMs, executeClaimedEmail, failClaimedEmail, purgeSentEmailOutbox } from "./email-outbox";
 import { EmailTransportError } from "./email-transport";
 
 function claim(attempts = 1, maxAttempts = 5) {
@@ -28,7 +28,10 @@ function claim(attempts = 1, maxAttempts = 5) {
 }
 
 describe("email outbox delivery", () => {
-  beforeEach(() => mocks.updateMany.mockReset());
+  beforeEach(() => {
+    mocks.updateMany.mockReset();
+    mocks.deleteMany.mockReset();
+  });
 
   it("marks an owned email as sent after SMTP succeeds", async () => {
     mocks.updateMany.mockResolvedValue({ count: 1 });
@@ -73,5 +76,33 @@ describe("email outbox delivery", () => {
   it("uses deterministic bounded retry delays", () => {
     expect(calculateEmailBackoffMs(3, "email-1")).toBe(calculateEmailBackoffMs(3, "email-1"));
     expect(calculateEmailBackoffMs(20, "email-1")).toBeLessThanOrEqual(36 * 60_000);
+  });
+
+  it("purges only SENT rows older than 30 days", async () => {
+    const now = new Date("2026-12-20T00:00:00.000Z");
+    const old = new Date(now.getTime() - 31 * 86_400_000);
+    const remaining = [
+      { id: "old-sent", status: "SENT", sentAt: old },
+      { id: "new-sent", status: "SENT", sentAt: now },
+      { id: "pending-old", status: "PENDING", sentAt: old },
+      { id: "processing-old", status: "PROCESSING", sentAt: old },
+    ];
+    mocks.deleteMany.mockImplementation(async ({ where }: { where: { status: string; sentAt: { lt: Date } } }) => {
+      let count = 0;
+      for (let index = remaining.length - 1; index >= 0; index -= 1) {
+        const row = remaining[index];
+        if (row.status === where.status && row.sentAt.getTime() < where.sentAt.lt.getTime()) {
+          remaining.splice(index, 1);
+          count += 1;
+        }
+      }
+      return { count };
+    });
+
+    await expect(purgeSentEmailOutbox(now)).resolves.toEqual({ count: 1 });
+    expect(remaining.map((row) => row.id)).toEqual(["new-sent", "pending-old", "processing-old"]);
+    expect(mocks.deleteMany).toHaveBeenCalledWith({
+      where: { status: "SENT", sentAt: { lt: new Date(now.getTime() - 30 * 86_400_000) } },
+    });
   });
 });

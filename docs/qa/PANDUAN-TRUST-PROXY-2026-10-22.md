@@ -63,7 +63,7 @@ su - pesanpro -c "cd /www/wwwroot/PesanPro && pm2 restart pesanpro && pm2 save"
 Lalu cek aplikasi hidup:
 
 ```
-curl -s -o /dev/null -w "%{http_code}\n" https://wagateway.kingofcoding.my.id/api/health/ready
+curl -s -o /dev/null -w "%{http_code}\n" https://pesanpro.kingofcoding.my.id/api/health/ready
 ```
 
 Harus `200`. Kalau `000` atau `503`, tunggu 15 detik lalu ulangi sekali.

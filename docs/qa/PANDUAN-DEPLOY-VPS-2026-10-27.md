@@ -110,8 +110,8 @@ curl -s -o /dev/null -w "health=%{http_code}\n" http://127.0.0.1:3000/api/health
 Lalu dari komputer Anda:
 
 ```bash
-curl -s -o /dev/null -w "%{http_code}\n" https://wagateway.kingofcoding.my.id/api/health/live
-curl -s -o /dev/null -w "%{http_code}\n" https://wagateway.kingofcoding.my.id/auth/login
+curl -s -o /dev/null -w "%{http_code}\n" https://pesanpro.kingofcoding.my.id/api/health/live
+curl -s -o /dev/null -w "%{http_code}\n" https://pesanpro.kingofcoding.my.id/auth/login
 ```
 
 Yang diharapkan: `200` untuk keduanya. Sekitar 30 detik setelah restart biasanya

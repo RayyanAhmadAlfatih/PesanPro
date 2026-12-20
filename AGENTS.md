@@ -20,10 +20,9 @@ dashboard, and the durable message queue.
 
 ## Website domains and deployment boundaries
 
-- Marketing website: `https://pesanpro.kingofcoding.my.id`. Use this domain when working on the public landing page, product introduction, marketing copy, SEO/GEO, and public pricing or feature explanations.
-- Released gateway application: `https://wagateway.kingofcoding.my.id`. This is the public URL for the actual PesanPro gateway product used by customers.
-- Keep these purposes distinct. Do not swap the domains in links, redirects, API examples, callbacks, webhooks, CORS rules, cookie settings, or configuration just to make them look consistent.
-- Do not assume both domains use the same codebase, hosting, deployment pipeline, or environment. Inspect the project and its configuration before changing anything domain-related.
+- Public website, dashboard, auth, and API: `https://pesanpro.kingofcoding.my.id`. Use this domain for functional links, API examples, callbacks, webhooks, CORS rules, cookie settings, and configuration.
+- Historical redirect only: `https://wagateway.kingofcoding.my.id` returned a 301 to the public domain, including `/dashboard`, as verified by the owner on 20 December 2026. Keep it only in explicitly marked historical/redirect notes, never as an active dashboard or API address.
+- Do not assume a hostname implies a separate codebase, hosting provider, deployment pipeline, or environment. Inspect the project and its configuration before changing anything domain-related.
 - When a request says “marketing website”, apply the change to the marketing site. When it refers to the released gateway, application, or customer dashboard, work on the gateway project. If the requested scope is genuinely unclear and could affect the wrong live site, make the safest non-destructive progress and clearly state the assumption.
 - Do not deploy changes, alter DNS, change production secrets, run destructive production commands, or modify live customer data unless the user explicitly asks for that action.
 - Before changing domain or deployment settings, check all relevant references so login, API calls, redirects, webhooks, and customer-facing links continue to point to the intended service.

@@ -17,7 +17,7 @@ Satu nomor hanya boleh tersambung ke satu perangkat PesanPro. Jangan menyambungk
 
 ## Cara menyambungkan dengan QR
 
-1. Masuk dashboard di `https://wagateway.kingofcoding.my.id`, lalu buka menu **Perangkat & QR**.
+1. Masuk dashboard di `https://pesanpro.kingofcoding.my.id`, lalu buka menu **Perangkat & QR**.
 2. Buat perangkat baru dan beri nama yang mudah dikenali, misalnya `CS Utama` atau `Admin Toko`.
 3. Buka perangkat itu. QR akan tampil di layar.
 4. Di ponsel yang nomornya akan disambungkan, buka **WhatsApp → Pengaturan → Perangkat tertaut → Tautkan perangkat**.

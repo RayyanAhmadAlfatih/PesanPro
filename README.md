@@ -150,7 +150,7 @@ Panduan lengkap ada di [`docs/panduan`](docs/panduan/README.md):
 | [18 Katalog](docs/panduan/18-katalog.md) | Produk, harga, stok, dan link katalog |
 | [19 Follow-up](docs/panduan/19-followup.md) | Follow-up pelanggan diam dan pengingat order |
 
-Panduan yang sama juga tersedia di dalam aplikasi pada halaman [`/docs`](https://wagateway.kingofcoding.my.id/docs), dan bisa dibuka dari menu **Dokumentasi** di dashboard. Halaman itu dirender langsung dari `docs/panduan/`, jadi mengubah panduan berarti mengubah website setelah build dan deploy.
+Panduan yang sama juga tersedia di dalam aplikasi pada halaman [`/docs`](https://pesanpro.kingofcoding.my.id/docs), dan bisa dibuka dari menu **Dokumentasi** di dashboard. Halaman itu dirender langsung dari `docs/panduan/`, jadi mengubah panduan berarti mengubah website setelah build dan deploy.
 
 Aturan kerja untuk agen AI ada di [`docs/AGENT-PLAYBOOK.md`](docs/AGENT-PLAYBOOK.md). Draf materi marketing ada di [`docs/marketing`](docs/marketing/README.md).
 

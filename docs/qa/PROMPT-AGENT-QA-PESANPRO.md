@@ -12,7 +12,7 @@ Kamu membantu menguji **PesanPro**, layanan gateway WhatsApp SaaS multi-tenant, 
 4. `docs/qa/LAPORAN-LENGKAP-QA-2026-10-22.md` — ringkasan hasil sejauh ini
 
 **Lingkungan:**
-- Aplikasi: `https://wagateway.kingofcoding.my.id`
+- Aplikasi: `https://pesanpro.kingofcoding.my.id`
 - Nomor uji (SATU-SATUNYA yang boleh dikirimi pesan): `6283877315731` dan `6285282348423`
 - Akun uji: tenant A `testingusera@gmail.com` (sesi `27092015`), tenant B `testinguserb@gmail.com` (sesi `qa-b-session`)
 - Bot WhatsApp: nomor dengan akun "Ria Ulfa" — nomor bisa berganti, jangan asumsikan nomor lama

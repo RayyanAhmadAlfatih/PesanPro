@@ -4,7 +4,9 @@
 
 PesanPro adalah layanan kirim WhatsApp untuk usaha: broadcast, Balasan Otomatis, jadwal kirim, plus API dan webhook untuk developer.
 
-**Dua domain dengan tujuan berbeda:** situs marketing memakai `https://pesanpro.kingofcoding.my.id`, sedangkan dashboard dan aplikasi gateway memakai `https://wagateway.kingofcoding.my.id`. Basis URL API gateway: `https://wagateway.kingofcoding.my.id/api/v1`.
+**Alamat aktif untuk situs, dashboard, auth, dan API:** `https://pesanpro.kingofcoding.my.id`. Basis URL API: `https://pesanpro.kingofcoding.my.id/api/v1`.
+
+> **Catatan sejarah:** `https://wagateway.kingofcoding.my.id` hanya redirect 301 ke domain di atas (diverifikasi pemilik pada 20 Desember 2026), termasuk `/dashboard`; bukan alamat aktif untuk tautan baru.
 
 Akun baru langsung mendapat **trial 14 hari** (500 pesan, 1 perangkat, 30 aturan balasan otomatis, dan broadcast maksimal 50 penerima sekali kirim) tanpa bayar dulu.
 

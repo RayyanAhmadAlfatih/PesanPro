@@ -1,6 +1,6 @@
 # 01 — Memulai untuk UMKM
 
-Panduan ini membawa Anda dari belum punya akun sampai bisa mengirim pesan WhatsApp pertama lewat PesanPro, tanpa menulis kode. Anda mulai dari masa coba gratis 14 hari, jadi tidak perlu transfer apa pun dulu untuk mencoba. Ikuti langkahnya berurutan; semuanya bisa dilakukan sendiri dari dashboard di `https://wagateway.kingofcoding.my.id`.
+Panduan ini membawa Anda dari belum punya akun sampai bisa mengirim pesan WhatsApp pertama lewat PesanPro, tanpa menulis kode. Anda mulai dari masa coba gratis 14 hari, jadi tidak perlu transfer apa pun dulu untuk mencoba. Ikuti langkahnya berurutan; semuanya bisa dilakukan sendiri dari dashboard di `https://pesanpro.kingofcoding.my.id`.
 
 ## Yang perlu disiapkan
 
@@ -10,7 +10,7 @@ Panduan ini membawa Anda dari belum punya akun sampai bisa mengirim pesan WhatsA
 
 ## Langkah 1 — Daftar dan mulai masa coba gratis
 
-1. Buka `https://wagateway.kingofcoding.my.id/auth/register`.
+1. Buka `https://pesanpro.kingofcoding.my.id/auth/register`.
 2. Isi nama, alamat email, dan nomor WhatsApp Anda. Nomor WhatsApp wajib diisi.
 3. Klik tombol kirim kode. PesanPro mengirim kode 6 angka ke email Anda.
 4. Buka email Anda, lalu masukkan kode 6 angka itu ke form pendaftaran. Kode berlaku 10 menit. Kalau belum datang, periksa folder spam, lalu minta kode baru setelah jeda 60 detik.

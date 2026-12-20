@@ -17,7 +17,7 @@ vi.mock("./rate-limit", () => ({ getClientIp: vi.fn(() => "127.0.0.1") }));
 import { getAuthenticatedUser, isSameOriginRequest } from "./api-auth";
 import { auth } from "./auth";
 
-const BASE = "https://wagateway.example.com/api/v1/messages/text";
+const BASE = "https://pesanpro.example.com/api/v1/messages/text";
 
 function request(method: string, headers: Record<string, string> = {}, url = BASE) {
   return new NextRequest(url, { method, headers });
@@ -31,7 +31,7 @@ describe("isSameOriginRequest (cookie CSRF defence)", () => {
   });
 
   it("allows a same-origin state-changing request", () => {
-    expect(isSameOriginRequest(request("POST", { origin: "https://wagateway.example.com" }))).toBe(true);
+    expect(isSameOriginRequest(request("POST", { origin: "https://pesanpro.example.com" }))).toBe(true);
   });
 
   it("rejects a foreign origin", () => {
@@ -46,7 +46,7 @@ describe("isSameOriginRequest (cookie CSRF defence)", () => {
     expect(
       isSameOriginRequest(request("POST", {
         "sec-fetch-site": "cross-site",
-        origin: "https://wagateway.example.com",
+        origin: "https://pesanpro.example.com",
       })),
     ).toBe(false);
   });
@@ -56,7 +56,7 @@ describe("isSameOriginRequest (cookie CSRF defence)", () => {
   });
 
   it("allows a same-origin referer when origin is absent", () => {
-    expect(isSameOriginRequest(request("POST", { referer: "https://wagateway.example.com/dashboard" }))).toBe(true);
+    expect(isSameOriginRequest(request("POST", { referer: "https://pesanpro.example.com/dashboard" }))).toBe(true);
   });
 
   it("rejects requests without origin, referer, or fetch-site", () => {
@@ -74,22 +74,22 @@ describe("isSameOriginRequest (cookie CSRF defence)", () => {
   it("honours x-forwarded-host behind a reverse proxy", () => {
     expect(
       isSameOriginRequest(request("POST", {
-        origin: "https://wagateway.example.com",
+        origin: "https://pesanpro.example.com",
         host: "internal.local:3000",
-        "x-forwarded-host": "wagateway.example.com",
+        "x-forwarded-host": "pesanpro.example.com",
       })),
     ).toBe(true);
     expect(
       isSameOriginRequest(request("POST", {
         origin: "https://evil.example.com",
         host: "internal.local:3000",
-        "x-forwarded-host": "wagateway.example.com",
+        "x-forwarded-host": "pesanpro.example.com",
       })),
     ).toBe(false);
   });
 
   it("rejects an origin that shares the site but not the host", () => {
-    expect(isSameOriginRequest(request("POST", { origin: "https://evil.wagateway.example.com" }))).toBe(false);
+    expect(isSameOriginRequest(request("POST", { origin: "https://evil.pesanpro.example.com" }))).toBe(false);
   });
 });
 
@@ -123,7 +123,7 @@ describe("getAuthenticatedUser CSRF and API-key fail-closed behaviour", () => {
   });
 
   it("still authenticates a session-authenticated same-origin POST (dashboard keeps working)", async () => {
-    const req = request("POST", { origin: "https://wagateway.example.com" });
+    const req = request("POST", { origin: "https://pesanpro.example.com" });
 
     await expect(getAuthenticatedUser(req)).resolves.toMatchObject({ id: "user-1", authMethod: "session" });
   });

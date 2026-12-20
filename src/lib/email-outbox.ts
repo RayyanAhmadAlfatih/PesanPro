@@ -5,6 +5,14 @@ import { EmailTransportError, sendSmtpEmail, type OutgoingEmail } from "./email-
 
 export const DEFAULT_EMAIL_LEASE_MS = 30_000;
 export const MAX_EMAIL_ATTEMPTS = 5;
+export const EMAIL_OUTBOX_SENT_RETENTION_DAYS = 30;
+
+export function purgeSentEmailOutbox(now = new Date()) {
+  const sentBefore = new Date(now.getTime() - EMAIL_OUTBOX_SENT_RETENTION_DAYS * 86_400_000);
+  return prisma.emailOutbox.deleteMany({
+    where: { status: "SENT", sentAt: { lt: sentBefore } },
+  });
+}
 
 export type ClaimedEmail = { email: EmailOutbox; claimToken: string; leaseMs: number };
 export type EmailDeliverer = (email: OutgoingEmail) => Promise<void>;

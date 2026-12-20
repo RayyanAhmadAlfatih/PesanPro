@@ -704,7 +704,7 @@ export default async function Home() {
                     POST /api/v1/messages/text
                   </div>
                   <pre className="overflow-x-auto px-5 py-4 font-[family-name:var(--font-mono-ui)] text-xs leading-relaxed text-[#dff3d0]">
-{`curl -X POST https://wagateway.kingofcoding.my.id/api/v1/messages/text \\
+{`curl -X POST https://pesanpro.kingofcoding.my.id/api/v1/messages/text \\
   -H "x-api-key: <kunci-api>" \\
   -H "Idempotency-Key: 7f3c1a90-2b6e-4d18-9a55-1c0e2f8b4d61" \\
   -H "Content-Type: application/json" \\
@@ -916,7 +916,7 @@ export default async function Home() {
               <Link href="#fitur" className="hover:text-[var(--pp-terracotta)]">Fitur</Link>
               <Link href="#harga" className="hover:text-[var(--pp-terracotta)]">Harga</Link>
               <Link href="#faq" className="hover:text-[var(--pp-terracotta)]">FAQ</Link>
-              <Link href="https://wagateway.kingofcoding.my.id/docs" className="hover:text-[var(--pp-terracotta)]">Dokumentasi</Link>
+              <Link href="https://pesanpro.kingofcoding.my.id/docs" className="hover:text-[var(--pp-terracotta)]">Dokumentasi</Link>
               <Link href="/privacy" className="hover:text-[var(--pp-terracotta)]">Kebijakan privasi</Link>
               <Link href="/terms" className="hover:text-[var(--pp-terracotta)]">Syarat layanan</Link>
               <Link href={signedIn ? "/dashboard" : "/auth/login"} className="hover:text-[var(--pp-terracotta)]">

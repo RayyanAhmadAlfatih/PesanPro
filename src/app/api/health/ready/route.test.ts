@@ -1,13 +1,22 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ collectReadinessSnapshot: vi.fn() }));
 
 vi.mock("@/lib/operations", () => ({ collectReadinessSnapshot: mocks.collectReadinessSnapshot }));
 
 import { GET } from "./route";
+import { READINESS_CACHE_MS, resetReadinessCache } from "@/lib/readiness-cache";
 
 describe("public readiness probe", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetReadinessCache();
+  });
+
+  afterEach(() => {
+    resetReadinessCache();
+    vi.useRealTimers();
+  });
 
   it("never leaks the storage path, disk capacity, or heartbeat timestamps", async () => {
     mocks.collectReadinessSnapshot.mockResolvedValue({
@@ -65,5 +74,32 @@ describe("public readiness probe", () => {
     const response = await GET();
     expect(response.status).toBe(503);
     expect(await response.json()).toMatchObject({ status: "not_ready", errorCode: "READINESS_CHECK_FAILED" });
+  });
+
+  it("deduplicates a burst of unauthenticated readiness requests", async () => {
+    mocks.collectReadinessSnapshot.mockResolvedValue({ ok: true, timestamp: new Date() });
+
+    const [first, second] = await Promise.all([GET(), GET()]);
+    const third = await GET();
+
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    expect(third.status).toBe(200);
+    expect(mocks.collectReadinessSnapshot).toHaveBeenCalledTimes(1);
+  });
+
+  it("refreshes readiness after the short cache window", async () => {
+    vi.useFakeTimers();
+    mocks.collectReadinessSnapshot
+      .mockResolvedValueOnce({ ok: true, timestamp: new Date() })
+      .mockResolvedValueOnce({ ok: false, timestamp: new Date() });
+
+    expect((await GET()).status).toBe(200);
+    expect((await GET()).status).toBe(200);
+    expect(mocks.collectReadinessSnapshot).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(READINESS_CACHE_MS + 1);
+    expect((await GET()).status).toBe(503);
+    expect(mocks.collectReadinessSnapshot).toHaveBeenCalledTimes(2);
   });
 });
