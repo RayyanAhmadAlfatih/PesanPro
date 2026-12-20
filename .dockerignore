@@ -29,6 +29,18 @@ test-*.js
 fix_test.js
 *.patch
 
+# QA credentials, local secrets, archives, and runtime data
+scripts/qa-*
+l13-04-secret.txt
+qa-cookie-a.txt
+qa-cookie-b.txt
+JANGAN DIBACA!.md
+*.zip
+*.tar.gz
+backups/
+data/
+logs/
+
 # Environment
 .env
 .env.local

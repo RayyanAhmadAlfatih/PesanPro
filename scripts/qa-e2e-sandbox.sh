@@ -3,8 +3,15 @@
 # instance (own MariaDB, own seeded tenant). No real WhatsApp: the durable
 # worker is not running, so every enqueued job stays QUEUED and nothing is sent.
 set -u
+if [ "${NODE_ENV:-}" = "production" ] || [ "${PESANPRO_QA_SANDBOX:-}" != "true" ]; then
+  echo "Refusing to run QA outside the opted-in non-production sandbox" >&2
+  exit 1
+fi
+: "${QA_API_KEY:?Set QA_API_KEY to a random sandbox-only key}"
+: "${QA_TENANT_EMAIL:?Set QA_TENANT_EMAIL for the sandbox tenant}"
+: "${QA_TENANT_PASSWORD:?Set QA_TENANT_PASSWORD for the sandbox tenant}"
 BASE="http://localhost:3000"
-API_KEY="wag_qa_test_key_0001"
+API_KEY="$QA_API_KEY"
 JAR="/tmp/qa-cookies.txt"
 rm -f "$JAR"
 PASS=0
@@ -25,7 +32,7 @@ echo "== Login (dashboard session) =="
 sudo mysql pesanpro -e "DELETE FROM RateLimitBucket;"
 CSRF=$(curl -s -c "$JAR" "$BASE/api/auth/csrf" | sed 's/.*"csrfToken":"\([^"]*\)".*/\1/')
 LOGIN_CODE=$(curl -s -o /tmp/qa-login.out -w '%{http_code}' -b "$JAR" -c "$JAR" -X POST "$BASE/api/auth/callback/credentials" \
-  --data-urlencode "csrfToken=$CSRF" --data-urlencode "email=qa-tenant@example.com" --data-urlencode "password=QaTenant#2026" \
+  --data-urlencode "csrfToken=$CSRF" --data-urlencode "email=$QA_TENANT_EMAIL" --data-urlencode "password=$QA_TENANT_PASSWORD" \
   --data-urlencode "callbackUrl=$BASE/dashboard")
 if [ "$LOGIN_CODE" = "200" ] || [ "$LOGIN_CODE" = "302" ]; then PASS=$((PASS+1)); echo "PASS  login dashboard (got $LOGIN_CODE)"; else FAIL=$((FAIL+1)); echo "FAIL  login dashboard (got $LOGIN_CODE)"; fi
 

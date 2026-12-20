@@ -304,7 +304,7 @@ export default function BillingPage() {
         fetch("/api/billing/summary", { cache: "no-store" }),
         fetch("/api/plans", { cache: "no-store" }),
         fetch("/api/payment-verifications", { cache: "no-store" }),
-        fetch("/api/public/onboarding", { cache: "no-store" })
+        fetch("/api/billing/payment-info", { cache: "no-store" })
           .then(async (response) => {
             if (!response.ok) return null;
             const payload = await response.json() as { data?: { payment?: PaymentInfo; supportWhatsapp?: string } };

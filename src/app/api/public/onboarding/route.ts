@@ -8,9 +8,9 @@ export const dynamic = "force-dynamic";
  * Public onboarding payload for the sign-up screen.
  *
  * Registration happens before the account exists, so this route cannot require
- * a session. It exposes only what a payer needs: the paid plans, the payment
- * methods the operator enabled, and the active manual bank accounts. Everything
- * else in SystemConfig stays behind the superadmin settings route.
+ * a session. It exposes only public plan and payment-readiness information.
+ * Bank account details are never included; authenticated billing uses a separate
+ * endpoint for those details.
  *
  * `supportWhatsapp` is the same help number the dashboard Support page shows;
  * the PENDING screen after submitting a proof links to it (owner decision,
@@ -46,12 +46,6 @@ export async function GET() {
     getPaymentMethodsSnapshot(),
   ]);
 
-  const accounts = await prisma.paymentAccount.findMany({
-    where: { isActive: true },
-    select: { id: true, bankName: true, accountNumber: true, accountHolder: true, isDefault: true },
-    orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-  });
-
   return NextResponse.json(
     {
       data: {
@@ -59,7 +53,7 @@ export async function GET() {
         supportWhatsapp: config?.supportWhatsapp ?? "",
         payment: {
           note: config?.paymentNote ?? "",
-          accounts: accounts.map((account) => ({ ...account })),
+          accounts: [],
           methods: serializePaymentMethodsForPublic(methods),
           // Penjaga lama dipertahankan: pendaftaran terblokir kalau tidak ada
           // cara bayar yang siap sama sekali.

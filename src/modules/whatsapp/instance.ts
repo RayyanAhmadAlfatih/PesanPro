@@ -11,6 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { browserIdentity } from "@/lib/wa-device-identity";
 import { createPrismaAuthState } from "./auth/usePrismaAuthState";
 import { Server } from "socket.io";
+import { emitSessionEvent } from "@/server/socket-rooms";
 import pino from "pino";
 import { bindSessionStore } from "./store";
 import { syncGroups } from "./store/groups";
@@ -151,11 +152,11 @@ export class WhatsAppInstance {
      * and must not create duplicate connection.update deliveries.
      */
     private emitConnectionUpdate(status: DeviceStatus, qr: string | null = null, pairingCode: string | null = null) {
-        this.io?.to(this.sessionId).emit("connection.update", {
+        emitSessionEvent(this.io, this.sessionId, "connection.update", {
             status,
             qr,
             ...(pairingCode ? { pairingCode } : {}),
-        });
+        }, "device");
         if (this.lastWebhookStatus === status) return;
         this.lastWebhookStatus = status;
         void onConnectionUpdate(this.sessionId, status);

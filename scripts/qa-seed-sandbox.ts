@@ -2,16 +2,24 @@
 import bcrypt from "bcryptjs";
 import crypto from "node:crypto";
 import { EntitlementFeature, PrismaClient } from "@prisma/client";
+import { buildApiKeyPreview, generateApiKey, hashApiKey } from "../src/lib/api-key";
+
+if (process.env.NODE_ENV === "production" || process.env.PESANPRO_QA_SANDBOX !== "true") {
+  throw new Error("QA seed requires PESANPRO_QA_SANDBOX=true and a non-production environment");
+}
+
+function requiredEnv(name: string) {
+  const value = process.env[name];
+  if (!value) throw new Error(`${name} is required`);
+  return value;
+}
+
+const tenantEmail = requiredEnv("QA_TENANT_EMAIL");
+const adminEmail = requiredEnv("QA_ADMIN_EMAIL");
 
 const prisma = new PrismaClient();
 
-function sha256(value: string) {
-  return crypto.createHash("sha256").update(value, "utf8").digest("hex");
-}
-
 async function main() {
-  const tenantEmail = "qa-tenant@example.com";
-  const adminEmail = "qa-admin@example.com";
 
   const existingTenant = await prisma.user.findUnique({ where: { email: tenantEmail } });
   if (existingTenant) {
@@ -59,7 +67,9 @@ async function main() {
     }
   }
 
-  const tenantPasswordHash = await bcrypt.hash("QaTenant#2026", 10);
+  const tenantPassword = crypto.randomBytes(32).toString("base64url");
+  const adminPassword = crypto.randomBytes(32).toString("base64url");
+  const tenantPasswordHash = await bcrypt.hash(tenantPassword, 10);
   const tenant = await prisma.user.create({
     data: {
       email: tenantEmail,
@@ -84,7 +94,7 @@ async function main() {
     data: {
       email: adminEmail,
       name: "QA Admin",
-      password: await bcrypt.hash("QaAdmin#2026", 10),
+      password: await bcrypt.hash(adminPassword, 10),
       role: "SUPERADMIN",
       status: "ACTIVE",
     },
@@ -99,7 +109,7 @@ async function main() {
     },
   });
 
-  const rawApiKey = "wag_qa_test_key_0001";
+  const rawApiKey = generateApiKey();
   const scopes = [
     "message:send", "message:read", "media:read", "media:write",
     "schedule:read", "schedule:write", "broadcast:read", "broadcast:write",
@@ -109,14 +119,14 @@ async function main() {
     data: {
       userId: tenant.id,
       name: "QA full scope",
-      keyHash: sha256(rawApiKey),
-      preview: `${rawApiKey.slice(0, 8)}...${rawApiKey.slice(-4)}`,
+      keyHash: hashApiKey(rawApiKey),
+      preview: buildApiKeyPreview(rawApiKey),
       scopes,
       ipAllowlist: undefined,
     },
   });
 
-  console.log(JSON.stringify({ tenantId: tenant.id, sessionId: session.id, apiKey: rawApiKey }));
+  console.log(JSON.stringify({ tenantId: tenant.id, sessionId: session.id, apiKeyPreview: buildApiKeyPreview(rawApiKey) }));
 }
 
 main()

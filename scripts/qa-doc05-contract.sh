@@ -1,9 +1,16 @@
 #!/usr/bin/env bash
 # Verify every example in docs/panduan/05-api-developer.md against the real API
-# running in this sandbox. Tenant: qa-tenant@example.com, device cs-qa-1.
+# running in this sandbox. Tenant and credentials come from the environment.
 set -u
+if [ "${NODE_ENV:-}" = "production" ] || [ "${PESANPRO_QA_SANDBOX:-}" != "true" ]; then
+  echo "Refusing to run QA outside the opted-in non-production sandbox" >&2
+  exit 1
+fi
+: "${QA_API_KEY:?Set QA_API_KEY to a random sandbox-only key}"
+: "${QA_TENANT_EMAIL:?Set QA_TENANT_EMAIL for the sandbox tenant}"
+: "${QA_TENANT_PASSWORD:?Set QA_TENANT_PASSWORD for the sandbox tenant}"
 BASE="http://localhost:3000"
-KEY="wag_qa_test_key_0001"
+KEY="$QA_API_KEY"
 RUN=$RANDOM
 PASS=0
 FAIL=0
@@ -121,8 +128,8 @@ echo "== Doc 11: auth model =="
 JAR=/tmp/d5jar.txt; rm -f "$JAR"
 CSRF=$(curl -s -c "$JAR" "$BASE/api/auth/csrf" | sed 's/.*"csrfToken":"\([^"]*\)".*/\1/')
 curl -s -o /dev/null -b "$JAR" -c "$JAR" -X POST "$BASE/api/auth/callback/credentials" \
-  --data-urlencode "csrfToken=$CSRF" --data-urlencode "email=qa-tenant@example.com" \
-  --data-urlencode "password=QaTenant#2026" --data-urlencode "callbackUrl=$BASE/dashboard"
+  --data-urlencode "csrfToken=$CSRF" --data-urlencode "email=$QA_TENANT_EMAIL" \
+  --data-urlencode "password=$QA_TENANT_PASSWORD" --data-urlencode "callbackUrl=$BASE/dashboard"
 C=$(curl -s -o /tmp/d5x.out -w '%{http_code}' -b "$JAR" -X POST "$BASE/api/v1/messages/text" \
   -H "Origin: https://evil.example.com" -H "Content-Type: text/plain" \
   -d '{"sessionId":"cs-qa-1","recipient":"628123456789","text":"csrf"}')

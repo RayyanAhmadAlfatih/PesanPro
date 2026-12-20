@@ -18,7 +18,15 @@ import {
 
 export { readIntegrationToken } from "./integration-contract";
 
-export type IntegrationActor = { id: string; role: Role; ownerId?: string | null; email?: string | null; apiKeyId?: string };
+export type IntegrationActor = {
+  id: string;
+  role: Role;
+  ownerId?: string | null;
+  email?: string | null;
+  apiKeyId?: string;
+  authMethod?: "apiKey" | "session";
+  apiKeyScopes?: string[];
+};
 
 export type IntegrationMessageInput = IntegrationMessageContract;
 
@@ -64,6 +72,18 @@ async function tenantId(actor: IntegrationActor) {
   return value;
 }
 
+export function assertIntegrationTokenCreationAllowed(actor: IntegrationActor) {
+  const isApiKey = actor.authMethod === "apiKey" || Boolean(actor.apiKeyId);
+  if (isApiKey && !actor.apiKeyScopes?.includes("message:send")) {
+    throw new MessageJobError(
+      "INTEGRATION_SCOPE_DENIED",
+      "API key requires message:send scope to create an integration token",
+      403,
+      false,
+    );
+  }
+}
+
 export async function createIntegrationToken(actor: IntegrationActor, input: {
   name: string;
   type: IntegrationType;
@@ -71,6 +91,7 @@ export async function createIntegrationToken(actor: IntegrationActor, input: {
   expiresAt?: Date | null;
   mapping?: Prisma.InputJsonValue;
 }, headers?: Headers) {
+  assertIntegrationTokenCreationAllowed(actor);
   if (!await canAccessSession(actor.id, actor.role, input.sessionId)) {
     throw new MessageJobError("SESSION_FORBIDDEN", "Device was not found or is not accessible", 404, false);
   }

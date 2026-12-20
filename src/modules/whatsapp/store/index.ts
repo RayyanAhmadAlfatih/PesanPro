@@ -8,6 +8,7 @@ import { rememberMessageSecret, getMessageSecret, decryptSecretMessage } from "@
 import { maskAutoReplyJid as maskJid } from "@/lib/autoreply-privacy";
 
 import { Server } from "socket.io";
+import { emitSessionEvent } from "@/server/socket-rooms";
 import { logger } from "@/lib/logger";
 import { recordMessageDeliveryStatus } from "@/lib/message-queue";
 import { canAdvanceMessageStatus, mapBaileysMessageStatus } from "@/lib/message-status";
@@ -50,7 +51,7 @@ export const bindSessionStore = (sock: WASocket, sessionId: string, io: Server |
 
         // Emit to socket room for real-time frontend updates
         if (type === 'notify' || type === 'append') {
-            io?.to(sessionId).emit('message.upsert', { messages, type });
+            emitSessionEvent(io, sessionId, 'message.upsert', { messages, type }, 'message');
         }
 
         // Ensure we have the database session ID
@@ -102,7 +103,7 @@ export const bindSessionStore = (sock: WASocket, sessionId: string, io: Server |
                 timestamp: m.timestamp instanceof Date ? m.timestamp.toISOString() : m.timestamp
             }));
             logger.debug("Socket", `Emitting message.update for ${serialized.length} messages in session ${sessionId}`);
-            io?.to(sessionId).emit('message.update', serialized);
+            emitSessionEvent(io, sessionId, 'message.update', serialized, 'message');
         }
     });
 

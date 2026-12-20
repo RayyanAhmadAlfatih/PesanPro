@@ -18,7 +18,15 @@ const createSchema = z.object({
 });
 
 function actor(user: NonNullable<Awaited<ReturnType<typeof getAuthenticatedUser>>>) {
-  return { id: user.id, role: user.role, ownerId: user.ownerId, email: user.email, apiKeyId: user.apiKeyId };
+  return {
+    id: user.id,
+    role: user.role,
+    ownerId: user.ownerId,
+    email: user.email,
+    apiKeyId: user.apiKeyId,
+    authMethod: user.authMethod,
+    apiKeyScopes: user.apiKeyScopes,
+  };
 }
 
 export async function GET(request: NextRequest) {

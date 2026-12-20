@@ -3,8 +3,11 @@ import { decode } from "next-auth/jwt";
 import { logger } from "../lib/logger";
 import { getEnv } from "../lib/env";
 import { getUserByApiKey } from "../lib/api-key-auth";
-import { hasApiKeyScope } from "../lib/api-key-service";
 import { prisma } from "../lib/prisma";
+import {
+  apiKeySessionRooms,
+  canAuthenticateSocketApiKey,
+} from "./socket-rooms";
 import type { Role } from "@prisma/client";
 
 const SESSION_COOKIE_NAMES = [
@@ -17,6 +20,8 @@ const SESSION_COOKIE_NAMES = [
 type SocketAuthState = {
   role?: Role;
   userId?: string;
+  authMethod?: "apiKey" | "session";
+  apiKeyScopes?: string[];
 };
 
 function getCookieValue(cookieHeader: string | undefined, name: string): string | null {
@@ -65,7 +70,7 @@ async function resolveUserFromSessionCookie(cookieHeader: string | undefined): P
 
       const tokenVersion = typeof payload?.sessionVersion === "number" ? payload.sessionVersion : 0;
       if (user?.status === "ACTIVE" && user.sessionVersion === tokenVersion) {
-        return { userId, role: user.role };
+        return { userId, role: user.role, authMethod: "session" };
       }
     } catch (error) {
       logger.warn("Socket", `Failed to decode session cookie ${cookieName}:`, error);
@@ -88,19 +93,25 @@ export function setupSocket(io: Server) {
 
       if (apiKey && typeof apiKey === "string") {
         const user = await getUserByApiKey(apiKey, socket.handshake.address);
-        if (!user || !hasApiKeyScope(user.apiKeyScopes ?? [], "device:read")) {
+        const scopes = user?.apiKeyScopes ?? [];
+        if (!user || !canAuthenticateSocketApiKey(scopes)) {
           return next(new Error("unauthorized: invalid api key"));
         }
 
-        (socket.data as Record<string, unknown>).userId = user.id;
-        (socket.data as Record<string, unknown>).role = user.role;
+        const data = socket.data as Record<string, unknown>;
+        data.userId = user.id;
+        data.role = user.role;
+        data.authMethod = "apiKey";
+        data.apiKeyScopes = scopes;
         return next();
       }
 
       const sessionUser = await resolveUserFromSessionCookie(cookieHeader);
       if (sessionUser?.userId && sessionUser.role) {
-        (socket.data as Record<string, unknown>).userId = sessionUser.userId;
-        (socket.data as Record<string, unknown>).role = sessionUser.role;
+        const data = socket.data as Record<string, unknown>;
+        data.userId = sessionUser.userId;
+        data.role = sessionUser.role;
+        data.authMethod = "session";
         return next();
       }
 
@@ -141,8 +152,18 @@ export function setupSocket(io: Server) {
           return;
         }
 
-        await socket.join(sessionId);
-        logger.debug("Socket", `Socket ${socket.id} joined session room: ${sessionId}`);
+        if (data.authMethod === "apiKey") {
+          const rooms = apiKeySessionRooms(sessionId, (data.apiKeyScopes as string[] | undefined) ?? []);
+          if (rooms.length === 0) {
+            socket.emit("error", { message: "Forbidden: insufficient socket scope" });
+            return;
+          }
+          for (const room of rooms) await socket.join(room);
+          logger.debug("Socket", `Socket ${socket.id} joined scoped session rooms for ${sessionId}`);
+        } else {
+          await socket.join(sessionId);
+          logger.debug("Socket", `Socket ${socket.id} joined session room: ${sessionId}`);
+        }
       } catch (e) {
         logger.error("Socket", `Error handling join-session ${sessionId}:`, e);
       }

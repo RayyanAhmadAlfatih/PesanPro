@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { WhatsAppInstance } from "./instance";
 import { Server } from "socket.io";
+import { emitSessionEvent } from "@/server/socket-rooms";
 import { logger } from "@/lib/logger";
 import crypto from "crypto";
 import type { Role } from "@prisma/client";
@@ -246,7 +247,7 @@ export class WhatsAppManager {
         if (instance) {
             await instance.shutdown();
             instance.status = "STOPPED";
-            this.io?.to(sessionId).emit("connection.update", { status: "STOPPED", qr: null });
+            emitSessionEvent(this.io, sessionId, "connection.update", { status: "STOPPED", qr: null }, "device");
             await prisma.session.update({
                 where: { sessionId },
                 data: { status: "STOPPED" }
