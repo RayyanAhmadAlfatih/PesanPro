@@ -4,10 +4,9 @@
 
 PesanPro adalah layanan kirim WhatsApp untuk usaha: broadcast, Balasan Otomatis, jadwal kirim, plus API dan webhook untuk developer.
 
-**Satu alamat untuk semuanya:** `https://pesanpro.kingofcoding.my.id`
-Dashboard, halaman harga, dan API ada di alamat yang sama. Basis URL API: `https://pesanpro.kingofcoding.my.id/api/v1`
+**Dua domain dengan tujuan berbeda:** situs marketing memakai `https://pesanpro.kingofcoding.my.id`, sedangkan dashboard dan aplikasi gateway memakai `https://wagateway.kingofcoding.my.id`. Basis URL API gateway: `https://wagateway.kingofcoding.my.id/api/v1`.
 
-Akun baru langsung mendapat **trial 14 hari** (500 pesan, 1 perangkat) tanpa bayar dulu.
+Akun baru langsung mendapat **trial 14 hari** (500 pesan, 1 perangkat, 30 aturan balasan otomatis, dan broadcast maksimal 50 penerima sekali kirim) tanpa bayar dulu.
 
 ## Saya pengguna usaha, tidak menulis kode
 
@@ -78,7 +77,7 @@ Hanya untuk pengelola PesanPro, tidak untuk pelanggan:
 
 1. **Satu nomor WhatsApp = satu perangkat.** Jangan hubungkan nomor yang sama di dua tempat.
 2. **Broadcast ke 50 orang memotong 50 kuota pesan**, bukan 1. Balasan Otomatis dan pesan API juga memotong kuota yang sama.
-3. **Isi pesan disimpan maksimal 30 hari**, media maksimal 24 jam. PesanPro bukan tempat menyimpan file.
+3. **Retensi bawaan:** isi pesan 30 hari dan media 24 jam, dapat diubah lewat konfigurasi operator. Media yang masih dipakai antrean, jadwal, broadcast, kampanye, atau aturan auto-reply dilindungi sampai referensinya tidak aktif; PesanPro bukan tempat menyimpan file.
 4. **Kirim hanya ke orang yang menunggu pesan Anda.** Broadcast tanpa izin berisiko nomor diblokir WhatsApp.
 5. **Jangan bagikan kunci rahasia.** Kunci API dan token integrasi hanya ditampilkan sekali. Simpan di tempat aman di server Anda, bukan di kode yang dibagikan.
 

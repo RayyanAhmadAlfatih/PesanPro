@@ -1,5 +1,7 @@
 # Landing Page (/)
 
+> **DRAF SEJARAH:** jangan dijadikan sumber kebenaran untuk publikasi. Alur, trial, dan klaim fitur di bawah ini belum diverifikasi terhadap kode. Lihat `README.md` di folder ini sebelum memakai isi dokumen.
+
 ## FAKTA
 
 - Produk: WhatsApp Gateway untuk UMKM. Menghubungkan nomor lewat scan QR, mengirim pesan lewat dashboard atau REST API, menerima webhook, dan billing manual.

@@ -5,7 +5,7 @@ import type { Metadata } from "next";
  * Fakta PesanPro di sini harus sama dengan paket yang dijual; harga pesaing
  * sengaja tidak ditulis karena berubah-ubah dan tidak kami verifikasi.
  */
-export const SEO_FACTS_CHECKED_AT = "16 Desember 2026";
+export const SEO_FACTS_CHECKED_AT = "20 Desember 2026";
 
 export const SEO_PLANS = [
   { name: "Starter", price: "Rp20.000/bulan", messages: "3.000 pesan", devices: "1 perangkat" },
@@ -35,16 +35,16 @@ const HONEST = {
   unofficial:
     "PesanPro adalah WA gateway unofficial, bukan layanan resmi dari Meta atau WhatsApp. Nomor bisa dibatasi atau diblokir WhatsApp, terutama kalau dipakai mengirim spam. Pakai nomor khusus usaha, kirim hanya ke orang yang setuju menerima pesan, dan jangan kirim ke nomor acak.",
   retention:
-    "Isi pesan disimpan maksimal 30 hari, media maksimal 24 jam, sesudah itu dihapus.",
+    "Secara bawaan isi pesan disimpan 30 hari dan media 24 jam. Konfigurasi operator dan referensi workflow aktif dapat memperpanjang retensi sampai data tidak lagi dibutuhkan.",
 };
 
 export const SEO_PAGES: SeoPage[] = [
   {
     slug: "wa-gateway-murah-umkm",
-    title: "WA Gateway Murah untuk UMKM Mulai Rp20 Ribu per Bulan",
+    title: "WA Gateway untuk UMKM Mulai Rp20 Ribu per Bulan",
     description:
       "PesanPro WA gateway unofficial untuk UMKM mulai Rp20.000/bulan untuk 3.000 pesan: broadcast, balasan otomatis kata kunci, jadwal kirim, API, webhook, plugin WordPress. Trial gratis 14 hari.",
-    h1: "WA Gateway Murah untuk UMKM",
+    h1: "WA Gateway untuk UMKM",
     answer:
       "PesanPro adalah WA gateway unofficial untuk UMKM mulai Rp20.000 per bulan untuk 3.000 pesan dan 1 perangkat. Di dalamnya ada broadcast ke pelanggan, balasan otomatis kata kunci, jadwal kirim, API, webhook, dan plugin WordPress. Ada trial gratis 14 hari berisi 500 pesan, tanpa kartu kredit.",
     sections: [
@@ -91,7 +91,7 @@ export const SEO_PAGES: SeoPage[] = [
       "Cari alternatif Wablas? PesanPro WA gateway unofficial mulai Rp20.000/bulan untuk 3.000 pesan, ada broadcast, balasan otomatis kata kunci, API, webhook, plugin WordPress, dan trial 14 hari.",
     h1: "Alternatif Wablas untuk UMKM",
     answer:
-      "Kalau Anda mencari alternatif Wablas yang lebih hemat untuk usaha kecil, PesanPro mulai Rp20.000 per bulan untuk 3.000 pesan, lengkap dengan broadcast, balasan otomatis kata kunci, jadwal kirim, API, webhook, dan plugin WordPress. Ada trial gratis 14 hari berisi 500 pesan untuk membandingkan sendiri sebelum pindah.",
+      "Kalau Anda mencari alternatif Wablas untuk usaha kecil, PesanPro mulai Rp20.000 per bulan untuk 3.000 pesan, dengan broadcast, balasan otomatis kata kunci, jadwal kirim, API, webhook, dan plugin WordPress yang perlu dipasang. Ada trial gratis 14 hari berisi 500 pesan untuk membandingkan sendiri sebelum pindah.",
     sections: [
       {
         heading: "Bandingkan dengan cara yang benar",
@@ -101,9 +101,9 @@ export const SEO_PAGES: SeoPage[] = [
         ],
       },
       {
-        heading: "Sama-sama unofficial, risikonya sama",
+        heading: "Status resmi dan risiko perlu dicek",
         paragraphs: [
-          "Wablas dan PesanPro sama-sama WA gateway unofficial, bukan jalur resmi Meta. Artinya risiko nomor dibatasi atau diblokir ada di keduanya. " + HONEST.unofficial,
+          "PesanPro adalah WA gateway unofficial. Untuk Wablas, periksa status resmi dan ketentuan penyedia sebelum membandingkan. " + HONEST.unofficial,
         ],
       },
       {
@@ -117,7 +117,7 @@ export const SEO_PAGES: SeoPage[] = [
       caption: "Perbandingan kualitatif. Harga Wablas cek di situs resminya.",
       head: ["Hal", "PesanPro", "Wablas"],
       rows: [
-        ["Jenis layanan", "WA gateway unofficial", "WA gateway unofficial"],
+        ["Jenis layanan", "WA gateway unofficial", "Cek status resmi penyedia"],
         ["Harga mulai", "Rp20.000/bulan, 3.000 pesan", "Cek harga resmi terbaru"],
         ["Trial", "14 hari, 500 pesan", "Cek ketentuan resmi"],
         ["Balasan otomatis", "Kata kunci, bukan AI", "Cek fitur resmi"],
@@ -125,8 +125,8 @@ export const SEO_PAGES: SeoPage[] = [
       ],
     },
     faqs: [
-      { question: "Apakah PesanPro lebih murah dari Wablas?", answer: "PesanPro mulai Rp20.000/bulan untuk 3.000 pesan. Harga Wablas berubah dari waktu ke waktu, jadi bandingkan dengan harga resmi terbaru di situs mereka sebelum memutuskan." },
-      { question: "Apakah PesanPro dan Wablas resmi dari Meta?", answer: "Keduanya unofficial, bukan layanan resmi Meta. Risiko nomor dibatasi atau diblokir tetap ada; pakai nomor khusus usaha dan jangan spam." },
+      { question: "Bagaimana membandingkan harga PesanPro dan Wablas?", answer: "PesanPro mulai Rp20.000/bulan untuk 3.000 pesan. Harga Wablas berubah dari waktu ke waktu, jadi bandingkan dengan harga resmi terbaru di situs mereka sebelum memutuskan." },
+      { question: "Apakah PesanPro dan Wablas resmi dari Meta?", answer: "PesanPro tidak berafiliasi dengan Meta. Untuk Wablas, periksa status resmi penyedia. Risiko nomor dibatasi atau diblokir tetap perlu dipertimbangkan; pakai nomor khusus usaha dan jangan spam." },
       { question: "Bisa mencoba PesanPro sebelum pindah dari Wablas?", answer: "Bisa, trial gratis 14 hari berisi 500 pesan tanpa kartu kredit." },
       { question: "Fitur apa saja yang ada di PesanPro?", answer: "Broadcast, balasan otomatis kata kunci, jadwal kirim, API, webhook, plugin WordPress, dan integrasi Google Forms." },
       { question: "Berapa lama isi pesan disimpan di PesanPro?", answer: HONEST.retention },
@@ -155,13 +155,13 @@ export const SEO_PAGES: SeoPage[] = [
         ],
       },
       {
-        heading: "Risiko yang sama di kedua layanan",
-        paragraphs: ["Fonnte dan PesanPro sama-sama unofficial. " + HONEST.unofficial],
+        heading: "Risiko PesanPro dan status penyedia",
+        paragraphs: ["PesanPro adalah unofficial. Untuk Fonnte, periksa status resmi dan ketentuan penyedia sebelum membandingkan. " + HONEST.unofficial],
       },
       {
         heading: "Kapan PesanPro masuk akal dipilih",
         paragraphs: [
-          "Kalau kebutuhan Anda broadcast ke pelanggan yang setuju, balasan kata kunci untuk pertanyaan berulang, dan notifikasi dari WordPress atau Google Forms dalam satu paket murah, PesanPro menutup semuanya mulai paket Starter.",
+          "Kalau kebutuhan Anda broadcast ke pelanggan yang setuju, balasan kata kunci untuk pertanyaan berulang, dan notifikasi dari WordPress atau Google Forms, fitur tersebut dapat dipakai di PesanPro sesuai batas paket yang aktif. Plugin dan skrip integrasi perlu dipasang serta diuji.",
         ],
       },
     ],
@@ -169,7 +169,7 @@ export const SEO_PAGES: SeoPage[] = [
       caption: "Perbandingan kualitatif. Harga Fonnte cek di situs resminya.",
       head: ["Hal", "PesanPro", "Fonnte"],
       rows: [
-        ["Jenis layanan", "WA gateway unofficial", "WA gateway unofficial"],
+        ["Jenis layanan", "WA gateway unofficial", "Cek status resmi penyedia"],
         ["Harga mulai", "Rp20.000/bulan, 3.000 pesan", "Cek harga resmi terbaru"],
         ["Trial", "14 hari, 500 pesan", "Cek ketentuan resmi"],
         ["Balasan otomatis", "Kata kunci, bukan AI", "Cek fitur resmi"],
@@ -177,8 +177,8 @@ export const SEO_PAGES: SeoPage[] = [
       ],
     },
     faqs: [
-      { question: "PesanPro vs Fonnte, mana yang lebih murah?", answer: "PesanPro mulai Rp20.000/bulan untuk 3.000 pesan. Karena harga Fonnte bisa berubah, cek harga resmi terbaru mereka lalu hitung harga per 1.000 pesan di paket termurah masing-masing." },
-      { question: "Apakah keduanya resmi dari Meta?", answer: "Tidak, keduanya WA gateway unofficial. Nomor bisa dibatasi atau diblokir; pakai nomor khusus usaha dan kirim hanya ke yang setuju." },
+      { question: "Bagaimana membandingkan harga PesanPro dan Fonnte?", answer: "PesanPro mulai Rp20.000/bulan untuk 3.000 pesan. Karena harga Fonnte bisa berubah, cek harga resmi terbaru mereka lalu hitung harga per 1.000 pesan di paket yang Anda bandingkan." },
+      { question: "Apakah keduanya resmi dari Meta?", answer: "PesanPro tidak berafiliasi dengan Meta. Untuk Fonnte, periksa status resmi penyedia. Nomor bisa dibatasi atau diblokir; pakai nomor khusus usaha dan kirim hanya ke yang setuju." },
       { question: "Ada trial untuk membandingkan?", answer: "Ada. Trial PesanPro gratis 14 hari berisi 500 pesan, tanpa kartu kredit." },
       { question: "Balasan otomatis PesanPro memakai AI?", answer: "Tidak, memakai aturan kata kunci yang Anda tulis sendiri." },
       { question: "Berapa lama data pesan disimpan?", answer: HONEST.retention },
@@ -194,10 +194,10 @@ export const SEO_PAGES: SeoPage[] = [
     slug: "notifikasi-google-forms-ke-whatsapp",
     title: "Notifikasi Google Forms ke WhatsApp Otomatis",
     description:
-      "Setiap orang mengisi Google Forms, PesanPro mengirim notifikasi WhatsApp otomatis ke pengisi atau ke admin. WA gateway unofficial mulai Rp20.000/bulan, trial 14 hari.",
+      "Dengan skrip integrasi, kiriman Google Forms dapat memicu notifikasi WhatsApp ke pengisi atau admin. PesanPro WA gateway unofficial mulai Rp20.000/bulan, trial 14 hari.",
     h1: "Notifikasi Google Forms ke WhatsApp",
     answer:
-      "Dengan PesanPro, setiap kiriman Google Forms bisa langsung memicu pesan WhatsApp otomatis: konfirmasi ke pengisi formulir, pemberitahuan ke admin, atau keduanya. PesanPro adalah WA gateway unofficial mulai Rp20.000 per bulan untuk 3.000 pesan, dengan trial gratis 14 hari berisi 500 pesan.",
+      "Dengan skrip integrasi Google Forms, kiriman formulir dapat memicu pesan WhatsApp: konfirmasi ke pengisi formulir, pemberitahuan ke admin, atau keduanya. PesanPro adalah WA gateway unofficial mulai Rp20.000 per bulan untuk 3.000 pesan, dengan trial gratis 14 hari berisi 500 pesan. Pasang dan uji skripnya terlebih dahulu.",
     sections: [
       {
         heading: "Untuk apa saja",
@@ -245,12 +245,12 @@ export const SEO_PAGES: SeoPage[] = [
       "Pelanggan mengetik \"harga\" atau \"jam buka\", PesanPro membalas otomatis dengan jawaban yang Anda tulis. Aturan kata kunci, bukan AI. Mulai Rp20.000/bulan, trial 14 hari.",
     h1: "Balasan Otomatis WhatsApp Kata Kunci",
     answer:
-      "Balasan otomatis PesanPro bekerja dengan kata kunci: pelanggan mengetik \"harga\", \"alamat\", atau \"jam buka\", lalu jawaban yang sudah Anda tulis terkirim sendiri, termasuk di luar jam kerja. Ini aturan kata kunci, bukan AI, jadi jawabannya selalu persis seperti yang Anda siapkan. Harganya mulai Rp20.000 per bulan untuk 3.000 pesan.",
+      "Balasan otomatis PesanPro bekerja dengan kata kunci: pelanggan mengetik \"harga\", \"alamat\", atau \"jam buka\", lalu jawaban yang sudah Anda tulis terkirim sendiri, termasuk di luar jam kerja. Ini aturan kata kunci, bukan AI; isi jawaban diambil dari teks yang Anda siapkan, sementara pengiriman tetap bergantung pada perangkat dan WhatsApp. Harganya mulai Rp20.000 per bulan untuk 3.000 pesan.",
     sections: [
       {
         heading: "Kenapa kata kunci, bukan AI",
         paragraphs: [
-          "Pertanyaan pelanggan usaha kebanyakan berulang: harga, stok, alamat, jam buka, cara pesan. Untuk pertanyaan seperti itu, jawaban tetap yang Anda tulis sendiri lebih aman daripada AI yang bisa mengarang harga atau stok. Kalau tidak ada kata kunci yang cocok, pesan dibiarkan untuk Anda jawab sendiri, tidak dijawab asal.",
+          "Pertanyaan pelanggan usaha kebanyakan berulang: harga, stok, alamat, jam buka, cara pesan. Untuk pertanyaan seperti itu, jawaban tetap yang Anda tulis sendiri lebih dapat diprediksi daripada jawaban yang dihasilkan AI. Kalau tidak ada aturan yang cocok, tidak ada balasan berbasis kata kunci; aturan FALLBACK dapat diatur terpisah.",
         ],
       },
       {
@@ -271,7 +271,7 @@ export const SEO_PAGES: SeoPage[] = [
     ],
     faqs: [
       { question: "Apakah balasan otomatis ini memakai AI atau chatbot?", answer: "Tidak. Ini aturan kata kunci: kata yang cocok memicu jawaban yang Anda tulis. Tidak ada jawaban karangan." },
-      { question: "Apa yang terjadi kalau pelanggan bertanya di luar kata kunci?", answer: "Tidak ada balasan otomatis yang terkirim. Chat-nya menunggu Anda jawab sendiri, jadi pelanggan tidak menerima jawaban yang salah." },
+      { question: "Apa yang terjadi kalau pelanggan bertanya di luar kata kunci?", answer: "Jika tidak ada aturan yang cocok, tidak ada balasan berbasis kata kunci yang dikirim. Aturan FALLBACK dapat dikonfigurasi terpisah; pengiriman tetap bergantung pada perangkat dan WhatsApp." },
       { question: "Berapa biayanya?", answer: "Mulai Rp20.000/bulan untuk 3.000 pesan, termasuk broadcast dan jadwal kirim. Trial gratis 14 hari berisi 500 pesan." },
       { question: "Apakah layanan ini resmi dari Meta?", answer: "Tidak, PesanPro adalah WA gateway unofficial. Pakai nomor khusus usaha dan jangan spam." },
       { question: "Berapa lama isi pesan disimpan?", answer: HONEST.retention },
@@ -290,18 +290,18 @@ export const SEO_PAGES: SeoPage[] = [
       "Perbedaan WA gateway resmi (WhatsApp Business API) dan unofficial: harga, aturan template, risiko nomor diblokir, dan kapan UMKM sebaiknya memilih yang mana.",
     h1: "WA Gateway Resmi vs Unofficial",
     answer:
-      "WA gateway resmi memakai WhatsApp Business API dari Meta: nomor aman dari pemblokiran karena jalurnya disetujui, tetapi ada biaya per percakapan dan aturan template yang ketat. WA gateway unofficial seperti PesanPro menghubungkan nomor lewat QR seperti WhatsApp Web: jauh lebih murah, mulai Rp20.000 per bulan, tetapi nomor bisa dibatasi atau diblokir. Untuk UMKM yang mengirim ke pelanggan yang sudah setuju, unofficial sering cukup; untuk volume besar dan kebutuhan kepastian, jalur resmi lebih tepat.",
+      "WA gateway resmi memakai WhatsApp Business API dari Meta: nomor tetap dapat dibatasi atau diblokir meski jalurnya disetujui Meta, tetapi ada biaya per percakapan dan aturan template yang ketat. WA gateway unofficial seperti PesanPro menghubungkan nomor lewat QR seperti WhatsApp Web dengan struktur biaya yang berbeda: mulai Rp20.000 per bulan, tetapi nomor bisa dibatasi atau diblokir. Untuk UMKM yang mengirim ke pelanggan yang sudah setuju, unofficial sering cukup; untuk volume besar dan kebutuhan kepastian, jalur resmi lebih tepat.",
     sections: [
       {
-        heading: "Jalur resmi: aman, beraturan, berbayar per percakapan",
+        heading: "Jalur resmi: beraturan, berbayar per percakapan",
         paragraphs: [
           "WhatsApp Business API adalah jalur yang disediakan Meta untuk bisnis. Pesan promosi memakai template yang harus disetujui, dan setiap percakapan dikenai biaya sesuai kategori. Cocok untuk perusahaan dengan volume besar yang tidak boleh mengambil risiko nomor.",
         ],
       },
       {
-        heading: "Jalur unofficial: murah, fleksibel, ada risiko",
+        heading: "Jalur unofficial: biaya berbeda, fleksibel, ada risiko",
         paragraphs: [
-          "Gateway unofficial menempel pada nomor WhatsApp biasa lewat QR. Tidak ada biaya per percakapan dari Meta dan tidak ada persetujuan template, jadi harganya bisa Rp20.000 per bulan untuk 3.000 pesan seperti di PesanPro. " + HONEST.unofficial,
+          "PesanPro menghubungkan nomor WhatsApp biasa lewat QR dan tidak memakai WhatsApp Business API berbayar. Paketnya mulai Rp20.000 per bulan untuk 3.000 pesan. " + HONEST.unofficial,
         ],
       },
       {
@@ -321,7 +321,7 @@ export const SEO_PAGES: SeoPage[] = [
         ["Jalur", "Disetujui Meta", "QR seperti WhatsApp Web"],
         ["Biaya", "Per percakapan, sesuai kategori", "Paket bulanan, mulai Rp20.000"],
         ["Template promosi", "Harus disetujui Meta", "Tidak ada persetujuan template"],
-        ["Risiko nomor diblokir", "Rendah selama ikut aturan", "Ada, terutama bila spam"],
+        ["Risiko nomor diblokir", "Tetap ada; ikuti aturan Meta", "Ada, terutama bila spam"],
         ["Cocok untuk", "Volume besar, kebutuhan kepastian", "UMKM, pelanggan yang setuju"],
       ],
     },
@@ -362,9 +362,9 @@ export const SEO_PAGES: SeoPage[] = [
       },
     ],
     faqs: [
-      { question: "Berapa harga WA gateway termurah di PesanPro?", answer: "Starter Rp20.000/bulan untuk 3.000 pesan dan 1 perangkat, termasuk broadcast, balasan otomatis kata kunci, jadwal kirim, API, webhook, dan plugin WordPress." },
-      { question: "Aplikasi broadcast WhatsApp paling murah untuk UMKM apa?", answer: "Untuk kebutuhan UMKM yang mengirim ke pelanggan yang setuju, PesanPro mulai Rp20.000/bulan untuk 3.000 pesan adalah salah satu yang termurah, dengan trial gratis 14 hari. Bandingkan harga resmi penyedia lain sebelum memutuskan, dan ingat ini jalur unofficial." },
-      { question: "Ada biaya tersembunyi per pesan?", answer: "Tidak ada biaya per pesan di luar paket. Kuota pesan mengikuti paket yang dipilih." },
+      { question: "Berapa harga WA gateway termurah di PesanPro?", answer: "Starter Rp20.000/bulan untuk 3.000 pesan dan 1 perangkat, termasuk broadcast, balasan otomatis kata kunci, jadwal kirim, API, dan webhook. Plugin WordPress perlu dipasang dan diuji." },
+      { question: "Apa paket broadcast WhatsApp termurah di PesanPro?", answer: "Paket Starter PesanPro mulai Rp20.000/bulan untuk 3.000 pesan, dengan trial gratis 14 hari. Bandingkan harga resmi penyedia lain sebelum memutuskan, dan ingat PesanPro adalah jalur unofficial." },
+      { question: "Ada biaya tersembunyi per pesan?", answer: "Kuota pesan mengikuti paket yang dipilih. Bandingkan juga ketentuan dan biaya pihak ketiga dari penyedia." },
       { question: "Bisa coba gratis dulu?", answer: "Bisa, trial 14 hari berisi 500 pesan tanpa kartu kredit. Satu nomor WhatsApp hanya bisa memakai trial satu kali." },
       { question: "Apakah harga ini resmi dari Meta?", answer: "Tidak. PesanPro adalah WA gateway unofficial, bukan layanan Meta, dan harganya adalah harga PesanPro sendiri, dicek " + SEO_FACTS_CHECKED_AT + "." },
       { question: "Berapa lama isi pesan disimpan?", answer: HONEST.retention },

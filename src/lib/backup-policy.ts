@@ -48,7 +48,11 @@ export async function createBackupManifest(root: string, relativePaths: string[]
   return { format: "pesanpro-backup", version: 1, createdAt: now.toISOString(), files };
 }
 
-export async function verifyBackupManifest(root: string, manifest: BackupManifest) {
+export async function verifyBackupManifest(
+  root: string,
+  manifest: BackupManifest,
+  requiredFiles = ["database.sql", "private-media.tar.gz", "metadata.json"],
+) {
   if (manifest.format !== "pesanpro-backup" || manifest.version !== 1 || !Array.isArray(manifest.files)) throw new Error("Unsupported backup manifest");
   const names = new Set<string>();
   for (const entry of manifest.files) {
@@ -60,7 +64,7 @@ export async function verifyBackupManifest(root: string, manifest: BackupManifes
     if (stat.size !== entry.size) throw new Error(`Backup size mismatch: ${entry.path}`);
     if (await sha256File(absolute) !== entry.sha256) throw new Error(`Backup checksum mismatch: ${entry.path}`);
   }
-  for (const required of ["database.sql", "private-media.tar.gz", "metadata.json"]) {
+  for (const required of requiredFiles) {
     if (!names.has(required)) throw new Error(`Backup is missing ${required}`);
   }
   return true;

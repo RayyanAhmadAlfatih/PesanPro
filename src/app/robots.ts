@@ -7,7 +7,7 @@ export default function robots(): MetadataRoute.Robots {
     return {
         rules: {
             userAgent: "*",
-            allow: allowIndexing ? "/" : "",
+            allow: allowIndexing ? "/" : undefined,
             disallow: allowIndexing ? "/dashboard/" : "/",
         },
         sitemap: allowIndexing ? `${baseUrl}/sitemap.xml` : undefined,

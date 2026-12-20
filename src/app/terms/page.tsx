@@ -37,7 +37,7 @@ export default function TermsPage() {
                         </div>
                         <div>
                             <h1 className="text-3xl md:text-5xl font-bold tracking-tight text-foreground">Terms of Service</h1>
-                            <p className="text-muted-foreground mt-2">Last updated: {new Date().toLocaleDateString()}</p>
+                            <p className="text-muted-foreground mt-2">Last updated: December 20, 2026</p>
                         </div>
                     </div>
 
@@ -52,7 +52,7 @@ export default function TermsPage() {
                             1. The Service
                         </h2>
                         <p>
-                            PesanPro is a <strong>hosted WhatsApp Gateway service</strong>. The application runs on infrastructure operated by the service provider, and you access it through the website and dashboard. Your account, plan, and usage records are stored on that infrastructure so the service can operate. PesanPro stores the content of messages sent through the gateway for up to 30 days for delivery and debugging, then deletes it automatically. Delivery records such as status and timestamps are kept as well.
+                            PesanPro is a <strong>hosted WhatsApp Gateway service</strong>. The application runs on infrastructure operated by the service provider, and you access it through the website and dashboard. Your account, plan, and usage records are stored on that infrastructure so the service can operate. By default, message content and related delivery records are retained for 30 days and then purged when no active workflow needs them. The operator can change this retention setting; queued or in-flight work is protected until it finishes.
                         </p>
                         <ul>
                             <li><strong>Your responsibility:</strong> keep your account credentials private, use strong passwords, and revoke API keys or integration tokens you no longer use.</li>
@@ -73,14 +73,14 @@ export default function TermsPage() {
 
                         <h2 className="mt-8 text-2xl border-b pb-2">3. Plans, Payment, and Fair Use</h2>
                         <ul>
-                            <li>The service is offered through paid plans with defined limits (devices, messages, broadcast volume, scheduled messages, and API usage). Your current plan and its limits are always visible in the dashboard.</li>
-                            <li>New accounts start with a free 14-day trial with its own limits. One WhatsApp number can use the trial only once. Payments are made by manual bank transfer followed by administrator verification; a purchased plan becomes active after the payment is approved.</li>
-                            <li>Usage that exceeds a plan&apos;s limits is rejected cleanly — for example, an upload above its file type&apos;s size limit or a broadcast beyond the per-batch recipient limit is blocked — without deleting your existing data.</li>
+                            <li>The service is offered through paid plans with defined limits (devices, messages, recipients per broadcast batch, scheduled messages, and API usage). Your current plan and its limits are always visible in the dashboard.</li>
+                            <li>New accounts start with a free 14-day trial: 500 messages, 1 device, 30 auto-reply rules, and at most 50 recipients per broadcast. One WhatsApp number can use the trial only once. Payments are made by manual bank transfer followed by administrator verification; a purchased plan becomes active after the payment is approved.</li>
+                            <li>Usage that exceeds a plan&apos;s limits can be rejected with a safe error — for example, an upload above its file type&apos;s size limit or a broadcast beyond the per-batch recipient limit. Data that is still referenced by an active workflow is protected according to the retention policy.</li>
                         </ul>
 
                         <h2 className="mt-8 text-2xl border-b pb-2">4. Disclaimers and Limitations</h2>
                         <p>
-                            PesanPro is provided &quot;as is&quot; and without warranties of any kind. We utilize third-party libraries (such as Baileys) to connect to WhatsApp web protocols. Changes to WhatsApp&apos;s internal systems may occasionally disrupt service. We are not liable for any account suspensions or bans imposed by WhatsApp as a result of your usage.
+                            PesanPro is provided &quot;as is&quot; and without warranties of any kind. We utilize third-party libraries (such as Baileys) to connect to WhatsApp web protocols. Changes to WhatsApp&apos;s internal systems may occasionally disrupt service, and WhatsApp or Meta may restrict or ban a number. PesanPro cannot guarantee availability or prevent those enforcement actions.
                         </p>
 
                         <h2 className="mt-8 text-2xl border-b pb-2">5. Attribution</h2>

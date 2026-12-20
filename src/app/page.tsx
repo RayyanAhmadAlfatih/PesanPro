@@ -69,8 +69,8 @@ const solusiPoin = [
     body: 'dijawab langsung lewat kata kunci, termasuk di luar jam kerja.',
   },
   {
-    label: 'Daftar 500 sampai 3.000 penerima',
-    body: 'menerima broadcast yang sama, dengan jeda otomatis yang menjaga ritme kirim.',
+    label: 'Daftar penerima sesuai paket',
+    body: 'menerima broadcast dengan jeda otomatis; batas trial 50 penerima dan batas paket berbayar terlihat di dashboard.',
   },
 ];
 
@@ -117,23 +117,23 @@ const fiturPendukung = [
   },
   {
     icon: Webhook,
-    title: "Webhook untuk setiap kejadian",
-    body: "PesanPro memberi tahu server Anda saat ada pesan masuk atau status pengiriman berubah, dengan tanda tangan supaya bisa diverifikasi.",
+    title: "Webhook untuk kejadian yang didukung",
+    body: "PesanPro dapat memberi tahu server Anda saat event yang didukung terjadi, dengan tanda tangan supaya bisa diverifikasi.",
   },
   {
     icon: Bot,
-    title: "Sambungkan ke AI",
-    body: "Pesan masuk diteruskan lewat webhook ke ChatGPT atau Claude, balasannya dikirim kembali ke pelanggan. Panduan lengkap dalam Bahasa Indonesia.",
+    title: "Sambungkan ke AI pilihan Anda",
+    body: "Pesan masuk dapat diteruskan lewat webhook ke layanan AI pilihan Anda; kirim balasan melalui API atau integrasi khusus. AI tidak dipasang bawaan.",
   },
   {
     icon: Plug,
     title: "Integrasi tanpa kode",
-    body: "Contact Form 7, Google Forms, WooCommerce, dan WordPress bisa mengirim WhatsApp tanpa membangun aplikasi baru.",
+    body: "Contact Form 7, Google Forms, WooCommerce, dan WordPress didukung melalui plugin atau skrip integrasi; ikuti panduan pemasangannya.",
   },
   {
     icon: Smartphone,
     title: "Banyak nomor dalam satu akun",
-    body: "Pisahkan nomor untuk penjualan, dukungan, dan pengiriman. Jumlahnya mengikuti paket: 1, 3, atau 5 nomor.",
+    body: "Pisahkan nomor untuk penjualan, dukungan, dan pengiriman. Trial memakai 1 nomor; paket berbayar menyediakan 1, 3, atau 5 nomor sesuai paket.",
   },
   {
     icon: ImageDown,
@@ -153,7 +153,7 @@ const langkahMulai = [
   },
   {
     title: "Kirim pesan pertama",
-    body: "Kirim dari dashboard tanpa koding, atau lewat API kalau Anda punya sistem sendiri. Panduan mulai cepat tersedia dalam Bahasa Indonesia, targetnya sekitar 5 menit setelah akun aktif.",
+    body: "Kirim dari dashboard tanpa koding, atau lewat API kalau Anda punya sistem sendiri. Panduan mulai cepat tersedia dalam Bahasa Indonesia; waktu tergantung verifikasi email dan pemasangan perangkat Anda.",
   },
 ];
 
@@ -188,16 +188,16 @@ const perbandingan = [
 
 const privacyCommitments = [
   {
-    title: "Isi pesan disimpan maksimal 30 hari",
-    body: "Teks dan caption disimpan untuk antrean pengiriman dan debugging, lalu dihapus otomatis setelah 30 hari.",
+    title: "Retensi pesan secara bawaan",
+    body: "Teks dan caption disimpan 30 hari secara bawaan untuk antrean pengiriman dan debugging. Konfigurasi operator dan workflow aktif dapat memperpanjang retensi.",
   },
   {
-    title: "Media ikut terhapus otomatis",
-    body: "File yang diunggah untuk dikirim disimpan dengan akses privat dan dihapus 24 jam setelah unggah. File milik aturan balasan otomatis bertahan selama aturannya ada; file broadcast terjadwal bertahan sampai jadwal kirimnya lewat 24 jam.",
+    title: "Media mengikuti retensi dan referensi",
+    body: "File disimpan dengan akses privat dan retensi default 24 jam. File dapat bertahan selama dipakai antrean, jadwal, broadcast, kampanye, atau aturan balasan otomatis; purge berikutnya mencoba menghapusnya setelah referensi tidak aktif.",
   },
   {
-    title: "Metadata dibatasi 30 hari",
-    body: "Yang tersisa hanya nomor pengirim, nomor penerima, status kirim, dan waktu. Semuanya dihapus otomatis setelah 30 hari.",
+    title: "Catatan pengiriman mengikuti retensi",
+    body: "Catatan pengiriman terminal dihapus sesuai retensi yang dikonfigurasi. Pekerjaan yang masih antre atau diproses dilindungi sampai selesai.",
   },
   {
     title: "Bisa diputus kapan saja",
@@ -216,7 +216,7 @@ const queueGuarantees = [
   },
   {
     title: "Idempotency key",
-    body: "Permintaan yang sama dikirim dua kali tidak menghasilkan dua pesan, karena setiap permintaan membawa kunci unik.",
+    body: "Gunakan Idempotency-Key yang sama saat retry; server memakai kunci itu untuk mencegah job dan kuota digandakan.",
   },
 ];
 
@@ -236,17 +236,17 @@ const faq = [
   {
     question: "Kapan paket saya aktif setelah transfer?",
     answer:
-      "Masa coba aktif seketika saat mendaftar, tanpa transfer. Untuk membeli paket, transfer ke rekening yang tampil di halaman Tagihan dan unggah buktinya; admin memeriksa lalu menyetujui, dan paket langsung aktif setelah itu.",
+      "Setelah pendaftaran dan verifikasi email selesai, masa coba aktif tanpa transfer. Untuk membeli paket, transfer ke rekening yang tampil di halaman Tagihan dan unggah buktinya; paket aktif setelah persetujuan admin.",
   },
   {
     question: "Apakah PesanPro membaca isi pesan saya?",
     answer:
-      "Kami tidak membaca isi pesan Anda untuk keperluan lain selain pengiriman dan debugging. Pesan disimpan maksimal 30 hari, lalu dihapus otomatis. Pesan yang masuk juga diteruskan ke webhook milik Anda, dan riwayat percakapan lama tidak kami tarik dari WhatsApp.",
+      "Pesan diproses untuk pengiriman, webhook yang Anda konfigurasi, dan debugging operasional. Retensi bawaan isi pesan adalah 30 hari, dapat diubah oleh operator, dan workflow aktif dilindungi. Pesan masuk dapat diteruskan ke webhook milik Anda; riwayat percakapan lama tidak diimpor secara massal.",
   },
   {
     question: "Apakah nomor WhatsApp saya bisa diblokir?",
     answer:
-      "Ada kemungkinan. WhatsApp bisa membatasi nomor yang tertaut ke layanan pihak ketiga, dan risiko itu tidak bisa kami jamin nol. Yang bisa kami lakukan adalah menjaga aktivitas tetap wajar: jeda otomatis antar pesan, batas laju per nomor, dan daftar opt-out yang dihormati. Kalau nomor Anda penting, pakai nomor terpisah dari nomor utama.",
+      "Ada kemungkinan. WhatsApp bisa membatasi nomor yang tertaut ke layanan pihak ketiga, dan risiko itu tidak bisa kami jamin nol. Yang bisa kami lakukan adalah menjaga aktivitas tetap wajar: jeda otomatis antar pesan, batas paket, dan daftar opt-out yang dihormati. Kalau nomor Anda penting, pakai nomor terpisah dari nomor utama.",
   },
   {
     question: "Apakah saya perlu nomor WhatsApp baru?",
@@ -256,17 +256,17 @@ const faq = [
   {
     question: "Bisakah satu akun memakai beberapa nomor?",
     answer:
-      "Bisa. Jumlahnya mengikuti paket: Starter 1 nomor, Bisnis 3 nomor, Pro 5 nomor. Setiap nomor berjalan sebagai sesi terpisah dengan kunci API dan webhook sendiri, jadi Anda bisa memisahkan nomor penjualan dan nomor dukungan tanpa saling mengganggu.",
+      "Bisa. Jumlahnya mengikuti paket: Starter 1 nomor, Bisnis 3 nomor, Pro 5 nomor. Setiap nomor berjalan sebagai sesi terpisah; kunci API dan webhook mengikuti akun dan paket Anda.",
   },
   {
     question: "Apakah harus selalu menyalakan HP?",
     answer:
-      "Hanya sekali, saat memindai kode QR untuk menautkan nomor. Setelah itu pengiriman berjalan dari server. Kalau WhatsApp di HP memutus tautan, dashboard akan menandai sesi itu perlu dihubungkan ulang.",
+      "Kode QR dipakai untuk menautkan nomor. Setelah tautan aktif, pengiriman dapat berjalan dari server. Kalau sesi terputus, hubungkan ulang dari dashboard.",
   },
   {
     question: "Berapa lama data pengiriman disimpan?",
     answer:
-      "Metadata pengiriman dan isi pesan disimpan maksimal 30 hari, lalu dihapus otomatis. Media yang Anda unggah untuk dikirim dihapus 24 jam setelah unggah, kecuali masih dipakai aturan balasan otomatis atau broadcast terjadwal. Media yang masuk ke nomor Anda tidak diunduh ke server kami.",
+      "Secara bawaan metadata pengiriman dan isi pesan disimpan 30 hari, dapat diubah lewat konfigurasi operator, dan workflow aktif dilindungi sampai selesai. Media unggahan mempunyai retensi default 24 jam, tetapi dapat dipertahankan selama dipakai antrean, jadwal, broadcast, kampanye, atau aturan balasan otomatis; purge berikutnya mencoba menghapusnya setelah referensi tidak aktif.",
   },
 ];
 
@@ -555,8 +555,8 @@ export default async function Home() {
           <p className="pp-eyebrow">Fitur</p>
           <h2 className="pp-section-title mt-3">Sembilan pekerjaan yang berhenti jadi tanggung jawab Anda</h2>
           <p className="pp-page-description">
-            Semua di bawah ini sudah jalan di {appName} hari ini, bukan jadwal rilis. Yang paling
-            banyak menghemat waktu ada di urutan pertama.
+            Fitur berikut didukung oleh aplikasi {appName}; ketersediaan untuk akun Anda mengikuti
+            paket dan deployment. Urutan ini membantu Anda memilih fitur yang paling relevan.
           </p>
 
           <div className="mt-10 grid items-center gap-8 lg:grid-cols-[1.15fr_0.85fr]">
@@ -570,8 +570,8 @@ export default async function Home() {
                 spintax supaya isi pesan bervariasi.
               </p>
               <p className="mt-3 leading-relaxed">
-                Sistem menjaga ritme kirim dengan jeda antar pesan. Broadcast 500 sampai 3.000
-                penerima per batch berjalan tanpa Anda menekan kirim satu per satu.
+                Sistem menjaga ritme kirim dengan jeda antar pesan. Batas penerima per batch adalah
+                50 untuk trial, 500 untuk Starter, 1.500 untuk Bisnis, dan 3.000 untuk Pro.
               </p>
             </div>
             <div>
@@ -704,7 +704,7 @@ export default async function Home() {
                     POST /api/v1/messages/text
                   </div>
                   <pre className="overflow-x-auto px-5 py-4 font-[family-name:var(--font-mono-ui)] text-xs leading-relaxed text-[#dff3d0]">
-{`curl -X POST https://pesanpro.kingofcoding.my.id/api/v1/messages/text \\
+{`curl -X POST https://wagateway.kingofcoding.my.id/api/v1/messages/text \\
   -H "x-api-key: <kunci-api>" \\
   -H "Idempotency-Key: 7f3c1a90-2b6e-4d18-9a55-1c0e2f8b4d61" \\
   -H "Content-Type: application/json" \\
@@ -727,11 +727,11 @@ export default async function Home() {
         <section className="border-t border-[var(--pp-line)] bg-[var(--pp-mint)]">
           <div className="mx-auto w-full max-w-5xl px-4 py-16 sm:px-6">
             <p className="pp-eyebrow">Privasi</p>
-            <h2 className="pp-section-title mt-3">Kami menyimpan pesan Anda maksimal 30 hari.</h2>
+            <h2 className="pp-section-title mt-3">Retensi pesan mengikuti konfigurasi dan workflow.</h2>
             <p className="pp-page-description">
-              Isi pesan disimpan maksimal 30 hari untuk keperluan pengiriman dan debugging, lalu
-              dihapus otomatis. Meneruskan pesan ke webhook atau sistem Anda bukan berarti kami
-              tidak menyimpannya.
+              Secara bawaan isi pesan dan catatan pengiriman disimpan 30 hari, lalu dihapus
+              ketika tidak lagi dipakai workflow aktif. Konfigurasi operator dan pekerjaan
+              yang masih antre dapat memperpanjang retensi sampai selesai.
             </p>
 
             <div className="mt-8 grid gap-6 sm:grid-cols-2">
@@ -758,9 +758,9 @@ export default async function Home() {
               <p className="pp-eyebrow">Harga</p>
               <h2 className="pp-section-title mt-3">Harga yang bisa Anda hitung sejak awal</h2>
               <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[var(--pp-muted)]">
-                Semua paket mendapat fitur yang sama. Yang berbeda hanya batas pemakaian. Angka di
-                bawah dibaca langsung dari paket yang sedang aktif, jadi sama dengan yang berlaku di
-                akun Anda. Pembayaran lewat transfer bank, diverifikasi admin.
+                Batasan dan akses fitur mengikuti paket yang aktif. Angka di bawah dibaca dari paket
+                yang sedang aktif, jadi sama dengan yang berlaku di akun Anda. Pembayaran lewat transfer
+                bank dan diverifikasi admin.
               </p>
 
               <div className="mt-10 grid gap-4 md:grid-cols-3">
@@ -916,8 +916,9 @@ export default async function Home() {
               <Link href="#fitur" className="hover:text-[var(--pp-terracotta)]">Fitur</Link>
               <Link href="#harga" className="hover:text-[var(--pp-terracotta)]">Harga</Link>
               <Link href="#faq" className="hover:text-[var(--pp-terracotta)]">FAQ</Link>
-              <Link href="/docs" className="hover:text-[var(--pp-terracotta)]">Dokumentasi</Link>
+              <Link href="https://wagateway.kingofcoding.my.id/docs" className="hover:text-[var(--pp-terracotta)]">Dokumentasi</Link>
               <Link href="/privacy" className="hover:text-[var(--pp-terracotta)]">Kebijakan privasi</Link>
+              <Link href="/terms" className="hover:text-[var(--pp-terracotta)]">Syarat layanan</Link>
               <Link href={signedIn ? "/dashboard" : "/auth/login"} className="hover:text-[var(--pp-terracotta)]">
                 {signedIn ? "Dashboard" : "Masuk"}
               </Link>

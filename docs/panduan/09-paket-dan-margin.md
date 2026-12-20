@@ -13,14 +13,13 @@ Dokumen ini menjelaskan paket yang berlaku, alasan di balik angkanya, dan hitung
 | Hemat tahunan | 2 bulan gratis | 2 bulan gratis | 2 bulan gratis |
 | Perangkat WhatsApp | 1 | 3 | 5 |
 | Pesan terkirim/bulan | 3.000 | 12.000 | 40.000 |
-| Broadcast/bulan | 50 | 200 | 500 |
-| Penerima per broadcast | 500 | 1.500 | 3.000 |
-| Aturan auto-reply | 10 | 50 | Tanpa batas |
-| Endpoint webhook | 2 | 5 | 15 |
-| Kunci API | 2 | 5 | 10 |
-| Pesan terjadwal | 20 | 100 | Tanpa batas |
-| Ukuran maksimal per file | 100 MB gambar · 64 MB video · 500 MB dokumen (sama untuk semua paket) | ← | ← |
-| Retensi media | 24 jam (aturan auto-reply dan pesan terjadwal melindungi medianya) | ← | ← |
+| Penerima per broadcast sekali kirim | 500 | 1.500 | 3.000 |
+| Aturan auto-reply | 100 | 300 | Tanpa batas |
+| Endpoint webhook | 5 | 15 | 50 |
+| Kunci API | 5 | 10 | 25 |
+| Pesan terjadwal | 100 | 500 | Tanpa batas |
+| Ukuran maksimal per file | 100 MB gambar · 64 MB video · 100 MB audio · 500 MB dokumen (sama untuk semua paket) | ← | ← |
+| Retensi media | 24 jam default; antrean, jadwal, broadcast, kampanye, dan auto-reply dapat melindungi sampai referensi tidak aktif | ← | ← |
 | Jeda minimum broadcast | 5 detik | 3 detik | 2 detik |
 | Permintaan API/menit | 30 | 60 | 150 |
 
@@ -40,10 +39,10 @@ Semua paket mendapat:
 | Starter | Rp75.000 / 10.000 pesan / 1 device | **Rp20.000 / 3.000 pesan / 1 device** |
 | Bisnis | Rp149.000 / 25.000 pesan / 3 device | **Rp49.000 / 12.000 pesan / 3 device** |
 | Pro | Rp299.000 / 100.000 pesan / 10 device | **Rp99.000 / 40.000 pesan / 5 device** |
-| Trial | 7 hari | **Dihapus** |
-| Media | Tanpa batas | **100 MB gambar · 64 MB video · 500 MB dokumen per file (sama untuk semua paket)** |
+| Trial | 7 hari | **14 hari (kembali)** |
+| Media | Tanpa batas | **100 MB gambar · 64 MB video · 100 MB audio · 500 MB dokumen per file (sama untuk semua paket)** |
 
-Harga masuk turun sekitar **73%**, tetapi batas pesan juga turun. Karena itu, paket baru menang di **harga per pesan**, bukan di harga total:
+Perhitungan harga per pesan di bawah hanya memakai matriks di atas dan bukan klaim perbandingan dengan kompetitor:
 
 | Paket | Harga per pesan |
 | --- | --- |
@@ -51,16 +50,13 @@ Harga masuk turun sekitar **73%**, tetapi batas pesan juga turun. Karena itu, pa
 | Bisnis | Rp4,08 |
 | Pro | Rp2,48 |
 
-Sebagai pembanding, paket termurah Fonnte yang Anda sebutkan (Rp25.000 untuk 1.000 pesan) setara **Rp25 per pesan**. Artinya PesanPro 3,7–10× lebih murah per pesan. Angka pembanding ini perlu Anda verifikasi ulang sebelum dipakai di materi marketing.
+Harga kompetitor harus diverifikasi dari sumber resmi sebelum dipakai dalam perbandingan. Jangan gunakan angka lama atau klaim “lebih murah” tanpa menghitung ulang dari data aktual.
 
-## Mengapa tidak ada trial
+## Trial saat ini
 
-1. **Biaya perangkat nyata.** Setiap nomor yang terhubung memakai RAM dan koneksi. Trial gratis membuka biaya tanpa pendapatan.
-2. **Penyalahgunaan.** Gateway WhatsApp gratis mudah dipakai untuk spam. Tanpa paywall, risiko ini tinggi.
-3. **Kualitas pelanggan.** Pengguna yang membayar sejak awal lebih serius dan lebih kecil kemungkinan churn.
-4. **Posisi produk.** PesanPro adalah alat operasional, bukan mainan. Harga Rp20.000 sudah sangat rendah untuk uji coba berbayar.
+Akun baru mendapat trial 14 hari dengan 500 pesan, 1 perangkat, 30 aturan balasan otomatis, dan maksimal 50 penerima sekali broadcast. Satu nomor WhatsApp hanya bisa memakai trial sekali. Broadcast tidak dibatasi jumlah kali; kuota dipotong per penerima.
 
-Akun baru tetap bisa masuk dashboard dan melihat semua menu, tetapi pengiriman terkunci sampai pembayaran disetujui. Ini memberi pengalaman "coba sebelum bayar" tanpa membuka biaya.
+Alasan bisnis lama yang menyatakan trial dihapus adalah catatan historis dan tidak berlaku untuk matriks di atas. Paket berbayar tetap diaktifkan setelah bukti transfer disetujui admin.
 
 ## Struktur biaya
 
@@ -173,7 +169,7 @@ Add-on belum diimplementasikan di aplikasi. Ini rekomendasi bisnis untuk iterasi
 
 ### 5. Jaga retensi media
 
-Media 30 hari sudah tepat. Jangan menaikkan retensi tanpa menaikkan harga. Penyimpanan memang murah, tetapi backup dan bandwidth tetap punya biaya.
+Retensi media bawaan adalah 24 jam, dengan pengecualian untuk referensi workflow aktif sesuai kebijakan. Jangan menaikkan retensi tanpa menaikkan harga. Penyimpanan memang murah, tetapi backup dan bandwidth tetap punya biaya.
 
 ### 6. Otomasi verifikasi pembayaran saat volume naik
 
@@ -189,20 +185,7 @@ Di bawah Rp20.000, margin perangkat hampir habis. Kalau perlu menarik pelanggan,
 
 ## Perbandingan posisi harga
 
-| | PesanPro Starter | Fonnte termurah (data Anda) |
-| --- | --- | --- |
-| Harga | Rp20.000 | Rp25.000 |
-| Pesan | 3.000 | 1.000 |
-| Harga per pesan | Rp6,67 | Rp25 |
-| Perangkat | 1 | 1 (umumnya) |
-| API | Termasuk | Tergantung paket |
-
-Keunggulan PesanPro:
-
-- Harga per pesan jauh lebih rendah.
-- API dan webhook termasuk di semua paket.
-- Auto-reply dan broadcast dengan personalisasi.
-- Dukungan bahasa Indonesia.
+Perbandingan dengan kompetitor tidak dimasukkan karena harga, batas paket, dan status layanan penyedia lain harus diverifikasi dari sumber resmi saat publikasi. Gunakan perhitungan internal di atas dan jangan menulis klaim “lebih murah” tanpa data aktual.
 
 Kelemahan yang harus diakui:
 

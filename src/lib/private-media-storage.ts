@@ -4,15 +4,23 @@ import {
   DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
 import { getEnv } from "./env";
 import { MessageJobError } from "./message-job-errors";
 
-type B2Transport = {
+export type B2Transport = {
   delete(key: string): Promise<void>;
   exists(key: string): Promise<boolean>;
+  get(key: string): Promise<Buffer | null>;
+  put(key: string, buffer: Buffer, mimeType: string): Promise<void>;
+  list?(prefix?: string): Promise<string[]>;
+};
+
+export type PrivateMediaBackupTransport = {
+  list(): Promise<string[]>;
   get(key: string): Promise<Buffer | null>;
   put(key: string, buffer: Buffer, mimeType: string): Promise<void>;
 };
@@ -119,6 +127,47 @@ function getB2Transport(): B2Transport {
         if (isNotFound(error)) return false;
         throw error;
       }
+    },
+    async list(prefix = "") {
+      const keys: string[] = [];
+      let continuationToken: string | undefined;
+      do {
+        const result = await client.send(new ListObjectsV2Command({
+          Bucket: bucket,
+          Prefix: prefix || undefined,
+          ContinuationToken: continuationToken,
+        }));
+        for (const item of result.Contents ?? []) {
+          if (item.Key) keys.push(item.Key);
+        }
+        if (result.IsTruncated && !result.NextContinuationToken) {
+          throw new Error("B2 list response was truncated without a continuation token");
+        }
+        continuationToken = result.IsTruncated ? result.NextContinuationToken : undefined;
+      } while (continuationToken);
+      return keys;
+    },
+  };
+}
+
+/** Transport read/list/write access intended only for backup and restore tools. */
+export function getPrivateMediaBackupTransport(): PrivateMediaBackupTransport {
+  if (getEnv().MEDIA_STORAGE_DRIVER !== "b2") {
+    throw new MessageJobError("B2_NOT_CONFIGURED", "B2 backup requires MEDIA_STORAGE_DRIVER=b2", 503, true);
+  }
+  const transport = getB2Transport();
+  if (!transport.list) {
+    throw new MessageJobError("B2_NOT_CONFIGURED", "B2 transport does not support object listing", 503, true);
+  }
+  return {
+    async list() {
+      return (await transport.list!()).map((key) => normalizeStoragePath(key));
+    },
+    async get(key) {
+      return transport.get(normalizeStoragePath(key));
+    },
+    async put(key, buffer, mimeType) {
+      await transport.put(normalizeStoragePath(key), buffer, mimeType);
     },
   };
 }

@@ -15,6 +15,8 @@
 
 # Kebijakan Privasi PesanPro
 
+> **DRAF SEJARAH:** jangan dijadikan sumber kebenaran untuk publikasi. Beberapa aturan trial, retensi, dan pembayaran di bawah ini belum sama dengan kode. Lihat `README.md` di folder ini sebelum memakai isi dokumen.
+
 **Berlaku sejak:** TODO
 **Terakhir diperbarui:** TODO
 

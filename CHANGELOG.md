@@ -19,9 +19,9 @@ produksi.
   ditolak dengan penjelasan bahwa batas itu milik WhatsApp, bukan milik
   PesanPro.
 - **Media hidup 24 jam, atau selama masih dipakai.** Masa hidup default kini
-  24 jam (sebelumnya 30 hari). Aturan balasan otomatis terus melindungi
-  medianya walaupun aturannya dimatikan, dan broadcast terjadwal melindungi
-  medianya sampai jadwal kirim lewat 24 jam.
+  24 jam (sebelumnya 30 hari). Antrean, jadwal, broadcast, kampanye, dan aturan
+  balasan otomatis dapat melindungi media sampai referensinya tidak aktif;
+  purge berikutnya menghapus media yang sudah tidak dirujuk.
 - **Mendaftar jadi tiga layar tanpa transfer.** Pilih paket, email dan kode OTP,
   kata sandi, langsung masuk dashboard dengan masa coba aktif. Tidak ada lagi
   unggah bukti transfer saat mendaftar, dan pendaftaran tidak menagih apa pun.
@@ -32,10 +32,10 @@ produksi.
 - **Integrasi, Webhook, dan Developer digabung jadi satu halaman.** Isinya
   sekarang empat tab: Form & Toko, Webhook, Kunci API, dan Panduan. Kunci API
   tidak lagi muncul di dua halaman sekaligus.
-- **Trial kembali untuk akun baru.** 14 hari, 500 pesan, 1 perangkat, 10 aturan
-  balasan otomatis, 4 broadcast maksimal 50 penerima, 30 permintaan API per
-  menit, dan 5.000 permintaan API total. Lama trial diatur lewat paket TRIAL di
-  halaman harga.
+- **Trial kembali untuk akun baru.** 14 hari, 500 pesan, 1 perangkat, 30 aturan
+  balasan otomatis, maksimal 50 penerima sekali broadcast (batas jumlah broadcast
+  dihapus), 15 permintaan API per menit, 2 kunci API, dan 5.000 permintaan API
+  total. Lama trial diatur lewat paket TRIAL di halaman harga.
 - **Satu nomor WhatsApp hanya boleh satu trial.** Nomor tercatat saat perangkat
   pertama tersambung. Kalau nomor itu sudah pernah mencoba, akun langsung
   terkunci dengan penjelasan di layar, bukan sekadar kehilangan sisa hari.

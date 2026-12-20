@@ -4,8 +4,8 @@ import { Providers } from "@/components/providers";
 import { TopLoader } from "@/components/ui/top-loader";
 import { prisma } from "@/lib/prisma";
 
-const APP_DESCRIPTION = "PesanPro — Self-hosted WhatsApp Gateway SaaS multi-tenant dengan multi-device, queue yang tahan restart, dan API yang aman.";
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL || process.env.BASE_URL || "https://pesanpro.app";
+const APP_DESCRIPTION = "PesanPro — Hosted WhatsApp Gateway SaaS multi-tenant dengan multi-device, queue yang tahan restart, dan API yang aman.";
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL || process.env.BASE_URL || "https://pesanpro.kingofcoding.my.id";
 
 export const viewport: Viewport = {
   themeColor: [
@@ -49,7 +49,7 @@ export async function generateMetadata(): Promise<Metadata> {
     generator: "Next.js",
     keywords: [
       "whatsapp gateway", "whatsapp api", "whatsapp bot", "whatsapp management",
-      "self-hosted", "wa gateway", "whatsapp multi-device", "auto-reply",
+      "hosted", "wa gateway", "whatsapp multi-device", "auto-reply",
       "whatsapp dashboard", "whatsapp web api"
     ],
     referrer: "origin-when-cross-origin",

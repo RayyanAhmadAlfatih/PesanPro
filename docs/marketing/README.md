@@ -2,16 +2,18 @@
 
 Folder ini berisi draf materi untuk situs marketing PesanPro. Semua file adalah **draf untuk review**, bukan bukti bahwa fitur sudah live.
 
+> **Peringatan:** beberapa file masih memuat angka dan alur v0.2.0 lama. Anggap sebagai bahan sejarah sampai seluruh klaim, trial, matriks paket, retensi, dan identitas operator diperbarui serta disetujui.
+
 - Situs marketing: https://pesanpro.kingofcoding.my.id
-- Aplikasi: https://pesanpro.kingofcoding.my.id
+- Aplikasi/gateway: https://wagateway.kingofcoding.my.id
 - Versi acuan: v0.2.0 (GitHub)
 - Status produksi: **v0.2.0 belum di-deploy**
 
 ## Aturan yang dipakai
 
-- CTA selalu **"Daftar"** ke https://pesanpro.kingofcoding.my.id/auth/register.
-- Tidak ada "Mulai Gratis", trial, paket gratis, atau lifetime.
-- Tidak ada klaim privasi, termasuk "tidak menyimpan pesanmu".
+- CTA selalu **"Daftar"** ke https://wagateway.kingofcoding.my.id/auth/register.
+- Gunakan trial 14 hari apa adanya; jangan menulis "tidak ada trial" atau membuat paket/lifetime baru tanpa keputusan produk.
+- Gunakan retensi bawaan dan pengecualian workflow apa adanya; jangan membuat klaim privasi absolut yang belum diverifikasi.
 - Tidak ada Chat UI, Label, atau Campaign.
 - Tidak ada testimoni, statistik, atau harga kompetitor yang belum terverifikasi.
 - Tidak ada nomor rekening atau nomor WhatsApp admin di materi. Tulis "rekening tampil di halaman daftar" dan "hubungi admin lewat halaman Bantuan".

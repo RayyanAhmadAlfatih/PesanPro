@@ -17,7 +17,7 @@ Aturan terpenting: **ketiganya tidak saling menggantikan.** Request yang membawa
 API key dibuat di dashboard menu **Kunci API**. Secret hanya ditampilkan sekali saat dibuat atau di-rotate; server hanya menyimpan hash-nya, jadi key yang hilang tidak bisa ditampilkan lagi — buat yang baru dan cabut yang lama.
 
 ```bash
-curl -X POST "https://pesanpro.kingofcoding.my.id/api/v1/messages/text" \
+curl -X POST "https://wagateway.kingofcoding.my.id/api/v1/messages/text" \
   -H "x-api-key: $PESANPRO_API_KEY" \
   -H "Content-Type: application/json" \
   -H "Idempotency-Key: order-1042-notify" \

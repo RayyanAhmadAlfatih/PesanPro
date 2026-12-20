@@ -1,5 +1,7 @@
 # Draf Syarat dan Ketentuan
 
+> **DRAF SEJARAH:** jangan dijadikan sumber kebenaran untuk publikasi. Trial, retensi, identitas penyelenggara, dan ketentuan pembayaran di bawah ini belum diverifikasi terhadap kode dan keputusan pemilik. Lihat `README.md` di folder ini sebelum memakai isi dokumen.
+
 ## FAKTA
 
 - Penyelenggara: Edubisnet, Purworejo.

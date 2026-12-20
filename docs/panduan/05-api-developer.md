@@ -5,7 +5,7 @@ PesanPro menyediakan REST API untuk mengirim pesan WhatsApp, broadcast, jadwal, 
 Base URL semua endpoint di halaman ini:
 
 ```text
-https://pesanpro.kingofcoding.my.id/api/v1
+https://wagateway.kingofcoding.my.id/api/v1
 ```
 
 > **API ini server-to-server.** Panggil dari backend, worker, atau script Anda. Jangan pernah menaruh API key di browser, aplikasi mobile, atau repositori publik — siapa pun yang melihat key itu bisa mengirim pesan atas nama perangkat Anda. API juga tidak membuka CORS untuk browser, jadi panggilan dari JavaScript di halaman web memang akan gagal.
@@ -17,7 +17,7 @@ https://pesanpro.kingofcoding.my.id/api/v1
 3. Kirim pesan teks pertama:
 
 ```bash
-curl -X POST "https://pesanpro.kingofcoding.my.id/api/v1/messages/text" \
+curl -X POST "https://wagateway.kingofcoding.my.id/api/v1/messages/text" \
   -H "x-api-key: $PESANPRO_API_KEY" \
   -H "Content-Type: application/json" \
   -H "Idempotency-Key: tes-pertama-0001" \
@@ -58,7 +58,7 @@ Respons `202 Accepted` berarti pesan masuk antrean pengiriman:
 4. Cek statusnya memakai `data.id` dari respons di atas:
 
 ```bash
-curl "https://pesanpro.kingofcoding.my.id/api/v1/messages/cmx0000000000000000000000" \
+curl "https://wagateway.kingofcoding.my.id/api/v1/messages/cmx0000000000000000000000" \
   -H "x-api-key: $PESANPRO_API_KEY"
 ```
 
@@ -157,7 +157,7 @@ Nomor telepon 7–20 digit. JID grup (`@g.us`), LID (`@lid`), dan channel (`@new
 
 ## Endpoint per kebutuhan
 
-Semua path di bawah relatif terhadap `https://pesanpro.kingofcoding.my.id`. Body JSON tidak boleh membawa field di luar skema — field asing ditolak `422 VALIDATION_ERROR`.
+Semua path di bawah relatif terhadap `https://wagateway.kingofcoding.my.id`. Body JSON tidak boleh membawa field di luar skema — field asing ditolak `422 VALIDATION_ERROR`.
 
 ### Kirim pesan teks
 
@@ -178,7 +178,7 @@ Ada dua jalan. Jalan yang disarankan: upload dulu, lalu kirim memakai `mediaId`.
 Upload file (multipart, field file bernama `file`, `sessionId` opsional):
 
 ```bash
-curl -X POST "https://pesanpro.kingofcoding.my.id/api/v1/media" \
+curl -X POST "https://wagateway.kingofcoding.my.id/api/v1/media" \
   -H "x-api-key: $PESANPRO_API_KEY" \
   -F "file=@invoice-1042.pdf" \
   -F "sessionId=cs-utama"
@@ -189,7 +189,7 @@ Respons `201` berisi `data.id` (mediaId), `mimeType`, `mediaType`, `sizeBytes` (
 Lalu kirim:
 
 ```bash
-curl -X POST "https://pesanpro.kingofcoding.my.id/api/v1/messages/media" \
+curl -X POST "https://wagateway.kingofcoding.my.id/api/v1/messages/media" \
   -H "x-api-key: $PESANPRO_API_KEY" \
   -H "Content-Type: application/json" \
   -H "Idempotency-Key: invoice-1042-pdf" \
@@ -220,7 +220,7 @@ Tepat satu sumber media: `mediaId` **atau** satu URL yang cocok dengan `type`. D
 Impor media dari URL tanpa langsung mengirim:
 
 ```bash
-curl -X POST "https://pesanpro.kingofcoding.my.id/api/v1/media/import" \
+curl -X POST "https://wagateway.kingofcoding.my.id/api/v1/media/import" \
   -H "x-api-key: $PESANPRO_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{ "url": "https://toko.example.com/invoice-1042.pdf", "sessionId": "cs-utama" }'
@@ -243,7 +243,7 @@ Pesan `PROCESSING` tidak bisa dibatalkan atau dihapus; penolakan state memakai `
 `POST /api/v1/broadcasts` — scope `broadcast:write`, wajib `Idempotency-Key`.
 
 ```bash
-curl -X POST "https://pesanpro.kingofcoding.my.id/api/v1/broadcasts" \
+curl -X POST "https://wagateway.kingofcoding.my.id/api/v1/broadcasts" \
   -H "x-api-key: $PESANPRO_API_KEY" \
   -H "Content-Type: application/json" \
   -H "Idempotency-Key: promo-desember-2026" \
@@ -288,7 +288,7 @@ Kuota pesan dipotong sejumlah penerima yang dikirimi; nomor duplikat dalam satu 
 `POST /api/v1/schedules` — scope `schedule:write`.
 
 ```bash
-curl -X POST "https://pesanpro.kingofcoding.my.id/api/v1/schedules" \
+curl -X POST "https://wagateway.kingofcoding.my.id/api/v1/schedules" \
   -H "x-api-key: $PESANPRO_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
@@ -317,7 +317,7 @@ Wajib `sessionId`, `recipient`, `localDateTime` (format `YYYY-MM-DDTHH:mm:ss`, j
 `POST /api/v1/autoreplies` — scope `autoreply:write`.
 
 ```bash
-curl -X POST "https://pesanpro.kingofcoding.my.id/api/v1/autoreplies" \
+curl -X POST "https://wagateway.kingofcoding.my.id/api/v1/autoreplies" \
   -H "x-api-key: $PESANPRO_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
@@ -351,7 +351,7 @@ Panduan perilakunya ada di [03 — Auto-reply](03-auto-reply.md).
 Nomor di suppression tidak akan dikirimi broadcast.
 
 ```bash
-curl -X POST "https://pesanpro.kingofcoding.my.id/api/v1/suppressions" \
+curl -X POST "https://wagateway.kingofcoding.my.id/api/v1/suppressions" \
   -H "x-api-key: $PESANPRO_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{ "recipient": "628123456789", "reason": "MANUAL" }'
@@ -435,7 +435,7 @@ Resource milik tenant lain selalu dijawab `404`, bukan `403`, supaya keberadaann
 ## Contoh Node.js
 
 ```js
-const BASE_URL = "https://pesanpro.kingofcoding.my.id";
+const BASE_URL = "https://wagateway.kingofcoding.my.id";
 
 async function sendText({ sessionId, recipient, text, idempotencyKey }) {
   const response = await fetch(`${BASE_URL}/api/v1/messages/text`, {
@@ -493,8 +493,8 @@ Cabut key itu di dashboard sekarang juga, buat key baru, ganti di server Anda. K
 **Cek server hidup bagaimana?**
 
 ```bash
-curl "https://pesanpro.kingofcoding.my.id/api/health/live"
-curl "https://pesanpro.kingofcoding.my.id/api/health/ready"
+curl "https://wagateway.kingofcoding.my.id/api/health/live"
+curl "https://wagateway.kingofcoding.my.id/api/health/ready"
 ```
 
 `live` berarti proses hidup, `ready` berarti database dan worker siap menerima pekerjaan.

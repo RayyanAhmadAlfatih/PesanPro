@@ -59,22 +59,20 @@ export default function PrivacyPage() {
                         <ul>
                             <li><strong>Account data:</strong> your name, email address, and password — passwords are stored only as secure hashes, never in readable form. Signing up and logging in use one-time email codes: only a keyed hash of each code is stored, never the code itself, and expired codes are deleted automatically.</li>
                             <li><strong>Billing data:</strong> your plan, billing period, payment reference, and the transfer proof you upload when purchasing or renewing a plan so an administrator can verify your payment. Registration itself requires no payment. Bank account details you provide are used solely for payment verification.</li>
-                            <li><strong>Device metadata:</strong> the name of each WhatsApp device you connect, the linked phone number, and its connection status. If you start a free trial, the WhatsApp number of the device you connect is recorded so the trial can only be used once per number; that record stays even if the account is later deleted.</li>
-                            <li><strong>Delivery metadata:</strong> for each message, the recipient, delivery status (sent, delivered, read), timestamps, and error codes when something fails. <strong>PesanPro stores the content of your WhatsApp messages for up to 30 days for delivery and debugging, then deletes it automatically.</strong></li>
-                            <li><strong>Media files:</strong> images, documents, audio, or video you upload to send through the gateway. Files are stored with private access permissions and are deleted automatically 24 hours after upload — unless they belong to an auto-reply rule (kept while the rule exists, even when the rule is disabled) or to a scheduled broadcast (kept until 24 hours after its send time). Upload limits are per file type: 100 MB for images, 64 MB for videos (WhatsApp&apos;s own limit), and 500 MB for documents.</li>
+                            <li><strong>Device metadata:</strong> the name of each WhatsApp device you connect, the linked phone number, and its connection status. If you start a free trial, the WhatsApp number of the device you connect is recorded for the one-trial-per-number abuse-prevention rule.</li>
+                            <li><strong>Delivery metadata:</strong> for each message, the recipient, delivery status (sent, delivered, read), timestamps, and error codes when something fails. By default, message content and related delivery records are retained for 30 days and then purged when no active workflow needs them. The operator can change this retention setting; queued or in-flight work is protected until it finishes.</li>
+                            <li><strong>Media files:</strong> images, documents, audio, or video you upload to send through the gateway. Files are stored with private access permissions. The default retention is 24 hours, but files can be kept while referenced by queued or in-flight messages, schedules, broadcasts, campaigns, or auto-reply rules. After those references end, the next retention purge tries to delete them; actual timing depends on configuration and purge success. Upload limits are per file type: 100 MB for images, 64 MB for videos (WhatsApp&apos;s own limit), 100 MB for audio, and 500 MB for documents.</li>
                             <li><strong>Automation settings:</strong> auto-reply rules, schedules, suppression lists, API keys (stored only as hashes), and webhook endpoints you configure.</li>
                         </ul>
 
-                        <h2 className="mt-8 text-2xl border-b pb-2">3. What We Do Not Do</h2>
-                        <ul>
-                            <li>We do not sell your data, and we do not share it with advertisers.</li>
-                            <li>We do not read your WhatsApp message content for any purpose other than delivery and debugging. It is stored for up to 30 days and then deleted automatically.</li>
-                            <li>We do not add third-party advertising or analytics trackers to the service.</li>
-                        </ul>
+                        <h2 className="mt-8 text-2xl border-b pb-2">3. Data Use and Disclosure</h2>
+                        <p>
+                            Message content is processed for delivery, webhooks that you configure, and operational debugging. Hosting, private object storage, and email providers may process data on behalf of the operator according to their configuration. Data may be disclosed when required by law or a valid legal request.
+                        </p>
 
                         <h2 className="mt-8 text-2xl border-b pb-2">4. Third Parties Involved</h2>
                         <p>
-                            Using PesanPro means messages are exchanged through <strong>WhatsApp, operated by Meta</strong> — your use of WhatsApp remains subject to Meta&apos;s own terms and privacy policy. Our service also runs on third-party hosting infrastructure operated on behalf of the service provider. We do not otherwise forward your data to parties outside the service.
+                            Using PesanPro means messages are exchanged through <strong>WhatsApp, operated by Meta</strong> — your use of WhatsApp remains subject to Meta&apos;s own terms and privacy policy. Our service also runs on third-party hosting infrastructure operated on behalf of the service provider. Those providers may process data on behalf of PesanPro; data may also be disclosed when required by law.
                         </p>
 
                         <h2 className="mt-8 text-2xl border-b pb-2">5. Security and Your Controls</h2>
@@ -82,12 +80,12 @@ export default function PrivacyPage() {
                             <li>Access to the service is protected by session authentication, per-device ownership checks, and optional API keys with limited permissions.</li>
                             <li>You can revoke API keys and integration tokens yourself at any time from the dashboard; revocation takes effect immediately.</li>
                             <li>You can disconnect a WhatsApp device from the dashboard at any time; disconnection removes the linked session.</li>
-                            <li>Requests to review or delete your account data can be addressed to the service administrator.</li>
+                            <li>Use the Help page in the authenticated dashboard to request access or deletion of your account data. Deletion remains subject to legal obligations, configured retention, and protection for active workflows.</li>
                         </ul>
 
                         <div className="mt-12 p-6 bg-blue-500/5 rounded-2xl border border-blue-500/10">
                             <p className="font-semibold mb-2">Need Further Details?</p>
-                            <p className="text-sm text-muted-foreground mb-0">If you have specific questions about data handling, please contact the PesanPro service administrator or return to the <Link href="/">PesanPro home page</Link>.</p>
+                            <p className="text-sm text-muted-foreground mb-0">If you have specific questions about data handling, please use the <Link href="/dashboard/support">PesanPro Help page</Link> after signing in, or contact the operator through the official channel shown by your deployment.</p>
                         </div>
                     </div>
                 </div>

@@ -27,7 +27,7 @@ Kalau muncul pesan konfirmasi tidak sama, periksa lagi kedua kolom kata sandi ba
 
 ## Lupa kata sandi
 
-1. Buka halaman login, lalu klik tautan lupa kata sandi, atau langsung buka `https://pesanpro.kingofcoding.my.id/auth/forgot-password`.
+1. Buka halaman login, lalu klik tautan lupa kata sandi, atau langsung buka `https://wagateway.kingofcoding.my.id/auth/forgot-password`.
 2. Masukkan email akun Anda, lalu kirim.
 3. Buka email Anda dan klik tautan reset di dalamnya. Periksa folder spam kalau belum datang.
 4. Buat kata sandi baru minimal 10 karakter dengan huruf besar, huruf kecil, dan angka. Kata sandi baru harus berbeda dari kata sandi lama.

@@ -159,9 +159,10 @@ export function SeoPageView({ page }: { page: SeoPage }) {
             </table>
           </div>
           <p className="mt-4 leading-relaxed text-[var(--pp-muted)]">
-            Semua paket berisi broadcast, balasan otomatis kata kunci (bukan AI), jadwal kirim,
-            API, webhook, dan plugin WordPress. Isi pesan disimpan maksimal 30 hari, media
-            maksimal 24 jam.
+            Fitur inti seperti broadcast, balasan otomatis kata kunci (bukan AI), jadwal kirim, API,
+            dan webhook mengikuti paket yang aktif. Plugin WordPress dan integrasi lain perlu dipasang
+            serta diuji. Retensi bawaan adalah 30 hari untuk isi pesan dan 24 jam untuk media; konfigurasi
+            operator dan referensi workflow aktif dapat memperpanjang retensi.
           </p>
         </section>
 

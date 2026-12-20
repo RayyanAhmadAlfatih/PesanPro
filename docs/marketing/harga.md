@@ -1,5 +1,7 @@
 # Halaman Harga (/harga)
 
+> **DRAF SEJARAH:** jangan dijadikan sumber kebenaran untuk publikasi. Matriks paket, trial, dan batas penggunaan di bawah ini belum diverifikasi terhadap kode. Lihat `README.md` di folder ini sebelum memakai isi dokumen.
+
 ## FAKTA
 
 - Harga resmi v0.2.0: Starter Rp20.000, Bisnis Rp49.000, Pro Rp99.000 per bulan.
