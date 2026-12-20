@@ -4,6 +4,7 @@ import { getAuthenticatedUser, canAccessSession } from "@/lib/api-auth";
 import { checkPersistentRateLimit, rateLimitHeaders } from "@/lib/rate-limit";
 import { commercialErrorResponse } from "@/lib/commercial-errors";
 import { enqueueMessage } from "@/lib/message-job-service";
+import { assertLegacyMessageLimits, legacyMessageBodyErrorResponse, readLegacyJsonBody } from "@/lib/legacy-message-body";
 
 export async function POST(
     request: NextRequest,
@@ -18,7 +19,7 @@ export async function POST(
         const { sessionId, jid: rawJid } = await params;
         const jid = decodeURIComponent(rawJid);
         
-        const body: unknown = await request.json();
+        const body: unknown = await readLegacyJsonBody(request);
         const message = typeof body === "object" && body !== null && "message" in body ? body.message : undefined;
         const rawMentions = typeof body === "object" && body !== null && "mentions" in body ? body.mentions : undefined;
         const rawQuotedMessageId = typeof body === "object" && body !== null && "quotedMessageId" in body ? body.quotedMessageId : undefined;
@@ -32,9 +33,7 @@ export async function POST(
             return NextResponse.json({ status: false, message: "message is required", error: "message is required" }, { status: 400 });
         }
 
-        if (rawMentions !== undefined && (!Array.isArray(rawMentions) || !rawMentions.every((mention) => typeof mention === "string"))) {
-            return NextResponse.json({ status: false, message: "mentions must be an array of strings", error: "mentions must be an array of strings" }, { status: 400 });
-        }
+        assertLegacyMessageLimits(text, rawMentions);
 
         if (rawQuotedMessageId !== undefined && typeof rawQuotedMessageId !== "string") {
             return NextResponse.json({ status: false, message: "quotedMessageId must be a string", error: "quotedMessageId must be a string" }, { status: 400 });
@@ -72,6 +71,8 @@ export async function POST(
 
         return NextResponse.json({ status: true, message: "Message queued successfully", data: result.job }, { status: 202 });
     } catch (error: unknown) {
+        const bodyError = legacyMessageBodyErrorResponse(error);
+        if (bodyError) return bodyError;
         const commercialError = commercialErrorResponse(error);
         if (commercialError) return commercialError;
         console.error("Send message error:", error);

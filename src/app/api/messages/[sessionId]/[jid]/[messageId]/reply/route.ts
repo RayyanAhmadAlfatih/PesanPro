@@ -4,6 +4,7 @@ import { getAuthenticatedUser, canAccessSession } from "@/lib/api-auth";
 import { getOutgoingMessageText, parseOutgoingMessage } from "@/lib/whatsapp-message";
 import { commercialErrorResponse } from "@/lib/commercial-errors";
 import { enqueueMessage } from "@/lib/message-job-service";
+import { assertLegacyMessageLimits, legacyMessageBodyErrorResponse, readLegacyJsonBody } from "@/lib/legacy-message-body";
 
 /**
  * POST /api/messages/{sessionId}/{jid}/{messageId}/reply
@@ -23,7 +24,7 @@ export async function POST(
         const { sessionId, jid: rawJid, messageId } = await params;
         const jid = decodeURIComponent(rawJid);
 
-        const body: unknown = await request.json();
+        const body: unknown = await readLegacyJsonBody(request);
         const rawMessage = typeof body === "object" && body !== null && "message" in body ? body.message : undefined;
         const mentions = typeof body === "object" && body !== null && "mentions" in body ? body.mentions : undefined;
         const message = parseOutgoingMessage(rawMessage, mentions);
@@ -40,6 +41,7 @@ export async function POST(
 
         const text = getOutgoingMessageText(message);
         if (!text.trim()) return NextResponse.json({ status: false, message: "Only text replies are supported by this endpoint", error: "Unsupported reply type" }, { status: 422 });
+        assertLegacyMessageLimits(text, mentions);
         const result = await enqueueMessage({
             actor: { id: user.id, role: user.role, ownerId: user.ownerId, apiKeyId: user.apiKeyId },
             operation: "legacy.message.reply-by-id",
@@ -54,6 +56,8 @@ export async function POST(
         return NextResponse.json({ status: true, message: "Reply queued successfully", data: result.job }, { status: 202 });
 
     } catch (error) {
+        const bodyError = legacyMessageBodyErrorResponse(error);
+        if (bodyError) return bodyError;
         const commercialError = commercialErrorResponse(error);
         if (commercialError) return commercialError;
         console.error("Reply message error:", error);

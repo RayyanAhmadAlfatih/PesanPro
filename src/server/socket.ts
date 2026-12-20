@@ -2,8 +2,13 @@ import { Server, Socket } from "socket.io";
 import { decode } from "next-auth/jwt";
 import { logger } from "../lib/logger";
 import { getEnv } from "../lib/env";
-import { getUserByApiKey } from "../lib/api-key-auth";
+import { getUserByApiKey, getUserByApiKeyId } from "../lib/api-key-auth";
 import { prisma } from "../lib/prisma";
+import {
+  hoursToMs,
+  isSessionAbsolutelyExpired,
+  resolveSessionAbsoluteMaxHours,
+} from "../lib/session-policy";
 import {
   apiKeySessionRooms,
   canAuthenticateSocketApiKey,
@@ -17,11 +22,17 @@ const SESSION_COOKIE_NAMES = [
   "__Secure-next-auth.session-token",
 ] as const;
 
+export const SOCKET_REVALIDATION_INTERVAL_MS = 30_000;
+
 type SocketAuthState = {
   role?: Role;
   userId?: string;
   authMethod?: "apiKey" | "session";
   apiKeyScopes?: string[];
+  apiKeyId?: string;
+  sessionVersion?: number;
+  sessionStartedAt?: number | null;
+  sessionExpiresAt?: number | null;
 };
 
 function getCookieValue(cookieHeader: string | undefined, name: string): string | null {
@@ -69,8 +80,26 @@ async function resolveUserFromSessionCookie(cookieHeader: string | undefined): P
       });
 
       const tokenVersion = typeof payload?.sessionVersion === "number" ? payload.sessionVersion : 0;
-      if (user?.status === "ACTIVE" && user.sessionVersion === tokenVersion) {
-        return { userId, role: user.role, authMethod: "session" };
+      const sessionStartedAt = typeof payload?.sessionStartedAt === "number"
+        ? payload.sessionStartedAt
+        : typeof payload?.iat === "number" ? payload.iat * 1000 : Date.now();
+      const sessionExpiresAt = typeof payload?.exp === "number" ? payload.exp * 1000 : null;
+      const absoluteMaxMs = hoursToMs(resolveSessionAbsoluteMaxHours(String(getEnv().SESSION_ABSOLUTE_MAX_HOURS)));
+      const now = Date.now();
+      if (
+        user?.status === "ACTIVE" &&
+        user.sessionVersion === tokenVersion &&
+        !isSessionAbsolutelyExpired(sessionStartedAt, now, absoluteMaxMs) &&
+        (!sessionExpiresAt || now < sessionExpiresAt)
+      ) {
+        return {
+          userId,
+          role: user.role,
+          authMethod: "session",
+          sessionVersion: user.sessionVersion,
+          sessionStartedAt,
+          sessionExpiresAt,
+        };
       }
     } catch (error) {
       logger.warn("Socket", `Failed to decode session cookie ${cookieName}:`, error);
@@ -80,7 +109,66 @@ async function resolveUserFromSessionCookie(cookieHeader: string | undefined): P
   return null;
 }
 
+async function socketAuthIsValid(socket: Socket): Promise<boolean> {
+  const data = socket.data as Record<string, unknown>;
+  const userId = typeof data.userId === "string" ? data.userId : null;
+  const authMethod = data.authMethod;
+  const sessionVersion = typeof data.sessionVersion === "number" ? data.sessionVersion : null;
+  if (!userId || sessionVersion === null || (authMethod !== "apiKey" && authMethod !== "session")) return false;
+
+  if (authMethod === "apiKey") {
+    const apiKeyId = typeof data.apiKeyId === "string" ? data.apiKeyId : null;
+    if (!apiKeyId) return false;
+    const user = await getUserByApiKeyId(apiKeyId, socket.handshake.address);
+    if (!user || user.id !== userId || user.sessionVersion !== sessionVersion) return false;
+    const scopes = user.apiKeyScopes ?? [];
+    if (!canAuthenticateSocketApiKey(scopes)) return false;
+    data.role = user.role;
+    data.apiKeyScopes = scopes;
+    return true;
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { role: true, status: true, sessionVersion: true },
+  });
+  const now = Date.now();
+  const absoluteMaxMs = hoursToMs(resolveSessionAbsoluteMaxHours(String(getEnv().SESSION_ABSOLUTE_MAX_HOURS)));
+  const sessionStartedAt = typeof data.sessionStartedAt === "number" ? data.sessionStartedAt : Date.now();
+  data.sessionStartedAt = sessionStartedAt;
+  const sessionExpiresAt = typeof data.sessionExpiresAt === "number" ? data.sessionExpiresAt : null;
+  const valid = user?.status === "ACTIVE" &&
+    user.sessionVersion === sessionVersion &&
+    !isSessionAbsolutelyExpired(sessionStartedAt, now, absoluteMaxMs) &&
+    (!sessionExpiresAt || now < sessionExpiresAt);
+  if (valid) data.role = user.role;
+  return valid;
+}
+
+async function disconnectIfInvalid(socket: Socket): Promise<boolean> {
+  try {
+    const valid = await socketAuthIsValid(socket);
+    if (!valid) {
+      socket.disconnect(true);
+      return false;
+    }
+    return true;
+  } catch {
+    // Fail closed if auth cannot be revalidated; the socket can reconnect later.
+    logger.warn("Socket", `Socket ${socket.id} failed authentication revalidation`);
+    socket.disconnect(true);
+    return false;
+  }
+}
+
 export function setupSocket(io: Server) {
+  const connectedSockets = new Set<Socket>();
+  const revalidationTimer = setInterval(() => {
+    for (const socket of connectedSockets) void disconnectIfInvalid(socket);
+  }, SOCKET_REVALIDATION_INTERVAL_MS);
+  revalidationTimer.unref();
+  io.on("close", () => clearInterval(revalidationTimer));
+
   io.use(async (socket, next) => {
     try {
       const req = socket.request as unknown as { headers: Record<string, string | undefined> };
@@ -94,7 +182,7 @@ export function setupSocket(io: Server) {
       if (apiKey && typeof apiKey === "string") {
         const user = await getUserByApiKey(apiKey, socket.handshake.address);
         const scopes = user?.apiKeyScopes ?? [];
-        if (!user || !canAuthenticateSocketApiKey(scopes)) {
+        if (!user?.apiKeyId || !canAuthenticateSocketApiKey(scopes)) {
           return next(new Error("unauthorized: invalid api key"));
         }
 
@@ -103,6 +191,8 @@ export function setupSocket(io: Server) {
         data.role = user.role;
         data.authMethod = "apiKey";
         data.apiKeyScopes = scopes;
+        data.apiKeyId = user.apiKeyId;
+        data.sessionVersion = user.sessionVersion;
         return next();
       }
 
@@ -112,6 +202,9 @@ export function setupSocket(io: Server) {
         data.userId = sessionUser.userId;
         data.role = sessionUser.role;
         data.authMethod = "session";
+        data.sessionVersion = sessionUser.sessionVersion;
+        data.sessionStartedAt = sessionUser.sessionStartedAt;
+        data.sessionExpiresAt = sessionUser.sessionExpiresAt;
         return next();
       }
 
@@ -123,15 +216,18 @@ export function setupSocket(io: Server) {
   });
 
   io.on("connection", (socket: Socket) => {
+    connectedSockets.add(socket);
     logger.info("Socket", "Client connected:", socket.id);
 
     socket.on("disconnect", () => {
+      connectedSockets.delete(socket);
       logger.info("Socket", "Client disconnected:", socket.id);
     });
 
     // Join WA session room — requires ownership check
     socket.on("join-session", async (sessionId: string) => {
       if (!sessionId || typeof sessionId !== "string") return;
+      if (!await disconnectIfInvalid(socket)) return;
 
       const data = socket.data as Record<string, unknown>;
       const userId = data.userId as string | undefined;
@@ -172,6 +268,7 @@ export function setupSocket(io: Server) {
     // Join user-specific room — only allow own userId
     socket.on("join-user-room", async (userId: string) => {
       if (!userId || typeof userId !== "string") return;
+      if (!await disconnectIfInvalid(socket)) return;
       const data = socket.data as Record<string, unknown>;
       const authedUserId = data.userId as string | undefined;
 

@@ -1,5 +1,5 @@
 import { Prisma, type CatalogOrder, type CatalogProduct, type CatalogSettings, type Role } from "@prisma/client";
-import { randomBytes } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { requireEntitlement, resolveTenantId } from "./billing";
 import { MessageJobError } from "./message-job-errors";
@@ -93,6 +93,7 @@ export const catalogOrderInputSchema = z.object({
   address: z.string().trim().max(500).optional().nullable(),
   note: z.string().trim().max(500).optional().nullable(),
   idempotencyKey: z.string().trim().min(8).max(80),
+  replayToken: z.string().trim().max(256).optional(),
 });
 export type CatalogOrderInput = z.infer<typeof catalogOrderInputSchema>;
 
@@ -454,6 +455,74 @@ export function buildCatalogOrderWhatsappText(input: {
   return lines.join("\n");
 }
 
+function catalogReplayToken(secret: string, order: CatalogOrder) {
+  return createHmac("sha256", secret)
+    .update(JSON.stringify({
+      context: "catalog-order-replay-v1",
+      tenantId: order.tenantId,
+      orderId: order.id,
+      idempotencyKey: order.idempotencyKey,
+    }))
+    .digest("hex");
+}
+
+function hasValidCatalogReplayToken(secret: string, order: CatalogOrder, token: string | undefined) {
+  if (!token) return false;
+  const expected = Buffer.from(catalogReplayToken(secret, order), "utf8");
+  const actual = Buffer.from(token, "utf8");
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
+}
+
+function isSameCatalogOrderRequest(order: CatalogOrder, input: CatalogOrderInput) {
+  return order.productId === input.productId &&
+    order.quantity === input.quantity &&
+    order.customerName === input.customerName &&
+    order.customerPhone === normalizeWhatsappNumber(input.customerPhone) &&
+    (order.address || null) === (input.address || null) &&
+    (order.note || null) === (input.note || null);
+}
+
+function publicCatalogOrderResponse(
+  order: CatalogOrder,
+  settings: CatalogSettings,
+  whatsappNumber: string,
+  secret: string,
+  duplicate: boolean,
+) {
+  return {
+    order: serializeOrder(order),
+    whatsappUrl: `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(buildCatalogOrderWhatsappText({
+      shopName: settings.shopName,
+      code: order.code,
+      productName: order.productName,
+      quantity: order.quantity,
+      unitPrice: order.unitPrice,
+      shippingFee: order.shippingFee,
+      total: order.total,
+      customerName: order.customerName,
+      address: order.address,
+      note: order.note,
+    }))}`,
+    replayToken: catalogReplayToken(secret, order),
+    duplicate,
+  };
+}
+
+function replayCatalogOrder(
+  order: CatalogOrder,
+  input: CatalogOrderInput,
+  settings: CatalogSettings,
+  whatsappNumber: string,
+  secret: string,
+) {
+  // A concurrent double click has no token yet, but exactly the same request
+  // is safe to replay. A different requester gets status only, never PII/URL.
+  if (!hasValidCatalogReplayToken(secret, order, input.replayToken) && !isSameCatalogOrderRequest(order, input)) {
+    return { duplicate: true as const, orderStatus: order.status };
+  }
+  return publicCatalogOrderResponse(order, settings, whatsappNumber, secret, true);
+}
+
 /**
  * Order publik: stok dikurangkan atomik hanya kalau masih cukup, jadi dua
  * pelanggan yang berebut barang terakhir tidak bisa dua-duanya berhasil.
@@ -463,6 +532,8 @@ export async function createPublicCatalogOrder(slug: string, rawInput: unknown) 
   const parsedSlug = catalogSlugSchema.safeParse(slug);
   if (!parsedSlug.success) throw catalogError("CATALOG_NOT_FOUND", "Katalog tidak ditemukan", 404);
   const input = catalogOrderInputSchema.parse(rawInput);
+  const replaySecret = process.env.AUTH_SECRET;
+  if (!replaySecret) throw new Error("AUTH_SECRET is required for catalog order replay protection");
   await expireCatalogOrders();
 
   const settings = await prisma.catalogSettings.findUnique({ where: { slug: parsedSlug.data } });
@@ -478,22 +549,7 @@ export async function createPublicCatalogOrder(slug: string, rawInput: unknown) 
     where: { tenantId_idempotencyKey: { tenantId: settings.tenantId, idempotencyKey: input.idempotencyKey } },
   });
   if (existing) {
-    return {
-      order: serializeOrder(existing),
-      whatsappUrl: `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(buildCatalogOrderWhatsappText({
-        shopName: settings.shopName,
-        code: existing.code,
-        productName: existing.productName,
-        quantity: existing.quantity,
-        unitPrice: existing.unitPrice,
-        shippingFee: existing.shippingFee,
-        total: existing.total,
-        customerName: existing.customerName,
-        address: existing.address,
-        note: existing.note,
-      }))}`,
-      duplicate: true,
-    };
+    return replayCatalogOrder(existing, input, settings, whatsappNumber, replaySecret);
   }
 
   // Kode order acak bisa saja tabrakan. Transaksi yang gagal rollback penuh
@@ -537,28 +593,20 @@ export async function createPublicCatalogOrder(slug: string, rawInput: unknown) 
         });
         });
     } catch (error) {
-      const target = error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002"
-        ? String((error.meta as { target?: unknown } | undefined)?.target ?? "")
-        : "";
-      if (!target.includes("code") || attempt === 2) throw error;
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        const target = String((error.meta as { target?: unknown } | undefined)?.target ?? "");
+        if (target.includes("idempotencyKey")) {
+          const raced = await prisma.catalogOrder.findUnique({
+            where: { tenantId_idempotencyKey: { tenantId: settings.tenantId, idempotencyKey: input.idempotencyKey } },
+          });
+          if (raced) return replayCatalogOrder(raced, input, settings, whatsappNumber, replaySecret);
+        }
+        if (target.includes("code") && attempt < 2) continue;
+      }
+      throw error;
     }
   }
   if (!order) throw catalogError("CATALOG_ORDER_FAILED", "Order gagal dibuat, coba lagi", 500);
 
-  return {
-    order: serializeOrder(order),
-    whatsappUrl: `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(buildCatalogOrderWhatsappText({
-      shopName: settings.shopName,
-      code: order.code,
-      productName: order.productName,
-      quantity: order.quantity,
-      unitPrice: order.unitPrice,
-      shippingFee: order.shippingFee,
-      total: order.total,
-      customerName: order.customerName,
-      address: order.address,
-      note: order.note,
-    }))}`,
-    duplicate: false,
-  };
+  return publicCatalogOrderResponse(order, settings, whatsappNumber, replaySecret, false);
 }

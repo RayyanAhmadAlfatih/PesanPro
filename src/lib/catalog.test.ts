@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Role } from "@prisma/client";
 
 const mocks = vi.hoisted(() => ({
@@ -104,6 +104,11 @@ beforeEach(() => {
   mocks.orderFindMany.mockResolvedValue([]);
   mocks.settingsFindUnique.mockResolvedValue(settings);
   mocks.orderFindUnique.mockResolvedValue(null);
+  vi.stubEnv("AUTH_SECRET", "test-catalog-replay-secret");
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 describe("slug dan validasi", () => {
@@ -178,8 +183,8 @@ describe("order publik", () => {
       where: { id: "product-1", tenantId: "tenant-1", isHidden: false, stock: { gte: 2 } },
       data: { stock: { decrement: 2 } },
     });
-    expect(result.order.unitPrice).toBe(50000);
-    expect(result.order.total).toBe(110000);
+    expect(result).toMatchObject({ order: { unitPrice: 50000, total: 110000 } });
+    if (!("whatsappUrl" in result)) throw new Error("WhatsApp URL missing");
     expect(result.whatsappUrl).toContain("https://wa.me/6281234567890?text=");
     expect(decodeURIComponent(result.whatsappUrl)).toContain("Kode order: PP-");
   });
@@ -205,10 +210,63 @@ describe("order publik", () => {
 
     const result = await createPublicCatalogOrder("gilbywangi", input);
 
-    expect(result.duplicate).toBe(true);
-    expect(result.order.code).toBe("PP-ABCD1234");
+    expect(result).toMatchObject({ duplicate: true, order: { code: "PP-ABCD1234" } });
     expect(mocks.productUpdateMany).not.toHaveBeenCalled();
     expect(mocks.orderCreate).not.toHaveBeenCalled();
+  });
+
+  it("replay dengan key sama tetapi identitas berbeda hanya mengembalikan status", async () => {
+    mocks.orderFindUnique.mockResolvedValue({
+      id: "order-1", tenantId: "tenant-1", productId: "product-1", code: "PP-ABCD1234",
+      productName: "Parfum 1 liter", unitPrice: 50000, quantity: 2, shippingFee: 10000,
+      total: 110000, customerName: "Budi", customerPhone: "6281111111111", address: "Purworejo",
+      note: "catatan rahasia", status: "PENDING_PAYMENT", idempotencyKey: "order-key-123",
+      expiresAt: new Date(now.getTime() + 1000), confirmedAt: null, cancelledAt: null,
+      createdAt: now, updatedAt: now,
+    });
+
+    const result = await createPublicCatalogOrder("gilbywangi", {
+      ...input,
+      customerName: "Orang Lain",
+      customerPhone: "6282222222222",
+      address: "Jakarta",
+      note: "identitas berbeda",
+    });
+
+    expect(result).toEqual({ duplicate: true, orderStatus: "PENDING_PAYMENT" });
+    expect(JSON.stringify(result)).not.toContain("Budi");
+    expect(JSON.stringify(result)).not.toContain("Purworejo");
+    expect(JSON.stringify(result)).not.toContain("catatan rahasia");
+    expect(JSON.stringify(result)).not.toContain("wa.me");
+    expect(mocks.orderCreate).not.toHaveBeenCalled();
+    expect(mocks.productUpdateMany).not.toHaveBeenCalled();
+  });
+
+  it("replay sah dengan token tetap idempoten tanpa order atau stok dobel", async () => {
+    const orderRow = {
+      id: "order-1", tenantId: "tenant-1", productId: "product-1", code: "PP-ABCD1234",
+      productName: "Parfum 1 liter", unitPrice: 50000, quantity: 2, shippingFee: 10000,
+      total: 110000, customerName: "Budi", customerPhone: null, address: "Purworejo",
+      note: null, status: "PENDING_PAYMENT", idempotencyKey: "order-key-123",
+      expiresAt: new Date(now.getTime() + 1000), confirmedAt: null, cancelledAt: null,
+      createdAt: now, updatedAt: now,
+    };
+    mocks.productFindFirst.mockResolvedValue({ id: "product-1", name: "Parfum 1 liter", price: 50000 });
+    mocks.productUpdateMany.mockResolvedValue({ count: 1 });
+    mocks.orderCreate.mockResolvedValue(orderRow);
+
+    const created = await createPublicCatalogOrder("gilbywangi", input);
+    if (!("replayToken" in created)) throw new Error("Replay token missing");
+    mocks.orderFindUnique.mockResolvedValue(orderRow);
+    const replay = await createPublicCatalogOrder("gilbywangi", {
+      ...input,
+      customerName: "Nama berubah",
+      replayToken: created.replayToken,
+    });
+
+    expect(replay).toMatchObject({ duplicate: true, order: { code: "PP-ABCD1234" } });
+    expect(mocks.orderCreate).toHaveBeenCalledTimes(1);
+    expect(mocks.productUpdateMany).toHaveBeenCalledTimes(1);
   });
 
   it("katalog publik berhenti saat langganan pemilik mati", async () => {

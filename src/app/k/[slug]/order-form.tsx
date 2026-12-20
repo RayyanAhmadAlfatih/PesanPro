@@ -38,6 +38,7 @@ export function CatalogOrderForm({
   const [error, setError] = useState<string | null>(null);
   // Satu kunci untuk satu percobaan order: klik ganda tidak menahan stok dua kali.
   const idempotencyKey = useRef<string | null>(null);
+  const replayToken = useRef<string | null>(null);
 
   const selected = products.find((product) => product.id === selectedId) ?? null;
 
@@ -59,12 +60,17 @@ export function CatalogOrderForm({
           address: address.trim() || null,
           note: note.trim() || null,
           idempotencyKey: idempotencyKey.current,
+          ...(replayToken.current ? { replayToken: replayToken.current } : {}),
         }),
       });
       const body = await response.json().catch(() => null);
       if (!response.ok) {
         throw new Error(body?.error?.message ?? body?.error ?? "Order gagal, coba lagi");
       }
+      if (!body.data.whatsappUrl) {
+        throw new Error("Order sudah ada, tetapi bukti replay tidak cocok. Muat ulang halaman dan coba lagi.");
+      }
+      replayToken.current = body.data.replayToken ?? replayToken.current;
       window.location.href = body.data.whatsappUrl;
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Order gagal, coba lagi");
@@ -99,7 +105,7 @@ export function CatalogOrderForm({
                 </div>
               </div>
               <button type="button" disabled={habis || !canOrder}
-                onClick={() => { setSelectedId(product.id); setQuantity(1); idempotencyKey.current = null; }}
+                onClick={() => { setSelectedId(product.id); setQuantity(1); idempotencyKey.current = null; replayToken.current = null; }}
                 className="mt-3 min-h-11 w-full rounded-md border border-[var(--pp-ink)] px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40"
                 style={active ? { background: "var(--pp-highlight)" } : undefined}>
                 {habis ? "Habis" : active ? "Dipilih" : "Pilih produk ini"}

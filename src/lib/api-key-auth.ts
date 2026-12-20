@@ -50,3 +50,22 @@ export async function getUserByApiKey(apiKey: string, clientIp?: string): Promis
   // plaintext). Only explicitly issued, revocable ApiKey records may authenticate.
   return null;
 }
+
+/** Revalidate an existing socket without updating lastUsedAt on every poll. */
+export async function getUserByApiKeyId(apiKeyId: string, clientIp?: string): Promise<(ApiKeyUser & ApiKeyContext) | null> {
+  const storedKey = await prisma.apiKey.findUnique({
+    where: { id: apiKeyId },
+    include: { user: { select: apiKeyUserSelect } },
+  });
+  const now = new Date();
+  if (
+    storedKey &&
+    !storedKey.revokedAt &&
+    (!storedKey.expiresAt || storedKey.expiresAt > now) &&
+    isIpAllowed(storedKey.ipAllowlist, clientIp) &&
+    storedKey.user.status === "ACTIVE"
+  ) {
+    return { ...storedKey.user, apiKeyId: storedKey.id, apiKeyScopes: parseApiKeyScopes(storedKey.scopes) };
+  }
+  return null;
+}

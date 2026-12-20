@@ -1,34 +1,44 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Server } from "socket.io";
 
 const mocks = vi.hoisted(() => ({
   getUserByApiKey: vi.fn(),
+  getUserByApiKeyId: vi.fn(),
   canAccessSession: vi.fn(),
   decode: vi.fn(),
   findUnique: vi.fn(),
 }));
 
-vi.mock("../lib/api-key-auth", () => ({ getUserByApiKey: mocks.getUserByApiKey }));
+vi.mock("../lib/api-key-auth", () => ({
+  getUserByApiKey: mocks.getUserByApiKey,
+  getUserByApiKeyId: mocks.getUserByApiKeyId,
+}));
 vi.mock("../lib/api-auth", () => ({ canAccessSession: mocks.canAccessSession }));
 vi.mock("../lib/prisma", () => ({ prisma: { user: { findUnique: mocks.findUnique } } }));
-vi.mock("../lib/env", () => ({ getEnv: () => ({ AUTH_SECRET: "test-only-secret" }) }));
+vi.mock("../lib/env", () => ({
+  getEnv: () => ({ AUTH_SECRET: "test-only-secret", SESSION_ABSOLUTE_MAX_HOURS: "1" }),
+}));
 vi.mock("../lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), success: vi.fn() },
 }));
 vi.mock("next-auth/jwt", () => ({ decode: mocks.decode }));
 
-import { setupSocket } from "./socket";
+import { setupSocket, SOCKET_REVALIDATION_INTERVAL_MS } from "./socket";
 import { apiKeySessionRooms, emitSessionEvent } from "./socket-rooms";
 
 type Handler = (...args: unknown[]) => unknown;
 
+const socketCleanups: Array<() => void> = [];
+
 function socketHarness() {
   let middleware: Handler | undefined;
   let connection: Handler | undefined;
+  let close: Handler | undefined;
   const io = {
     use: vi.fn((handler: Handler) => { middleware = handler; }),
     on: vi.fn((event: string, handler: Handler) => {
       if (event === "connection") connection = handler;
+      if (event === "close") close = handler;
     }),
   };
   setupSocket(io as unknown as Server);
@@ -42,9 +52,10 @@ function socketHarness() {
     on: vi.fn((event: string, handler: Handler) => { handlers[event] = handler; }),
     join: vi.fn(async () => undefined),
     emit: vi.fn(),
+    disconnect: vi.fn(() => { handlers["disconnect"]?.(); }),
   };
 
-  return {
+  const harness = {
     socket,
     handlers,
     authenticate: async () => {
@@ -53,7 +64,10 @@ function socketHarness() {
       connection?.(socket);
       return next;
     },
+    close: () => close?.(),
   };
+  socketCleanups.push(harness.close);
+  return harness;
 }
 
 function emitterHarness() {
@@ -62,16 +76,32 @@ function emitterHarness() {
   return { io: { to }, emit, to };
 }
 
+function apiKeyUser(scopes: string[]) {
+  return {
+    id: "user-1",
+    role: "USER",
+    status: "ACTIVE",
+    sessionVersion: 1,
+    apiKeyId: "key-1",
+    apiKeyScopes: scopes,
+  };
+}
+
 describe("Socket.IO session scopes", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.canAccessSession.mockResolvedValue(true);
   });
 
+  afterEach(() => {
+    for (const cleanup of socketCleanups.splice(0)) cleanup();
+    vi.useRealTimers();
+  });
+
   it("does not grant message or pairing rooms to a device:read-only API key", async () => {
-    mocks.getUserByApiKey.mockResolvedValue({
-      id: "user-1", role: "USER", apiKeyScopes: ["device:read"],
-    });
+    const user = apiKeyUser(["device:read"]);
+    mocks.getUserByApiKey.mockResolvedValue(user);
+    mocks.getUserByApiKeyId.mockResolvedValue(user);
     const { socket, handlers, authenticate } = socketHarness();
     socket.handshake.auth.apiKey = "test-api-key";
 
@@ -85,9 +115,9 @@ describe("Socket.IO session scopes", () => {
   });
 
   it("keeps message and device rooms separate for correctly scoped API keys", async () => {
-    mocks.getUserByApiKey.mockResolvedValue({
-      id: "user-1", role: "USER", apiKeyScopes: ["message:read", "device:write"],
-    });
+    const user = apiKeyUser(["message:read", "device:write"]);
+    mocks.getUserByApiKey.mockResolvedValue(user);
+    mocks.getUserByApiKeyId.mockResolvedValue(user);
     const { socket, handlers, authenticate } = socketHarness();
     socket.handshake.auth.apiKey = "test-api-key";
 
@@ -110,6 +140,78 @@ describe("Socket.IO session scopes", () => {
     await handlers["join-session"]("session-1");
 
     expect(socket.join).toHaveBeenCalledWith("session-1");
+  });
+
+  it("disconnects a browser socket when the absolute session cap passes", async () => {
+    vi.useFakeTimers();
+    const startedAt = Date.now() - 59 * 60 * 1000;
+    mocks.decode.mockResolvedValue({ id: "user-1", sessionVersion: 1, sessionStartedAt: startedAt });
+    mocks.findUnique.mockResolvedValue({ role: "USER", status: "ACTIVE", sessionVersion: 1 });
+    const { socket, authenticate } = socketHarness();
+    socket.request.headers.cookie = "authjs.session-token=test-cookie";
+
+    await authenticate();
+    expect(socket.disconnect).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(2 * 60 * 1000);
+
+    expect(socket.disconnect).toHaveBeenCalledWith(true);
+  });
+
+  it("disconnects a browser socket when sessionVersion changes", async () => {
+    mocks.decode.mockResolvedValue({ id: "user-1", sessionVersion: 1 });
+    mocks.findUnique
+      .mockResolvedValueOnce({ role: "USER", status: "ACTIVE", sessionVersion: 1 })
+      .mockResolvedValueOnce({ role: "USER", status: "ACTIVE", sessionVersion: 2 });
+    const { socket, handlers, authenticate } = socketHarness();
+    socket.request.headers.cookie = "authjs.session-token=test-cookie";
+
+    await authenticate();
+    await handlers["join-session"]("session-1");
+
+    expect(socket.disconnect).toHaveBeenCalledWith(true);
+    expect(socket.join).not.toHaveBeenCalled();
+  });
+
+  it("disconnects a browser socket when the account is no longer active", async () => {
+    mocks.decode.mockResolvedValue({ id: "user-1", sessionVersion: 1 });
+    mocks.findUnique
+      .mockResolvedValueOnce({ role: "USER", status: "ACTIVE", sessionVersion: 1 })
+      .mockResolvedValueOnce({ role: "USER", status: "DISABLED", sessionVersion: 1 });
+    const { socket, handlers, authenticate } = socketHarness();
+    socket.request.headers.cookie = "authjs.session-token=test-cookie";
+
+    await authenticate();
+    await handlers["join-session"]("session-1");
+
+    expect(socket.disconnect).toHaveBeenCalledWith(true);
+  });
+
+  it("keeps a valid browser socket connected during periodic revalidation", async () => {
+    vi.useFakeTimers();
+    mocks.decode.mockResolvedValue({ id: "user-1", sessionVersion: 1, sessionStartedAt: Date.now() });
+    mocks.findUnique.mockResolvedValue({ role: "USER", status: "ACTIVE", sessionVersion: 1 });
+    const { socket, authenticate } = socketHarness();
+    socket.request.headers.cookie = "authjs.session-token=test-cookie";
+
+    await authenticate();
+    await vi.advanceTimersByTimeAsync(SOCKET_REVALIDATION_INTERVAL_MS);
+
+    expect(socket.disconnect).not.toHaveBeenCalled();
+  });
+
+  it("disconnects an API key socket after the key is revoked", async () => {
+    vi.useFakeTimers();
+    const user = apiKeyUser(["message:read"]);
+    mocks.getUserByApiKey.mockResolvedValue(user);
+    mocks.getUserByApiKeyId.mockResolvedValue(user);
+    const { socket, authenticate } = socketHarness();
+    socket.handshake.auth.apiKey = "test-api-key";
+
+    await authenticate();
+    mocks.getUserByApiKeyId.mockResolvedValue(null);
+    await vi.advanceTimersByTimeAsync(SOCKET_REVALIDATION_INTERVAL_MS);
+
+    expect(socket.disconnect).toHaveBeenCalledWith(true);
   });
 
   it("emits message and device events only to their scoped rooms in addition to browser room", () => {
