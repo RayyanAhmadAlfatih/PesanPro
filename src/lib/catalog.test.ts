@@ -19,6 +19,10 @@ const mocks = vi.hoisted(() => ({
   orderCreate: vi.fn(),
   orderUpdateMany: vi.fn(),
   orderGroupBy: vi.fn(),
+  variantFindMany: vi.fn(),
+  variantCreate: vi.fn(),
+  variantUpdateMany: vi.fn(),
+  variantDeleteMany: vi.fn(),
   userFindUnique: vi.fn(),
   transaction: vi.fn(),
 }));
@@ -45,6 +49,12 @@ vi.mock("./prisma", () => ({
       create: mocks.orderCreate,
       updateMany: mocks.orderUpdateMany,
       groupBy: mocks.orderGroupBy,
+    },
+    catalogProductVariant: {
+      findMany: mocks.variantFindMany,
+      create: mocks.variantCreate,
+      updateMany: mocks.variantUpdateMany,
+      deleteMany: mocks.variantDeleteMany,
     },
     user: { findUnique: mocks.userFindUnique },
     $transaction: mocks.transaction,
@@ -86,6 +96,12 @@ function tx() {
       create: mocks.orderCreate,
       updateMany: mocks.orderUpdateMany,
     },
+    catalogProductVariant: {
+      findMany: mocks.variantFindMany,
+      create: mocks.variantCreate,
+      updateMany: mocks.variantUpdateMany,
+      deleteMany: mocks.variantDeleteMany,
+    },
   };
 }
 
@@ -111,6 +127,9 @@ beforeEach(() => {
   mocks.requireEntitlement.mockResolvedValue({ feature: "CATALOG_PRODUCTS", enabled: true, limit: BigInt(20), source: "PLAN" });
   mocks.transaction.mockImplementation(async (operation: (client: unknown) => unknown) => operation(tx()));
   mocks.orderFindMany.mockResolvedValue([]);
+  mocks.variantFindMany.mockResolvedValue([]);
+  mocks.variantUpdateMany.mockResolvedValue({ count: 1 });
+  mocks.variantDeleteMany.mockResolvedValue({ count: 1 });
   mocks.settingsFindUnique.mockResolvedValue(settings);
   mocks.orderFindUnique.mockResolvedValue(null);
   vi.stubEnv("AUTH_SECRET", "test-catalog-replay-secret");
@@ -442,5 +461,175 @@ describe("custom tampilan katalog", () => {
       bannerUrl: "https://contoh.id/banner.jpg",
       accentColor: "hijau",
     });
+  });
+});
+
+
+describe("varian dan satuan jual", () => {
+  const variantRow = {
+    id: "variant-1", productId: "product-1", tenantId: "tenant-1",
+    name: "Aroma Sakura", price: 12000, stock: 10, isHidden: false,
+    sortOrder: 0, createdAt: now, updatedAt: now,
+  };
+  const kgProduct = {
+    id: "product-1", name: "Bawang goreng", description: null, price: 80000,
+    stock: 5, unitLabel: "kg", minQuantity: 1, quantityStep: 1,
+    imageUrl: null, isHidden: false, tenantId: "tenant-1",
+    createdAt: now, updatedAt: now,
+  };
+
+  it("validasi satuan, minimum, kelipatan, dan varian", () => {
+    const base = { name: "Telur", price: 2000, stock: 100 };
+    expect(catalogProductInputSchema.safeParse({ ...base, unitLabel: "butir", minQuantity: 10, quantityStep: 5 }).success).toBe(true);
+    expect(catalogProductInputSchema.safeParse({ ...base, unitLabel: "100 gram" }).success).toBe(true);
+    expect(catalogProductInputSchema.safeParse({ ...base, unitLabel: "x".repeat(25) }).success).toBe(false);
+    expect(catalogProductInputSchema.safeParse({ ...base, unitLabel: "  " }).success).toBe(false);
+    expect(catalogProductInputSchema.safeParse({ ...base, minQuantity: 0 }).success).toBe(false);
+    expect(catalogProductInputSchema.safeParse({ ...base, quantityStep: 1001 }).success).toBe(false);
+    expect(catalogProductInputSchema.safeParse({
+      ...base,
+      variants: [{ name: "Sakura", price: 1, stock: 1 }, { name: "sakura", price: 2, stock: 2 }],
+    }).success).toBe(false);
+    expect(catalogProductInputSchema.safeParse({
+      ...base,
+      variants: Array.from({ length: 51 }, (_, i) => ({ name: `V${i}`, price: 1, stock: 1 })),
+    }).success).toBe(false);
+  });
+
+  it("order per kg memakai harga dan satuan produk, teks WA jelas", async () => {
+    mocks.productFindFirst.mockResolvedValue(kgProduct);
+    mocks.productUpdateMany.mockResolvedValue({ count: 1 });
+    mocks.orderCreate.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({
+      id: "order-1", ...data, status: "PENDING_PAYMENT", confirmedAt: null,
+      cancelledAt: null, createdAt: now, updatedAt: now,
+    }));
+
+    const result = await createPublicCatalogOrder("gilbywangi", {
+      productId: "product-1", quantity: 2, customerName: "Budi",
+      idempotencyKey: "order-kg-123",
+    });
+
+    expect(result).toMatchObject({ order: { unitPrice: 80000, unitLabel: "kg", total: 170000 } });
+    if (!("whatsappUrl" in result)) throw new Error("WhatsApp URL missing");
+    const text = decodeURIComponent(result.whatsappUrl);
+    expect(text).toContain("Jumlah: 2 x kg");
+    expect(text).toContain("Harga: Rp80.000 / kg x 2");
+  });
+
+  it("jumlah tidak sesuai minimum dan kelipatan ditolak", async () => {
+    mocks.productFindFirst.mockResolvedValue({
+      ...kgProduct, name: "Telur ayam", unitLabel: "butir", minQuantity: 10, quantityStep: 5, stock: 100,
+    });
+    await expect(createPublicCatalogOrder("gilbywangi", {
+      productId: "product-1", quantity: 12, customerName: "Budi",
+      idempotencyKey: "order-telur-1",
+    })).rejects.toMatchObject({ code: "CATALOG_QUANTITY_INVALID", status: 400 });
+    await expect(createPublicCatalogOrder("gilbywangi", {
+      productId: "product-1", quantity: 5, customerName: "Budi",
+      idempotencyKey: "order-telur-2",
+    })).rejects.toMatchObject({ code: "CATALOG_QUANTITY_INVALID" });
+    expect(mocks.orderCreate).not.toHaveBeenCalled();
+    expect(mocks.productUpdateMany).not.toHaveBeenCalled();
+  });
+
+  it("order bervarian memakai harga dan stok varian, bukan produk induk", async () => {
+    mocks.productFindFirst.mockResolvedValue({ ...kgProduct, name: "Parfum laundry", unitLabel: "100 gram", price: 99999, stock: 0 });
+    mocks.variantFindMany.mockResolvedValue([variantRow]);
+    mocks.orderCreate.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({
+      id: "order-1", ...data, status: "PENDING_PAYMENT", confirmedAt: null,
+      cancelledAt: null, createdAt: now, updatedAt: now,
+    }));
+
+    const result = await createPublicCatalogOrder("gilbywangi", {
+      productId: "product-1", variantId: "variant-1", quantity: 3,
+      customerName: "Budi", idempotencyKey: "order-varian-1",
+    });
+
+    expect(mocks.variantUpdateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ id: "variant-1", tenantId: "tenant-1", stock: { gte: 3 } }),
+      data: { stock: { decrement: 3 } },
+    }));
+    expect(mocks.productUpdateMany).not.toHaveBeenCalled();
+    expect(result).toMatchObject({
+      order: { unitPrice: 12000, variantName: "Aroma Sakura", unitLabel: "100 gram", total: 46000 },
+    });
+    if (!("whatsappUrl" in result)) throw new Error("WhatsApp URL missing");
+    const text = decodeURIComponent(result.whatsappUrl);
+    expect(text).toContain("Varian: Aroma Sakura");
+    expect(text).toContain("Jumlah: 3 x 100 gram");
+  });
+
+  it("produk bervarian tanpa pilihan varian ditolak, varian habis ditolak", async () => {
+    mocks.productFindFirst.mockResolvedValue(kgProduct);
+    mocks.variantFindMany.mockResolvedValue([variantRow]);
+    await expect(createPublicCatalogOrder("gilbywangi", {
+      productId: "product-1", quantity: 1, customerName: "Budi",
+      idempotencyKey: "order-varian-2",
+    })).rejects.toMatchObject({ code: "CATALOG_VARIANT_REQUIRED" });
+
+    mocks.variantUpdateMany.mockResolvedValue({ count: 0 });
+    await expect(createPublicCatalogOrder("gilbywangi", {
+      productId: "product-1", variantId: "variant-1", quantity: 99,
+      customerName: "Budi", idempotencyKey: "order-varian-3",
+    })).rejects.toMatchObject({ code: "CATALOG_STOCK_NOT_ENOUGH" });
+    expect(mocks.orderCreate).not.toHaveBeenCalled();
+  });
+
+  it("batal order bervarian mengembalikan stok ke varian", async () => {
+    mocks.orderFindFirst.mockResolvedValue({
+      id: "order-1", productId: "product-1", variantId: "variant-1",
+      variantName: "Aroma Sakura", quantity: 3, status: "PENDING_PAYMENT",
+    });
+    mocks.orderUpdateMany.mockResolvedValue({ count: 1 });
+    mocks.orderFindUnique.mockResolvedValue({
+      id: "order-1", code: "PP-1", productId: "product-1", productName: "Parfum",
+      variantId: "variant-1", variantName: "Aroma Sakura", unitLabel: "100 gram",
+      unitPrice: 12000, quantity: 3, shippingFee: 0, total: 36000, customerName: "Budi",
+      customerPhone: null, address: null, note: null, status: "CANCELLED",
+      expiresAt: now, confirmedAt: null, cancelledAt: now, createdAt: now, updatedAt: now,
+      tenantId: "tenant-1", idempotencyKey: "k",
+    });
+
+    await cancelCatalogOrder(actor, "order-1");
+
+    expect(mocks.variantUpdateMany).toHaveBeenCalledWith({
+      where: { id: "variant-1", tenantId: "tenant-1" },
+      data: { stock: { increment: 3 } },
+    });
+    expect(mocks.productUpdateMany).not.toHaveBeenCalled();
+  });
+
+  it("simpan produk beserta varian dalam satu transaksi", async () => {
+    mocks.productCount.mockResolvedValue(0);
+    mocks.productCreate.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({
+      ...kgProduct, ...data, id: "product-9",
+    }));
+    mocks.variantCreate.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({
+      id: `variant-${String(data.sortOrder)}`, ...data, createdAt: now, updatedAt: now,
+    }));
+
+    const created = await createCatalogProduct(actor, {
+      name: "Bawang goreng", price: 12000, stock: 20, unitLabel: "100 gram",
+      variants: [
+        { name: "Original", price: 12000, stock: 10 },
+        { name: "Pedas", price: 13000, stock: 10 },
+      ],
+    });
+
+    expect(mocks.variantCreate).toHaveBeenCalledTimes(2);
+    expect(created).toMatchObject({
+      unitLabel: "100 gram",
+      variants: [{ name: "Original" }, { name: "Pedas" }],
+    });
+  });
+
+  it("total order raksasa ditolak sebelum stok ditahan", async () => {
+    mocks.productFindFirst.mockResolvedValue({ ...kgProduct, price: 1_000_000_000, stock: 100000 });
+    await expect(createPublicCatalogOrder("gilbywangi", {
+      productId: "product-1", quantity: 100000, customerName: "Budi",
+      idempotencyKey: "order-raksasa-1",
+    })).rejects.toMatchObject({ code: "CATALOG_TOTAL_TOO_LARGE" });
+    expect(mocks.productUpdateMany).not.toHaveBeenCalled();
+    expect(mocks.orderCreate).not.toHaveBeenCalled();
   });
 });

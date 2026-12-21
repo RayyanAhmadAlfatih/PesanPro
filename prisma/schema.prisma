@@ -247,6 +247,7 @@ model User {
   planPriceChanges            PlanPriceHistory[]          @relation("PlanPriceChanger")
   catalogSettings             CatalogSettings?
   catalogProducts             CatalogProduct[]
+  catalogProductVariants      CatalogProductVariant[]
   catalogOrders               CatalogOrder[]
   followUpSettings            FollowUpSettings?
   followUpJobs                FollowUpJob[]
@@ -2047,19 +2048,49 @@ model CatalogProduct {
   tenantId    String
   name        String   @db.VarChar(160)
   description String?  @db.VarChar(500)
+  // Harga per 1 satuan jual (unitLabel), misalnya per kg atau per 100 gram.
   price       Int
-  // Stok yang masih tersedia untuk dipesan. Stok order yang ditahan sudah
-  // dikurangkan dari angka ini saat order dibuat, jadi tidak dobel terjual.
+  // Stok yang masih tersedia untuk dipesan, dalam satuan jual yang sama.
+  // Stok order yang ditahan sudah dikurangkan dari angka ini saat order
+  // dibuat, jadi tidak dobel terjual. Produk bervarian memakai stok varian.
   stock       Int      @default(0)
+  // Satuan jual bebas singkat: pcs, butir, kg, 100 gram, lusin, dan sejenisnya.
+  unitLabel   String   @default("pcs") @db.VarChar(24)
+  // Jumlah beli paling sedikit dan kelipatan naiknya, dalam satuan jual.
+  minQuantity Int      @default(1)
+  quantityStep Int     @default(1)
   imageUrl    String?  @db.VarChar(2048)
   isHidden    Boolean  @default(false)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  tenant User           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  orders CatalogOrder[]
+  tenant   User                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  orders   CatalogOrder[]
+  variants CatalogProductVariant[]
 
   @@index([tenantId, isHidden, createdAt])
+}
+
+// Varian satu produk, misalnya aroma atau ukuran. Tiap varian punya harga
+// dan stok sendiri. Produk tanpa varian aktif berperilaku seperti semula.
+model CatalogProductVariant {
+  id        String   @id @default(cuid())
+  productId String
+  tenantId  String
+  name      String   @db.VarChar(80)
+  price     Int
+  stock     Int      @default(0)
+  isHidden  Boolean  @default(false)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  product CatalogProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+  tenant  User           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  orders  CatalogOrder[]
+
+  @@index([productId, sortOrder])
+  @@index([tenantId])
 }
 
 enum CatalogOrderStatus {
@@ -2077,6 +2108,11 @@ model CatalogOrder {
   // Snapshot nama dan harga saat order dibuat. Harga selalu dari database,
   // bukan kiriman pelanggan, dan tidak berubah kalau produk diedit sesudahnya.
   productName    String             @db.VarChar(160)
+  // Snapshot varian dan satuan saat order dibuat. Varian yang dihapus
+  // sesudahnya tidak merusak order lama: variantId jadi null, nama tetap ada.
+  variantId      String?
+  variantName    String?            @db.VarChar(80)
+  unitLabel      String             @default("pcs") @db.VarChar(24)
   unitPrice      Int
   quantity       Int
   shippingFee    Int                @default(0)
@@ -2093,8 +2129,9 @@ model CatalogOrder {
   createdAt      DateTime           @default(now())
   updatedAt      DateTime           @updatedAt
 
-  tenant  User            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  product CatalogProduct? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  tenant  User                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  product CatalogProduct?        @relation(fields: [productId], references: [id], onDelete: SetNull)
+  variant CatalogProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
   followUpJobs FollowUpJob[]
 
   @@unique([tenantId, idempotencyKey])

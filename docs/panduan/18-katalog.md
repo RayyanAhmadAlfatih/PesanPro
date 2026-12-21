@@ -30,12 +30,43 @@ Di bawahnya ada pratinjau kepala katalog, jadi Anda bisa melihat hasilnya sebelu
 1. Di menu **Katalog**, klik **Tambah produk**.
 2. Isi **nama produk**, misalnya "Parfum laundry 1 liter aroma sakura".
 3. Isi **keterangan** singkat bila perlu, misalnya ukuran atau pilihan aroma.
-4. Isi **harga** dalam rupiah.
-5. Isi **stok** yang benar-benar ada. Stok ini yang menjaga barang tidak terjual dobel.
-6. Isi **link foto** produk bila ada. Foto memakai link gambar yang diawali `https://`, bukan unggah file. Boleh dikosongkan dulu, katalog tetap jalan tanpa foto.
-7. Simpan. Produk langsung tampil di halaman katalog Anda.
+4. Pilih **satuan jual**, misalnya per pcs, per butir, per kg, per 100 gram, atau per lusin. Satuan lain bisa diketik sendiri, misalnya "ikat" atau "250 gram".
+5. Isi **harga** per 1 satuan itu. Contoh bawang goreng Rp12.000 per 100 gram: pembeli yang ambil 3 membayar Rp36.000 dan mendapat 300 gram.
+6. Isi **stok** yang benar-benar ada, dalam satuan yang sama. Contoh stok 20 berarti 20 kali 100 gram, yaitu 2 kg. Stok ini yang menjaga barang tidak terjual dobel.
+7. Isi **beli paling sedikit** dan **naik kelipatan** bila perlu. Contoh telur per butir paling sedikit 10, naik kelipatan 5: pembeli bisa ambil 10, 15, 20, dan seterusnya. Biarkan 1 dan 1 kalau bebas.
+8. Isi **link foto** produk bila ada. Foto memakai link gambar yang diawali `https://`, bukan unggah file. Boleh dikosongkan dulu, katalog tetap jalan tanpa foto.
+9. Simpan. Produk langsung tampil di halaman katalog Anda.
 
 Ulangi untuk produk berikutnya. Sekali isi di awal, sesudah itu Anda tinggal mengubah stok atau harga kalau perlu. Produk yang sedang tidak dijual bisa **disembunyikan** tanpa dihapus, dan produk yang sudah tidak dijual lagi bisa dihapus.
+
+## Contoh satuan untuk berbagai usaha
+
+| Usaha | Satuan jual | Harga diisi | Stok diisi |
+| --- | --- | --- | --- |
+| Bawang goreng, kopi, bumbu | 100 gram | Harga per 100 gram | Berapa kali 100 gram yang ada |
+| Beras, gula, buah | kg | Harga per 1 kg | Berapa kg yang ada |
+| Telur | butir atau lusin | Harga per butir atau per lusin | Jumlah butir atau lusin |
+| Parfum laundry, minyak | liter atau 500 ml | Harga per liter atau per 500 ml | Jumlah liter atau botol 500 ml |
+| Kain, kabel | meter | Harga per 1 meter | Berapa meter yang ada |
+| Barang satuan biasa | pcs, pack, box | Harga per pcs, pack, atau box | Jumlah barang |
+
+Jumlah selalu bilangan bulat satuan. Kalau Anda menjual per gram dan pembeli mau 250 gram, pakai satuan "100 gram" atau ketik satuan sendiri "50 gram", lalu pembeli memilih jumlahnya.
+
+## Cara menambah varian
+
+Varian dipakai kalau satu produk punya pilihan, misalnya aroma, rasa, warna, atau ukuran, dan tiap pilihan stoknya sendiri-sendiri.
+
+1. Isi produk seperti biasa, termasuk satuan jualnya.
+2. Di bagian **Varian**, klik **Tambah varian**.
+3. Isi nama varian, misalnya "Aroma Sakura", lalu harga dan stok varian itu.
+4. Tambah baris lagi untuk varian berikutnya, misalnya "Aroma Lavender".
+5. Simpan produk.
+
+Pelanggan wajib memilih satu varian sebelum memesan. Harga dan stok yang dipakai adalah harga dan stok varian yang dipilih. Varian yang habis tampil **Habis** dan tidak bisa dipilih. Varian yang sedang tidak dijual bisa disembunyikan tanpa dihapus.
+
+Kalau varian diisi, harga dan stok produk di atas tidak dipakai untuk pesanan. Yang dipakai selalu harga dan stok tiap varian.
+
+Contoh lengkap: bawang goreng satuan 100 gram, varian Original Rp12.000 stok 20 dan Pedas Rp13.000 stok 10. Pelanggan memilih Pedas jumlah 3, artinya 300 gram bawang goreng pedas seharga Rp39.000 sebelum ongkir.
 
 ## Batas jumlah produk
 
@@ -50,7 +81,7 @@ Ulangi untuk produk berikutnya. Sekali isi di awal, sesudah itu Anda tinggal men
 
 1. Anda membagikan link katalog, misalnya lewat Balasan Otomatis kata kunci "katalog", status WhatsApp, atau media sosial.
 2. Pelanggan membuka link, melihat daftar produk, harga, dan stok.
-3. Pelanggan memilih produk dan jumlah, lalu mengisi nama, nomor WhatsApp, alamat, dan catatan bila ada.
+3. Pelanggan memilih produk, varian bila ada, dan jumlah dalam satuan jualnya, lalu mengisi nama, nomor WhatsApp, alamat, dan catatan bila ada.
 4. Pelanggan klik pesan. WhatsApp pelanggan terbuka dengan format order yang sudah terisi, termasuk kode order. Pelanggan tinggal mengirimnya ke nomor usaha Anda.
 5. Anda membalas total belanja dan nomor rekening. Bila ongkir rata Anda isi, totalnya sudah termasuk ongkir itu. Bila ongkir 0, Anda hitung ongkirnya dulu lalu beri tahu pelanggan.
 
@@ -96,7 +127,7 @@ Membuka halaman katalog dan membuat pesanan tidak memakai kuota pesan. Kuota ter
 Bisa. Katalog berdiri sendiri. Broadcast tidak wajib dipakai, fokus saja ke balasan otomatis dan katalog dulu.
 
 **Produk saya banyak pilihan aroma dan ukuran, bagaimana?**
-Buat satu produk untuk tiap pilihan, misalnya "Parfum laundry 1 liter aroma sakura" dan "Parfum laundry 1 liter aroma lavender". Stok tiap pilihan tercatat sendiri-sendiri, jadi lebih rapi.
+Pakai varian. Buat satu produk "Parfum laundry", satuan liter, lalu tambah varian "Aroma Sakura" dan "Aroma Lavender" dengan harga dan stok masing-masing. Pelanggan memilih variannya di halaman katalog.
 
 **Pesanan sudah masuk tapi pelanggan belum transfer, stok saya berkurang?**
 Stoknya ditahan, bukan hilang. Kalau transfer masuk, klik **Transfer sudah masuk**. Kalau lewat 3 jam tidak ada transfer, pesanan batal sendiri dan stok kembali.

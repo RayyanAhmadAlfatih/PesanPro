@@ -20,6 +20,14 @@ import { prisma } from "./prisma";
 
 export const CATALOG_HOLD_MS = 3 * 60 * 60 * 1000;
 
+export { CATALOG_UNIT_PRESETS } from "./catalog-units";
+
+export const CATALOG_MAX_VARIANTS_PER_PRODUCT = 50;
+export const CATALOG_MAX_ORDER_QUANTITY = 100_000;
+// Total order disimpan kolom Int. Batas ini menjaga total tidak overflow
+// saat harga satuan besar dikali jumlah besar.
+const CATALOG_MAX_ORDER_TOTAL = 2_000_000_000;
+
 export type CatalogActor = { id: string; role: Role; ownerId?: string | null };
 
 const RESERVED_SLUGS = new Set([
@@ -62,11 +70,32 @@ const httpsImageUrlSchema = z
     }
   }, "Link foto harus diawali https://");
 
+export const catalogVariantInputSchema = z.object({
+  id: z.string().trim().min(1).max(191).optional(),
+  name: z.string().trim().min(1, "Nama varian wajib diisi").max(80, "Nama varian maksimal 80 huruf"),
+  price: z.number().int().min(0).max(1_000_000_000),
+  stock: z.number().int().min(0).max(1_000_000),
+  isHidden: z.boolean().optional(),
+});
+export type CatalogVariantInput = z.infer<typeof catalogVariantInputSchema>;
+
 export const catalogProductInputSchema = z.object({
   name: z.string().trim().min(1, "Nama produk wajib diisi").max(160),
   description: z.string().trim().max(500).optional().nullable(),
   price: z.number().int().min(0).max(1_000_000_000),
   stock: z.number().int().min(0).max(1_000_000),
+  unitLabel: z.string().trim().min(1, "Satuan jual wajib diisi").max(24, "Satuan jual maksimal 24 huruf").optional(),
+  minQuantity: z.number().int().min(1).max(1000).optional(),
+  quantityStep: z.number().int().min(1).max(1000).optional(),
+  // Tidak dikirim berarti varian lama dipertahankan. Array kosong berarti
+  // pemilik toko memang menghapus semua varian.
+  variants: z.array(catalogVariantInputSchema)
+    .max(CATALOG_MAX_VARIANTS_PER_PRODUCT, `Varian maksimal ${CATALOG_MAX_VARIANTS_PER_PRODUCT} per produk`)
+    .refine(
+      (variants) => new Set(variants.map((v) => v.name.toLowerCase())).size === variants.length,
+      "Nama varian tidak boleh sama",
+    )
+    .optional(),
   imageUrl: httpsImageUrlSchema.optional().nullable(),
   isHidden: z.boolean().optional(),
 });
@@ -115,7 +144,8 @@ export type CatalogSettingsInput = z.infer<typeof catalogSettingsInputSchema>;
 
 export const catalogOrderInputSchema = z.object({
   productId: z.string().trim().min(1).max(191),
-  quantity: z.number().int().min(1).max(100),
+  variantId: z.string().trim().min(1).max(191).optional().nullable(),
+  quantity: z.number().int().min(1).max(CATALOG_MAX_ORDER_QUANTITY),
   customerName: z.string().trim().min(1, "Nama wajib diisi").max(120),
   customerPhone: z.string().trim().regex(/^\+?[0-9]{9,15}$/).optional().nullable(),
   address: z.string().trim().max(500).optional().nullable(),
@@ -156,6 +186,51 @@ type CatalogCustomFields = {
   accentColor?: string | null;
 };
 
+// Kolom varian/satuan. Ditulis sebagai tipe sendiri supaya kode tetap
+// lolos typecheck sebelum Prisma client di-generate ulang sesudah migrasi.
+type CatalogProductUnitFields = {
+  unitLabel?: string | null;
+  minQuantity?: number | null;
+  quantityStep?: number | null;
+};
+type CatalogOrderVariantFields = {
+  variantId?: string | null;
+  variantName?: string | null;
+  unitLabel?: string | null;
+};
+export type CatalogVariantRow = {
+  id: string;
+  productId: string;
+  tenantId: string;
+  name: string;
+  price: number;
+  stock: number;
+  isHidden: boolean;
+  sortOrder: number;
+  createdAt: Date;
+  updatedAt: Date;
+};
+type CatalogVariantDelegate = {
+  findMany: (args: unknown) => Promise<CatalogVariantRow[]>;
+  create: (args: unknown) => Promise<CatalogVariantRow>;
+  updateMany: (args: unknown) => Promise<{ count: number }>;
+  deleteMany: (args: unknown) => Promise<{ count: number }>;
+};
+function variantDelegate(client: unknown): CatalogVariantDelegate {
+  return (client as { catalogProductVariant: CatalogVariantDelegate }).catalogProductVariant;
+}
+
+function serializeVariant(variant: CatalogVariantRow) {
+  return {
+    id: variant.id,
+    name: variant.name,
+    price: variant.price,
+    stock: variant.stock,
+    isHidden: variant.isHidden,
+    sortOrder: variant.sortOrder,
+  };
+}
+
 function serializeSettings(settings: CatalogSettings & CatalogCustomFields) {
   return {
     slug: settings.slug,
@@ -170,13 +245,21 @@ function serializeSettings(settings: CatalogSettings & CatalogCustomFields) {
   };
 }
 
-function serializeProduct(product: CatalogProduct, heldQuantity = 0) {
+function serializeProduct(
+  product: CatalogProduct & CatalogProductUnitFields,
+  heldQuantity = 0,
+  variants: CatalogVariantRow[] = [],
+) {
   return {
     id: product.id,
     name: product.name,
     description: product.description,
     price: product.price,
     stock: product.stock,
+    unitLabel: product.unitLabel?.trim() || "pcs",
+    minQuantity: product.minQuantity ?? 1,
+    quantityStep: product.quantityStep ?? 1,
+    variants: variants.map(serializeVariant),
     heldQuantity,
     imageUrl: product.imageUrl,
     isHidden: product.isHidden,
@@ -185,12 +268,15 @@ function serializeProduct(product: CatalogProduct, heldQuantity = 0) {
   };
 }
 
-function serializeOrder(order: CatalogOrder) {
+function serializeOrder(order: CatalogOrder & CatalogOrderVariantFields) {
   return {
     id: order.id,
     code: order.code,
     productId: order.productId,
     productName: order.productName,
+    variantId: order.variantId ?? null,
+    variantName: order.variantName ?? null,
+    unitLabel: order.unitLabel?.trim() || "pcs",
     unitPrice: order.unitPrice,
     quantity: order.quantity,
     shippingFee: order.shippingFee,
@@ -281,8 +367,9 @@ export async function updateCatalogSettings(actor: CatalogActor, rawInput: unkno
 
 export async function listCatalogProducts(actor: CatalogActor) {
   const tenantId = await tenantIdFor(actor);
-  const [products, held, entitlement] = await Promise.all([
+  const [products, variants, held, entitlement] = await Promise.all([
     prisma.catalogProduct.findMany({ where: { tenantId }, orderBy: { createdAt: "asc" } }),
+    variantDelegate(prisma).findMany({ where: { tenantId }, orderBy: [{ productId: "asc" }, { sortOrder: "asc" }] }),
     prisma.catalogOrder.groupBy({
       by: ["productId"],
       where: { tenantId, status: "PENDING_PAYMENT", productId: { not: null } },
@@ -291,10 +378,48 @@ export async function listCatalogProducts(actor: CatalogActor) {
     requireEntitlement(actor.id, "CATALOG_PRODUCTS").catch(() => null),
   ]);
   const heldByProduct = new Map(held.map((row) => [row.productId, row._sum.quantity ?? 0]));
+  const variantsByProduct = new Map<string, CatalogVariantRow[]>();
+  for (const variant of variants) {
+    const rows = variantsByProduct.get(variant.productId) ?? [];
+    rows.push(variant);
+    variantsByProduct.set(variant.productId, rows);
+  }
   return {
-    products: products.map((product) => serializeProduct(product, heldByProduct.get(product.id) ?? 0)),
+    products: products.map((product) =>
+      serializeProduct(product, heldByProduct.get(product.id) ?? 0, variantsByProduct.get(product.id) ?? [])),
     limit: entitlement?.limit === null || entitlement === null ? null : Number(entitlement.limit),
   };
+}
+
+function productUnitData(input: CatalogProductInput) {
+  return {
+    unitLabel: input.unitLabel?.trim() || "pcs",
+    minQuantity: input.minQuantity ?? 1,
+    quantityStep: input.quantityStep ?? 1,
+  };
+}
+
+async function createVariants(
+  tx: unknown,
+  tenantId: string,
+  productId: string,
+  variants: CatalogVariantInput[],
+): Promise<CatalogVariantRow[]> {
+  const created: CatalogVariantRow[] = [];
+  for (const [index, variant] of variants.entries()) {
+    created.push(await variantDelegate(tx).create({
+      data: {
+        productId,
+        tenantId,
+        name: variant.name,
+        price: variant.price,
+        stock: variant.stock,
+        isHidden: variant.isHidden ?? false,
+        sortOrder: index,
+      },
+    }));
+  }
+  return created;
 }
 
 export async function createCatalogProduct(actor: CatalogActor, rawInput: unknown) {
@@ -310,40 +435,109 @@ export async function createCatalogProduct(actor: CatalogActor, rawInput: unknow
         409,
       );
     }
-    return tx.catalogProduct.create({
+    const product = await tx.catalogProduct.create({
       data: {
         tenantId,
         name: input.name,
         description: input.description || null,
         price: input.price,
         stock: input.stock,
+        ...productUnitData(input),
         imageUrl: input.imageUrl || null,
         isHidden: input.isHidden ?? false,
-      },
+      } as unknown as Prisma.CatalogProductUncheckedCreateInput,
     });
+    const variants = await createVariants(tx, tenantId, product.id, input.variants ?? []);
+    return { product, variants };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
-  return serializeProduct(created);
+  return serializeProduct(created.product, 0, created.variants);
 }
 
 export async function updateCatalogProduct(actor: CatalogActor, productId: string, rawInput: unknown) {
   const input = catalogProductInputSchema.parse(rawInput);
   const tenantId = await tenantIdFor(actor);
   await requireEntitlement(actor.id, "CATALOG_PRODUCTS");
-  const changed = await prisma.catalogProduct.updateMany({
-    where: { id: productId, tenantId },
-    data: {
-      name: input.name,
-      description: input.description || null,
-      price: input.price,
-      stock: input.stock,
-      imageUrl: input.imageUrl || null,
-      isHidden: input.isHidden ?? false,
-    },
+  // Produk dan variannya disimpan dalam satu transaksi: tidak ada keadaan
+  // setengah tersimpan bila salah satu gagal.
+  const result = await prisma.$transaction(async (tx) => {
+    const changed = await tx.catalogProduct.updateMany({
+      where: { id: productId, tenantId },
+      data: {
+        name: input.name,
+        description: input.description || null,
+        price: input.price,
+        stock: input.stock,
+        ...productUnitData(input),
+        imageUrl: input.imageUrl || null,
+        isHidden: input.isHidden ?? false,
+      } as Prisma.CatalogProductUpdateManyMutationInput,
+    });
+    if (changed.count !== 1) throw catalogError("CATALOG_PRODUCT_NOT_FOUND", "Produk tidak ditemukan", 404);
+    const product = await tx.catalogProduct.findFirst({ where: { id: productId, tenantId } });
+    if (!product) throw catalogError("CATALOG_PRODUCT_NOT_FOUND", "Produk tidak ditemukan", 404);
+
+    const delegate = variantDelegate(tx);
+    if (input.variants === undefined) {
+      const variants = await delegate.findMany({
+        where: { productId, tenantId },
+        orderBy: { sortOrder: "asc" },
+      });
+      return { product, variants };
+    }
+
+    const existing = await delegate.findMany({ where: { productId, tenantId } });
+    const existingIds = new Set(existing.map((variant) => variant.id));
+    for (const variant of input.variants) {
+      if (variant.id && !existingIds.has(variant.id)) {
+        throw catalogError("CATALOG_VARIANT_NOT_FOUND", "Varian tidak ditemukan", 404);
+      }
+    }
+    const keptIds = new Set(input.variants.map((variant) => variant.id).filter(Boolean));
+    const removedIds = existing.filter((variant) => !keptIds.has(variant.id)).map((variant) => variant.id);
+    if (removedIds.length > 0) {
+      // Order lama yang memakai varian ini tetap utuh: nama varian tersimpan
+      // sebagai snapshot dan variantId di order menjadi null oleh database.
+      await delegate.deleteMany({ where: { id: { in: removedIds }, productId, tenantId } });
+    }
+    const variants: CatalogVariantRow[] = [];
+    for (const [index, variant] of input.variants.entries()) {
+      if (variant.id) {
+        await delegate.updateMany({
+          where: { id: variant.id, productId, tenantId },
+          data: {
+            name: variant.name,
+            price: variant.price,
+            stock: variant.stock,
+            isHidden: variant.isHidden ?? false,
+            sortOrder: index,
+          },
+        });
+        const before = existing.find((row) => row.id === variant.id);
+        variants.push({
+          ...(before as CatalogVariantRow),
+          name: variant.name,
+          price: variant.price,
+          stock: variant.stock,
+          isHidden: variant.isHidden ?? false,
+          sortOrder: index,
+        });
+      } else {
+        variants.push(await delegate.create({
+          data: {
+            productId,
+            tenantId,
+            name: variant.name,
+            price: variant.price,
+            stock: variant.stock,
+            isHidden: variant.isHidden ?? false,
+            sortOrder: index,
+          },
+        }));
+      }
+    }
+    return { product, variants };
   });
-  if (changed.count !== 1) throw catalogError("CATALOG_PRODUCT_NOT_FOUND", "Produk tidak ditemukan", 404);
-  const product = await prisma.catalogProduct.findFirst({ where: { id: productId, tenantId } });
-  if (!product) throw catalogError("CATALOG_PRODUCT_NOT_FOUND", "Produk tidak ditemukan", 404);
-  return serializeProduct(product);
+  return serializeProduct(result.product, 0, result.variants);
 }
 
 export async function deleteCatalogProduct(actor: CatalogActor, productId: string) {
@@ -385,13 +579,37 @@ export async function confirmCatalogOrder(actor: CatalogActor, orderId: string) 
   return serializeOrder(order);
 }
 
+// Stok kembali ke tempat asalnya: varian bila order bervarian, produk bila
+// tidak. Varian yang sudah dihapus (variantId null tetapi nama snapshot ada)
+// tidak mengembalikan stok ke produk induk, karena stok itu bukan miliknya.
+async function returnOrderStock(
+  tx: unknown,
+  order: { tenantId: string; productId: string | null; quantity: number } & CatalogOrderVariantFields,
+) {
+  if (order.variantId) {
+    await variantDelegate(tx).updateMany({
+      where: { id: order.variantId, tenantId: order.tenantId },
+      data: { stock: { increment: order.quantity } },
+    });
+    return;
+  }
+  if (order.variantName) return;
+  if (order.productId) {
+    await (tx as typeof prisma).catalogProduct.updateMany({
+      where: { id: order.productId, tenantId: order.tenantId },
+      data: { stock: { increment: order.quantity } },
+    });
+  }
+}
+
 export async function cancelCatalogOrder(actor: CatalogActor, orderId: string) {
   const tenantId = await tenantIdFor(actor);
   const cancelled = await prisma.$transaction(async (tx) => {
     const order = await tx.catalogOrder.findFirst({
       where: { id: orderId, tenantId },
-      select: { id: true, productId: true, quantity: true, status: true },
-    });
+      select: { id: true, productId: true, variantId: true, variantName: true, quantity: true, status: true },
+    } as Prisma.CatalogOrderFindFirstArgs) as
+      ({ id: string; productId: string | null; quantity: number; status: string } & CatalogOrderVariantFields) | null;
     if (!order) throw catalogError("CATALOG_ORDER_NOT_FOUND", "Order tidak ditemukan", 404);
     const changed = await tx.catalogOrder.updateMany({
       where: { id: order.id, tenantId, status: "PENDING_PAYMENT" },
@@ -400,12 +618,7 @@ export async function cancelCatalogOrder(actor: CatalogActor, orderId: string) {
     if (changed.count !== 1) {
       throw catalogError("CATALOG_ORDER_NOT_PENDING", "Order ini sudah tidak menunggu pembayaran", 409);
     }
-    if (order.productId) {
-      await tx.catalogProduct.updateMany({
-        where: { id: order.productId, tenantId },
-        data: { stock: { increment: order.quantity } },
-      });
-    }
+    await returnOrderStock(tx, { ...order, tenantId });
     return tx.catalogOrder.findUnique({ where: { id: order.id } });
   });
   if (!cancelled) throw catalogError("CATALOG_ORDER_NOT_FOUND", "Order tidak ditemukan", 404);
@@ -420,10 +633,12 @@ export async function cancelCatalogOrder(actor: CatalogActor, orderId: string) {
 export async function expireCatalogOrders(now = new Date(), batchSize = 100): Promise<number> {
   const expired = await prisma.catalogOrder.findMany({
     where: { status: "PENDING_PAYMENT", expiresAt: { lte: now } },
-    select: { id: true, tenantId: true, productId: true, quantity: true },
+    select: { id: true, tenantId: true, productId: true, variantId: true, variantName: true, quantity: true },
     orderBy: { expiresAt: "asc" },
     take: batchSize,
-  });
+  } as Prisma.CatalogOrderFindManyArgs) as Array<
+    { id: string; tenantId: string; productId: string | null; quantity: number } & CatalogOrderVariantFields
+  >;
   let count = 0;
   for (const order of expired) {
     const done = await prisma.$transaction(async (tx) => {
@@ -432,12 +647,7 @@ export async function expireCatalogOrders(now = new Date(), batchSize = 100): Pr
         data: { status: "EXPIRED", cancelledAt: now },
       });
       if (changed.count !== 1) return false;
-      if (order.productId) {
-        await tx.catalogProduct.updateMany({
-          where: { id: order.productId, tenantId: order.tenantId },
-          data: { stock: { increment: order.quantity } },
-        });
-      }
+      await returnOrderStock(tx, order);
       return true;
     });
     if (done) count += 1;
@@ -454,11 +664,22 @@ export async function getPublicCatalog(slug: string) {
   // Langganan mati berarti katalog berhenti jualan, sama seperti fitur lain.
   const entitlement = await requireEntitlement(settings.tenantId, "CATALOG_PRODUCTS").catch(() => null);
   if (!entitlement) return null;
-  const products = await prisma.catalogProduct.findMany({
-    where: { tenantId: settings.tenantId, isHidden: false },
-    orderBy: { createdAt: "asc" },
-    select: { id: true, name: true, description: true, price: true, stock: true, imageUrl: true },
-  });
+  const [products, variants] = await Promise.all([
+    prisma.catalogProduct.findMany({
+      where: { tenantId: settings.tenantId, isHidden: false },
+      orderBy: { createdAt: "asc" },
+    }) as Promise<Array<CatalogProduct & CatalogProductUnitFields>>,
+    variantDelegate(prisma).findMany({
+      where: { tenantId: settings.tenantId, isHidden: false },
+      orderBy: [{ productId: "asc" }, { sortOrder: "asc" }],
+    }),
+  ]);
+  const variantsByProduct = new Map<string, CatalogVariantRow[]>();
+  for (const variant of variants) {
+    const rows = variantsByProduct.get(variant.productId) ?? [];
+    rows.push(variant);
+    variantsByProduct.set(variant.productId, rows);
+  }
   const custom = settings as CatalogSettings & CatalogCustomFields;
   return {
     slug: settings.slug,
@@ -469,7 +690,21 @@ export async function getPublicCatalog(slug: string) {
     accentColor: resolveCatalogAccent(custom.accentColor).value,
     flatShippingFee: settings.flatShippingFee,
     canOrder: Boolean(normalizeWhatsappNumber(settings.whatsappNumber)),
-    products,
+    products: products.map((product) => {
+      const productVariants = variantsByProduct.get(product.id) ?? [];
+      return {
+        id: product.id,
+        name: product.name,
+        description: product.description,
+        price: product.price,
+        stock: product.stock,
+        unitLabel: product.unitLabel?.trim() || "pcs",
+        minQuantity: product.minQuantity ?? 1,
+        quantityStep: product.quantityStep ?? 1,
+        imageUrl: product.imageUrl,
+        variants: productVariants.map(serializeVariant),
+      };
+    }),
   };
 }
 
@@ -481,6 +716,8 @@ export function buildCatalogOrderWhatsappText(input: {
   shopName: string;
   code: string;
   productName: string;
+  variantName?: string | null;
+  unitLabel?: string | null;
   quantity: number;
   unitPrice: number;
   shippingFee: number;
@@ -494,8 +731,9 @@ export function buildCatalogOrderWhatsappText(input: {
     "",
     `Kode order: ${input.code}`,
     `Produk: ${input.productName}`,
-    `Jumlah: ${input.quantity}`,
-    `Harga: ${formatRupiah(input.unitPrice)} x ${input.quantity}`,
+    ...(input.variantName ? [`Varian: ${input.variantName}`] : []),
+    `Jumlah: ${input.quantity} x ${input.unitLabel?.trim() || "pcs"}`,
+    `Harga: ${formatRupiah(input.unitPrice)} / ${input.unitLabel?.trim() || "pcs"} x ${input.quantity}`,
     input.shippingFee > 0
       ? `Ongkir: ${formatRupiah(input.shippingFee)}`
       : "Ongkir: tolong dihitung admin",
@@ -527,8 +765,9 @@ function hasValidCatalogReplayToken(secret: string, order: CatalogOrder, token: 
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
-function isSameCatalogOrderRequest(order: CatalogOrder, input: CatalogOrderInput) {
+function isSameCatalogOrderRequest(order: CatalogOrder & CatalogOrderVariantFields, input: CatalogOrderInput) {
   return order.productId === input.productId &&
+    (order.variantId ?? null) === (input.variantId ?? null) &&
     order.quantity === input.quantity &&
     order.customerName === input.customerName &&
     order.customerPhone === normalizeWhatsappNumber(input.customerPhone) &&
@@ -549,6 +788,8 @@ function publicCatalogOrderResponse(
       shopName: settings.shopName,
       code: order.code,
       productName: order.productName,
+      variantName: (order as CatalogOrder & CatalogOrderVariantFields).variantName ?? null,
+      unitLabel: (order as CatalogOrder & CatalogOrderVariantFields).unitLabel ?? null,
       quantity: order.quantity,
       unitPrice: order.unitPrice,
       shippingFee: order.shippingFee,
@@ -612,40 +853,89 @@ export async function createPublicCatalogOrder(slug: string, rawInput: unknown) 
   for (let attempt = 0; attempt < 3 && !order; attempt += 1) {
     try {
       order = await prisma.$transaction(async (tx) => {
-      const product = await tx.catalogProduct.findFirst({
-        where: { id: input.productId, tenantId: settings.tenantId, isHidden: false },
-        select: { id: true, name: true, price: true },
-      });
-      if (!product) throw catalogError("CATALOG_PRODUCT_NOT_FOUND", "Produk tidak ditemukan", 404);
+        const product = await tx.catalogProduct.findFirst({
+          where: { id: input.productId, tenantId: settings.tenantId, isHidden: false },
+        }) as (CatalogProduct & CatalogProductUnitFields) | null;
+        if (!product) throw catalogError("CATALOG_PRODUCT_NOT_FOUND", "Produk tidak ditemukan", 404);
 
-      const reserved = await tx.catalogProduct.updateMany({
-        where: { id: product.id, tenantId: settings.tenantId, isHidden: false, stock: { gte: input.quantity } },
-        data: { stock: { decrement: input.quantity } },
-      });
-      if (reserved.count !== 1) {
-        throw catalogError("CATALOG_STOCK_NOT_ENOUGH", "Stok produk ini tidak cukup untuk jumlah itu", 409);
-      }
+        const unitLabel = product.unitLabel?.trim() || "pcs";
+        const minQuantity = product.minQuantity ?? 1;
+        const quantityStep = product.quantityStep ?? 1;
+        if (input.quantity < minQuantity || (input.quantity - minQuantity) % quantityStep !== 0) {
+          throw catalogError(
+            "CATALOG_QUANTITY_INVALID",
+            quantityStep > 1
+              ? `Jumlah ${product.name} mulai dari ${minQuantity} ${unitLabel}, lalu naik kelipatan ${quantityStep}`
+              : `Jumlah ${product.name} paling sedikit ${minQuantity} ${unitLabel}`,
+            400,
+          );
+        }
 
-      const shippingFee = settings.flatShippingFee;
-      return tx.catalogOrder.create({
-        data: {
-          tenantId: settings.tenantId,
-          productId: product.id,
-          code: orderCode(),
-          productName: product.name,
-          unitPrice: product.price,
-          quantity: input.quantity,
-          shippingFee,
-          total: product.price * input.quantity + shippingFee,
-          customerName: input.customerName,
-          customerPhone: normalizeWhatsappNumber(input.customerPhone),
-          address: input.address || null,
-          note: input.note || null,
-          idempotencyKey: input.idempotencyKey,
+        const activeVariants = await variantDelegate(tx).findMany({
+          where: { productId: product.id, tenantId: settings.tenantId, isHidden: false },
+          orderBy: { sortOrder: "asc" },
+        });
+        let variant: CatalogVariantRow | null = null;
+        if (activeVariants.length > 0) {
+          if (!input.variantId) {
+            throw catalogError("CATALOG_VARIANT_REQUIRED", "Pilih variannya dulu ya", 400);
+          }
+          variant = activeVariants.find((row) => row.id === input.variantId) ?? null;
+          if (!variant) throw catalogError("CATALOG_VARIANT_NOT_FOUND", "Varian tidak ditemukan", 404);
+        } else if (input.variantId) {
+          throw catalogError("CATALOG_VARIANT_NOT_FOUND", "Varian tidak ditemukan", 404);
+        }
+
+        const unitPrice = variant ? variant.price : product.price;
+        const shippingFee = settings.flatShippingFee;
+        const total = unitPrice * input.quantity + shippingFee;
+        if (!Number.isSafeInteger(total) || total > CATALOG_MAX_ORDER_TOTAL) {
+          throw catalogError("CATALOG_TOTAL_TOO_LARGE", "Total order terlalu besar, kurangi jumlahnya atau hubungi admin", 400);
+        }
+
+        // Stok dikurangkan atomik dari tempat yang benar: varian bila
+        // bervarian, produk induk bila tidak.
+        const reserved = variant
+          ? await variantDelegate(tx).updateMany({
+              where: {
+                id: variant.id,
+                productId: product.id,
+                tenantId: settings.tenantId,
+                isHidden: false,
+                stock: { gte: input.quantity },
+              },
+              data: { stock: { decrement: input.quantity } },
+            })
+          : await tx.catalogProduct.updateMany({
+              where: { id: product.id, tenantId: settings.tenantId, isHidden: false, stock: { gte: input.quantity } },
+              data: { stock: { decrement: input.quantity } },
+            });
+        if (reserved.count !== 1) {
+          throw catalogError("CATALOG_STOCK_NOT_ENOUGH", "Stok produk ini tidak cukup untuk jumlah itu", 409);
+        }
+
+        return tx.catalogOrder.create({
+          data: {
+            tenantId: settings.tenantId,
+            productId: product.id,
+            variantId: variant?.id ?? null,
+            variantName: variant?.name ?? null,
+            unitLabel,
+            code: orderCode(),
+            productName: product.name,
+            unitPrice,
+            quantity: input.quantity,
+            shippingFee,
+            total,
+            customerName: input.customerName,
+            customerPhone: normalizeWhatsappNumber(input.customerPhone),
+            address: input.address || null,
+            note: input.note || null,
+            idempotencyKey: input.idempotencyKey,
             expiresAt: new Date(Date.now() + CATALOG_HOLD_MS),
-          },
+          } as unknown as Prisma.CatalogOrderUncheckedCreateInput,
         });
-        });
+      });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
         const target = String((error.meta as { target?: unknown } | undefined)?.target ?? "");

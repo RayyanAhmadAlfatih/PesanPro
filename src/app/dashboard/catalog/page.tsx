@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { CATALOG_ACCENT_PRESETS, resolveCatalogAccent } from "@/lib/catalog-accent";
+import { CATALOG_UNIT_PRESETS } from "@/lib/catalog-units";
 
 type Settings = {
   slug: string;
@@ -23,20 +24,34 @@ type Settings = {
   flatShippingFee: number;
   isActive: boolean;
 };
+type Variant = {
+  id: string;
+  name: string;
+  price: number;
+  stock: number;
+  isHidden: boolean;
+};
 type Product = {
   id: string;
   name: string;
   description: string | null;
   price: number;
   stock: number;
+  unitLabel: string;
+  minQuantity: number;
+  quantityStep: number;
+  variants: Variant[];
   heldQuantity: number;
   imageUrl: string | null;
   isHidden: boolean;
 };
+type VariantForm = { id?: string; name: string; price: string; stock: string; isHidden: boolean };
 type Order = {
   id: string;
   code: string;
   productName: string;
+  variantName: string | null;
+  unitLabel: string;
   unitPrice: number;
   quantity: number;
   shippingFee: number;
@@ -73,7 +88,18 @@ async function api(path: string, init?: RequestInit) {
   return body.data;
 }
 
-const emptyProduct = { name: "", description: "", price: "", stock: "", imageUrl: "", isHidden: false };
+const emptyProduct = {
+  name: "",
+  description: "",
+  price: "",
+  stock: "",
+  unitLabel: "pcs",
+  minQuantity: "1",
+  quantityStep: "1",
+  variants: [] as VariantForm[],
+  imageUrl: "",
+  isHidden: false,
+};
 
 export default function CatalogPage() {
   const [loading, setLoading] = useState(true);
@@ -94,8 +120,18 @@ export default function CatalogPage() {
       accentColor: "hijau",
       ...data.settings,
     });
-    setProducts(data.products);
-    setOrders(data.orders);
+    setProducts((data.products as Product[]).map((product) => ({
+      ...product,
+      unitLabel: product.unitLabel ?? "pcs",
+      minQuantity: product.minQuantity ?? 1,
+      quantityStep: product.quantityStep ?? 1,
+      variants: product.variants ?? [],
+    })));
+    setOrders((data.orders as Order[]).map((order) => ({
+      ...order,
+      variantName: order.variantName ?? null,
+      unitLabel: order.unitLabel ?? "pcs",
+    })));
     setLimit(data.limit);
   }, []);
 
@@ -302,11 +338,30 @@ export default function CatalogPage() {
         <CardContent className="space-y-4">
           <form className="grid gap-4 sm:grid-cols-2" onSubmit={(event) => {
             event.preventDefault();
+            const variantRows = form.variants.filter(
+              (variant) => variant.name.trim() || variant.price.trim() || variant.stock.trim(),
+            );
             const payload = {
               name: form.name,
               description: form.description.trim() || null,
-              price: Number(form.price.replace(/\D/g, "")) || 0,
-              stock: Number(form.stock.replace(/\D/g, "")) || 0,
+              // Produk bervarian memakai harga dan stok tiap varian. Harga
+              // produk diisi dari varian pertama supaya daftar tetap terbaca.
+              price: variantRows.length > 0
+                ? Number(variantRows[0].price.replace(/\D/g, "")) || 0
+                : Number(form.price.replace(/\D/g, "")) || 0,
+              stock: variantRows.length > 0
+                ? variantRows.reduce((sum, variant) => sum + (Number(variant.stock.replace(/\D/g, "")) || 0), 0)
+                : Number(form.stock.replace(/\D/g, "")) || 0,
+              unitLabel: form.unitLabel.trim() || "pcs",
+              minQuantity: Math.max(1, Number(form.minQuantity.replace(/\D/g, "")) || 1),
+              quantityStep: Math.max(1, Number(form.quantityStep.replace(/\D/g, "")) || 1),
+              variants: variantRows.map((variant) => ({
+                ...(variant.id ? { id: variant.id } : {}),
+                name: variant.name.trim(),
+                price: Number(variant.price.replace(/\D/g, "")) || 0,
+                stock: Number(variant.stock.replace(/\D/g, "")) || 0,
+                isHidden: variant.isHidden,
+              })),
               imageUrl: form.imageUrl.trim() || null,
               isHidden: form.isHidden,
             };
@@ -324,15 +379,128 @@ export default function CatalogPage() {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label htmlFor="productPrice">Harga (Rp)</Label>
+                <Label htmlFor="productPrice">Harga per {form.unitLabel.trim() || "pcs"} (Rp)</Label>
                 <Input id="productPrice" className="min-h-11" inputMode="numeric" required value={form.price}
                   onChange={(event) => setForm({ ...form, price: event.target.value })} />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="productStock">Stok</Label>
+                <Label htmlFor="productStock">Stok ({form.unitLabel.trim() || "pcs"})</Label>
                 <Input id="productStock" className="min-h-11" inputMode="numeric" required value={form.stock}
                   onChange={(event) => setForm({ ...form, stock: event.target.value })} />
               </div>
+            </div>
+            <div className="space-y-2 sm:col-span-2">
+              <span id="unit-label" className="text-sm font-medium">Satuan jual</span>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-labelledby="unit-label">
+                {CATALOG_UNIT_PRESETS.map((unit) => {
+                  const active = form.unitLabel.trim().toLowerCase() === unit;
+                  return (
+                    <button key={unit} type="button" aria-pressed={active}
+                      onClick={() => setForm({ ...form, unitLabel: unit })}
+                      className={`min-h-11 rounded-md border px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--pp-ink)] ${active ? "border-2 border-[var(--pp-ink)] bg-[var(--pp-highlight)] font-bold" : "border-[var(--pp-line)]"}`}>
+                      per {unit}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="productUnit">Atau ketik satuan sendiri</Label>
+                  <Input id="productUnit" className="min-h-11" maxLength={24} value={form.unitLabel}
+                    placeholder="Contoh: ikat, 250 gram"
+                    onChange={(event) => setForm({ ...form, unitLabel: event.target.value })} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="productMinQuantity">Beli paling sedikit</Label>
+                  <Input id="productMinQuantity" className="min-h-11" inputMode="numeric" value={form.minQuantity}
+                    onChange={(event) => setForm({ ...form, minQuantity: event.target.value })} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="productQuantityStep">Naik kelipatan</Label>
+                  <Input id="productQuantityStep" className="min-h-11" inputMode="numeric" value={form.quantityStep}
+                    onChange={(event) => setForm({ ...form, quantityStep: event.target.value })} />
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Harga dan stok dihitung per 1 satuan ini. Contoh harga per 100 gram: pembeli ambil 3 berarti
+                300 gram. Beli paling sedikit dan kelipatan dalam satuan yang sama, misalnya telur per butir
+                paling sedikit 10, naik kelipatan 5.
+              </p>
+            </div>
+            <div className="space-y-3 rounded-md border border-[var(--pp-line)] p-4 sm:col-span-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-sm font-semibold">Varian (boleh kosong)</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    Untuk pilihan seperti aroma, rasa, warna, atau ukuran. Tiap varian punya harga dan stok
+                    sendiri. Kalau varian diisi, pembeli wajib memilih satu dan harga/stok produk di atas
+                    tidak dipakai.
+                  </p>
+                </div>
+                <Button type="button" variant="outline" className="min-h-11"
+                  disabled={form.variants.length >= 50}
+                  onClick={() => setForm({
+                    ...form,
+                    variants: [...form.variants, { name: "", price: "", stock: "", isHidden: false }],
+                  })}>
+                  <Plus size={16} aria-hidden="true" /> Tambah varian
+                </Button>
+              </div>
+              {form.variants.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  Belum ada varian. Produk dijual dengan harga dan stok di atas.
+                </p>
+              ) : (
+                <ul className="space-y-3">
+                  {form.variants.map((variant, index) => (
+                    <li key={variant.id ?? `baru-${index}`} className="grid gap-2 rounded-md bg-[var(--pp-paper)] p-3 sm:grid-cols-[1fr_9rem_7rem_auto]">
+                      <div className="space-y-1.5">
+                        <Label htmlFor={`variantName-${index}`}>Nama varian</Label>
+                        <Input id={`variantName-${index}`} className="min-h-11" maxLength={80}
+                          placeholder="Contoh: Aroma Sakura" value={variant.name}
+                          onChange={(event) => setForm({
+                            ...form,
+                            variants: form.variants.map((row, i) => i === index ? { ...row, name: event.target.value } : row),
+                          })} />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor={`variantPrice-${index}`}>Harga (Rp)</Label>
+                        <Input id={`variantPrice-${index}`} className="min-h-11" inputMode="numeric" value={variant.price}
+                          onChange={(event) => setForm({
+                            ...form,
+                            variants: form.variants.map((row, i) => i === index ? { ...row, price: event.target.value } : row),
+                          })} />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor={`variantStock-${index}`}>Stok</Label>
+                        <Input id={`variantStock-${index}`} className="min-h-11" inputMode="numeric" value={variant.stock}
+                          onChange={(event) => setForm({
+                            ...form,
+                            variants: form.variants.map((row, i) => i === index ? { ...row, stock: event.target.value } : row),
+                          })} />
+                      </div>
+                      <div className="flex items-end gap-2">
+                        <label className="flex min-h-11 items-center gap-2 text-sm">
+                          <Switch checked={variant.isHidden}
+                            onCheckedChange={(checked) => setForm({
+                              ...form,
+                              variants: form.variants.map((row, i) => i === index ? { ...row, isHidden: checked } : row),
+                            })} />
+                          Sembunyikan
+                        </label>
+                        <Button type="button" variant="outline" className="min-h-11"
+                          aria-label={`Hapus varian ${variant.name || index + 1}`}
+                          onClick={() => setForm({
+                            ...form,
+                            variants: form.variants.filter((_, i) => i !== index),
+                          })}>
+                          <Trash2 size={16} aria-hidden="true" />
+                        </Button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
             <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="productDescription">Keterangan singkat</Label>
@@ -381,12 +549,25 @@ export default function CatalogPage() {
                   <div className="min-w-0 flex-1">
                     <p className="font-medium">{product.name}</p>
                     <p className="text-sm text-muted-foreground">
-                      {rupiah(product.price)} · Stok {product.stock}
+                      {product.variants.length > 0
+                        ? `${product.variants.length} varian · Stok total ${product.variants.reduce((sum, v) => sum + v.stock, 0)} ${product.unitLabel}`
+                        : `${rupiah(product.price)} / ${product.unitLabel} · Stok ${product.stock} ${product.unitLabel}`}
+                      {product.minQuantity > 1 ? ` · Min. ${product.minQuantity}` : ""}
                       {product.heldQuantity > 0 ? ` · Ditahan ${product.heldQuantity}` : ""}
                     </p>
+                    {product.variants.length > 0 ? (
+                      <p className="text-xs text-muted-foreground">
+                        {product.variants.map((variant) =>
+                          `${variant.name}${variant.isHidden ? " (disembunyikan)" : ""}: ${rupiah(variant.price)} / ${product.unitLabel}, stok ${variant.stock}`,
+                        ).join(" · ")}
+                      </p>
+                    ) : null}
                   </div>
                   {product.isHidden ? <Badge variant="secondary">Disembunyikan</Badge>
-                    : product.stock === 0 ? <Badge variant="secondary">Habis</Badge> : null}
+                    : (product.variants.length > 0
+                        ? product.variants.every((variant) => variant.isHidden || variant.stock === 0)
+                        : product.stock === 0)
+                      ? <Badge variant="secondary">Habis</Badge> : null}
                   <Button type="button" variant="outline" className="min-h-11" onClick={() => {
                     setEditingId(product.id);
                     setForm({
@@ -394,6 +575,16 @@ export default function CatalogPage() {
                       description: product.description ?? "",
                       price: String(product.price),
                       stock: String(product.stock),
+                      unitLabel: product.unitLabel,
+                      minQuantity: String(product.minQuantity),
+                      quantityStep: String(product.quantityStep),
+                      variants: product.variants.map((variant) => ({
+                        id: variant.id,
+                        name: variant.name,
+                        price: String(variant.price),
+                        stock: String(variant.stock),
+                        isHidden: variant.isHidden,
+                      })),
                       imageUrl: product.imageUrl ?? "",
                       isHidden: product.isHidden,
                     });
@@ -431,7 +622,9 @@ export default function CatalogPage() {
                     </span>
                   </div>
                   <p className="text-sm">
-                    {order.productName} x {order.quantity} · Total {rupiah(order.total)}
+                    {order.productName}
+                    {order.variantName ? `, varian ${order.variantName}` : ""} x {order.quantity} {order.unitLabel}
+                    {" "}· Total {rupiah(order.total)}
                     {order.shippingFee === 0 ? " (belum ongkir)" : ""}
                   </p>
                   <p className="text-sm text-muted-foreground">
