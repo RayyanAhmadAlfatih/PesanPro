@@ -2,6 +2,7 @@ import { Prisma, type CatalogOrder, type CatalogProduct, type CatalogSettings, t
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { requireEntitlement, resolveTenantId } from "./billing";
+import { CATALOG_ACCENT_VALUES, resolveCatalogAccent } from "./catalog-accent";
 import { MessageJobError } from "./message-job-errors";
 import { prisma } from "./prisma";
 
@@ -71,6 +72,25 @@ export const catalogProductInputSchema = z.object({
 });
 export type CatalogProductInput = z.infer<typeof catalogProductInputSchema>;
 
+// Link gambar custom boleh dikosongkan dengan string kosong atau null.
+// Tidak dikirim sama sekali berarti pengaturan lama dipertahankan, lihat
+// updateCatalogSettings.
+const optionalHttpsImageUrlSchema = z
+  .string()
+  .trim()
+  .max(2048)
+  .refine((value) => {
+    if (value === "") return true;
+    try {
+      const url = new URL(value);
+      return url.protocol === "https:" && !url.username && !url.password;
+    } catch {
+      return false;
+    }
+  }, "Link foto harus diawali https://")
+  .optional()
+  .nullable();
+
 export const catalogSettingsInputSchema = z.object({
   shopName: z.string().trim().min(1, "Nama usaha wajib diisi").max(120),
   slug: catalogSlugSchema,
@@ -80,6 +100,14 @@ export const catalogSettingsInputSchema = z.object({
     .regex(/^\+?[0-9]{9,15}$/, "Nomor WhatsApp hanya boleh angka, contoh 6281234567890")
     .optional()
     .nullable(),
+  description: z.string().trim().max(280, "Deskripsi toko maksimal 280 huruf").optional().nullable(),
+  logoUrl: optionalHttpsImageUrlSchema,
+  bannerUrl: optionalHttpsImageUrlSchema,
+  accentColor: z
+    .enum(CATALOG_ACCENT_VALUES as [string, ...string[]], {
+      message: "Warna aksen harus dipilih dari pilihan yang tersedia",
+    })
+    .optional(),
   flatShippingFee: z.number().int().min(0).max(10_000_000),
   isActive: z.boolean(),
 });
@@ -119,11 +147,24 @@ async function tenantIdFor(actor: CatalogActor): Promise<string> {
   return tenantId;
 }
 
-function serializeSettings(settings: CatalogSettings) {
+// Kolom custom katalog. Ditulis sebagai tipe sendiri supaya kode tetap
+// lolos typecheck sebelum Prisma client di-generate ulang sesudah migrasi.
+type CatalogCustomFields = {
+  description?: string | null;
+  logoUrl?: string | null;
+  bannerUrl?: string | null;
+  accentColor?: string | null;
+};
+
+function serializeSettings(settings: CatalogSettings & CatalogCustomFields) {
   return {
     slug: settings.slug,
     shopName: settings.shopName,
     whatsappNumber: settings.whatsappNumber,
+    description: settings.description ?? null,
+    logoUrl: settings.logoUrl ?? null,
+    bannerUrl: settings.bannerUrl ?? null,
+    accentColor: resolveCatalogAccent(settings.accentColor).value,
     flatShippingFee: settings.flatShippingFee,
     isActive: settings.isActive,
   };
@@ -211,6 +252,13 @@ export async function updateCatalogSettings(actor: CatalogActor, rawInput: unkno
   await requireEntitlement(actor.id, "CATALOG_PRODUCTS");
   await getOrCreateCatalogSettings(actor);
   try {
+    // Field custom yang tidak dikirim klien lama tidak disentuh. Yang
+    // dikirim kosong atau null memang dikosongkan pemilik toko.
+    const custom: Record<string, string | null> = {};
+    if (input.description !== undefined) custom.description = input.description?.trim() || null;
+    if (input.logoUrl !== undefined) custom.logoUrl = input.logoUrl?.trim() || null;
+    if (input.bannerUrl !== undefined) custom.bannerUrl = input.bannerUrl?.trim() || null;
+    if (input.accentColor !== undefined) custom.accentColor = resolveCatalogAccent(input.accentColor).value;
     const updated = await prisma.catalogSettings.update({
       where: { tenantId },
       data: {
@@ -219,7 +267,8 @@ export async function updateCatalogSettings(actor: CatalogActor, rawInput: unkno
         whatsappNumber: normalizeWhatsappNumber(input.whatsappNumber),
         flatShippingFee: input.flatShippingFee,
         isActive: input.isActive,
-      },
+        ...custom,
+      } as Prisma.CatalogSettingsUpdateInput,
     });
     return serializeSettings(updated);
   } catch (error) {
@@ -410,9 +459,14 @@ export async function getPublicCatalog(slug: string) {
     orderBy: { createdAt: "asc" },
     select: { id: true, name: true, description: true, price: true, stock: true, imageUrl: true },
   });
+  const custom = settings as CatalogSettings & CatalogCustomFields;
   return {
     slug: settings.slug,
     shopName: settings.shopName,
+    description: custom.description ?? null,
+    logoUrl: custom.logoUrl ?? null,
+    bannerUrl: custom.bannerUrl ?? null,
+    accentColor: resolveCatalogAccent(custom.accentColor).value,
     flatShippingFee: settings.flatShippingFee,
     canOrder: Boolean(normalizeWhatsappNumber(settings.whatsappNumber)),
     products,

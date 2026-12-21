@@ -10,11 +10,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { CATALOG_ACCENT_PRESETS, resolveCatalogAccent } from "@/lib/catalog-accent";
 
 type Settings = {
   slug: string;
   shopName: string;
   whatsappNumber: string | null;
+  description: string | null;
+  logoUrl: string | null;
+  bannerUrl: string | null;
+  accentColor: string;
   flatShippingFee: number;
   isActive: boolean;
 };
@@ -82,7 +87,13 @@ export default function CatalogPage() {
 
   const load = useCallback(async () => {
     const data = await api("/api/catalog");
-    setSettings(data.settings);
+    setSettings({
+      description: null,
+      logoUrl: null,
+      bannerUrl: null,
+      accentColor: "hijau",
+      ...data.settings,
+    });
     setProducts(data.products);
     setOrders(data.orders);
     setLimit(data.limit);
@@ -116,6 +127,7 @@ export default function CatalogPage() {
   }
   if (!settings) return <p className="text-sm text-muted-foreground">Katalog belum bisa dimuat. Muat ulang halaman ini.</p>;
 
+  const accent = resolveCatalogAccent(settings.accentColor);
   const catalogUrl = typeof window === "undefined" ? `/k/${settings.slug}` : `${window.location.origin}/k/${settings.slug}`;
 
   return (
@@ -169,6 +181,95 @@ export default function CatalogPage() {
               <p className="text-xs text-muted-foreground">Isi 0 kalau ongkir mau ditanyakan ke admin lewat WhatsApp.</p>
             </div>
           </div>
+          <div className="space-y-4 rounded-md border border-[var(--pp-line)] p-4">
+            <div>
+              <p className="text-sm font-semibold">Tampilan katalog</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Logo dan banner memakai link gambar yang diawali https://, sama seperti foto produk. PesanPro
+                tidak menyimpan file gambar. Kosongkan kalau belum ada.
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="shopDescription">Deskripsi toko (boleh kosong)</Label>
+              <Textarea id="shopDescription" maxLength={280} rows={2}
+                placeholder="Contoh: Parfum laundry untuk usaha laundry dan rumahan."
+                value={settings.description ?? ""}
+                onChange={(event) => setSettings({ ...settings, description: event.target.value })} />
+              <p className="text-xs text-muted-foreground">Maksimal 280 huruf, tampil di bawah nama usaha.</p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="logoUrl">Link logo toko (boleh kosong)</Label>
+                <Input id="logoUrl" className="min-h-11" placeholder="https://..."
+                  value={settings.logoUrl ?? ""}
+                  onChange={(event) => setSettings({ ...settings, logoUrl: event.target.value })} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="bannerUrl">Link banner atas (boleh kosong)</Label>
+                <Input id="bannerUrl" className="min-h-11" placeholder="https://..."
+                  value={settings.bannerUrl ?? ""}
+                  onChange={(event) => setSettings({ ...settings, bannerUrl: event.target.value })} />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <span id="accent-label" className="text-sm font-medium">Warna aksen</span>
+              <div className="flex flex-wrap gap-2" role="group" aria-labelledby="accent-label">
+                {CATALOG_ACCENT_PRESETS.map((preset) => {
+                  const active = accent.value === preset.value;
+                  return (
+                    <button key={preset.value} type="button" aria-pressed={active}
+                      onClick={() => setSettings({ ...settings, accentColor: preset.value })}
+                      className={`flex min-h-11 items-center gap-2 rounded-md border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--pp-ink)] ${active ? "border-2 border-[var(--pp-ink)]" : "border-[var(--pp-line)]"}`}>
+                      <span aria-hidden="true" className="h-5 w-5 shrink-0 rounded-full border border-[var(--pp-line)]"
+                        style={{ background: preset.swatch }} />
+                      {preset.label}
+                      {active ? <span className="text-xs font-bold">Dipilih</span> : null}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Pilihan warna disiapkan supaya tulisan tetap terbaca. Warna bebas tidak dipakai.
+              </p>
+            </div>
+            <div className="overflow-hidden rounded-md border border-[var(--pp-line)] bg-[var(--pp-white)]">
+              {settings.bannerUrl?.trim() ? (
+                // Pratinjau gambar milik pemilik usaha dari URL https.
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={settings.bannerUrl.trim()} alt="" className="aspect-[3/1] w-full object-cover"
+                  onError={(event) => { event.currentTarget.style.display = "none"; }} />
+              ) : null}
+              <div className="flex items-center gap-3 p-4">
+                {settings.logoUrl?.trim() ? (
+                  // Pratinjau gambar milik pemilik usaha dari URL https.
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={settings.logoUrl.trim()} alt="" className="h-12 w-12 shrink-0 rounded-xl border border-[var(--pp-line)] object-cover"
+                    onError={(event) => { event.currentTarget.style.display = "none"; }} />
+                ) : (
+                  <span aria-hidden="true"
+                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl font-[family-name:var(--font-display)] text-xl font-extrabold"
+                    style={{ background: accent.initialBackground, color: accent.initialForeground }}>
+                    {settings.shopName.trim().charAt(0).toUpperCase() || "P"}
+                  </span>
+                )}
+                <div className="min-w-0">
+                  <p className="truncate font-[family-name:var(--font-display)] text-lg font-extrabold">
+                    {settings.shopName || "Nama usaha"}
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    {settings.description?.trim() || "Katalog produk"}
+                  </p>
+                </div>
+                <span className="ml-auto shrink-0 rounded-md px-3 py-2 text-sm font-semibold"
+                  style={{ background: accent.buttonBackground, color: accent.buttonForeground }}>
+                  Pesan lewat WhatsApp
+                </span>
+              </div>
+              <p className="border-t border-[var(--pp-line)] px-4 py-2 text-xs text-muted-foreground">
+                Pratinjau kepala katalog. Simpan pengaturan untuk menerapkannya.
+              </p>
+            </div>
+          </div>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <label className="flex min-h-11 items-center gap-2 text-sm">
               <Switch checked={settings.isActive}
@@ -180,6 +281,9 @@ export default function CatalogPage() {
                 () => api("/api/catalog/settings", { method: "PUT", body: JSON.stringify({
                   ...settings,
                   whatsappNumber: settings.whatsappNumber?.trim() ? settings.whatsappNumber.trim() : null,
+                  description: settings.description?.trim() ? settings.description.trim() : null,
+                  logoUrl: settings.logoUrl?.trim() ? settings.logoUrl.trim() : null,
+                  bannerUrl: settings.bannerUrl?.trim() ? settings.bannerUrl.trim() : null,
                 }) }),
                 "Pengaturan katalog disimpan",
               )}>

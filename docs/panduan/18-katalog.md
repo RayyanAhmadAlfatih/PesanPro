@@ -15,6 +15,16 @@ Menu ini ada di dashboard pada **Katalog**.
 
 Katalog hanya jalan selama langganan Anda aktif. Kalau masa coba atau paket Anda habis, halaman katalog berhenti menerima pesanan sampai Anda perpanjang di menu **Tagihan**.
 
+## Cara membuat katalog terasa seperti toko Anda
+
+Di bagian **Tampilan katalog** pada menu **Katalog**, Anda bisa mengatur:
+
+1. **Deskripsi toko**, kalimat singkat di bawah nama usaha, misalnya jenis produk yang Anda jual. Maksimal 280 huruf dan boleh dikosongkan.
+2. **Link logo toko** dan **link banner atas**. Keduanya memakai link gambar yang diawali `https://`, sama seperti foto produk. PesanPro tidak menyimpan file gambar, jadi gambarnya harus sudah ada di internet. Boleh dikosongkan, katalog tetap jalan dengan inisial nama usaha.
+3. **Warna aksen** dari pilihan yang tersedia. Warnanya tidak bebas supaya tulisan di katalog tetap terbaca jelas oleh pelanggan.
+
+Di bawahnya ada pratinjau kepala katalog, jadi Anda bisa melihat hasilnya sebelum menyimpan. Klik **Simpan pengaturan** untuk menerapkannya. Kalau link logo atau banner salah, gambarnya tidak tampil dan katalog tetap bisa dibuka pelanggan.
+
 ## Cara menambah produk
 
 1. Di menu **Katalog**, klik **Tambah produk**.

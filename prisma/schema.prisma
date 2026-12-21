@@ -2026,6 +2026,13 @@ model CatalogSettings {
   slug            String   @unique @db.VarChar(64)
   shopName        String   @db.VarChar(120)
   whatsappNumber  String?  @db.VarChar(20)
+  // Custom tampilan katalog oleh pemilik toko. Logo dan banner hanya URL
+  // https milik pemilik usaha, PesanPro tidak menyimpan file.
+  description     String?  @db.VarChar(280)
+  logoUrl         String?  @db.VarChar(2048)
+  bannerUrl       String?  @db.VarChar(2048)
+  // Nilai preset dari src/lib/catalog-accent.ts, bukan warna bebas.
+  accentColor     String   @default("hijau") @db.VarChar(32)
   // Ongkir rata tahap 1. 0 berarti ongkir ditanyakan ke admin lewat WA.
   flatShippingFee Int      @default(0)
   isActive        Boolean  @default(true)

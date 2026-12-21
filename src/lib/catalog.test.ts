@@ -5,6 +5,8 @@ const mocks = vi.hoisted(() => ({
   resolveTenantId: vi.fn(),
   requireEntitlement: vi.fn(),
   settingsFindUnique: vi.fn(),
+  settingsUpdate: vi.fn(),
+  settingsCreate: vi.fn(),
   productFindMany: vi.fn(),
   productFindFirst: vi.fn(),
   productCount: vi.fn(),
@@ -27,7 +29,7 @@ vi.mock("./billing", () => ({
 }));
 vi.mock("./prisma", () => ({
   prisma: {
-    catalogSettings: { findUnique: mocks.settingsFindUnique },
+    catalogSettings: { findUnique: mocks.settingsFindUnique, update: mocks.settingsUpdate, create: mocks.settingsCreate },
     catalogProduct: {
       findMany: mocks.productFindMany,
       findFirst: mocks.productFindFirst,
@@ -53,6 +55,7 @@ import {
   buildCatalogOrderWhatsappText,
   cancelCatalogOrder,
   catalogProductInputSchema,
+  catalogSettingsInputSchema,
   catalogSlugSchema,
   confirmCatalogOrder,
   createCatalogProduct,
@@ -62,7 +65,9 @@ import {
   getPublicCatalog,
   slugifyShopName,
   updateCatalogProduct,
+  updateCatalogSettings,
 } from "./catalog";
+import { resolveCatalogAccent } from "./catalog-accent";
 
 const actor = { id: "user-1", role: "USER" as Role };
 const now = new Date("2026-12-18T10:00:00.000Z");
@@ -90,6 +95,10 @@ const settings = {
   slug: "gilbywangi",
   shopName: "Gilbywangi",
   whatsappNumber: "6281234567890",
+  description: null,
+  logoUrl: null,
+  bannerUrl: null,
+  accentColor: "hijau",
   flatShippingFee: 10000,
   isActive: true,
   createdAt: now,
@@ -348,5 +357,90 @@ describe("konfirmasi, batal, kedaluwarsa", () => {
     expect(text).toContain("Kode order: PP-ABCD1234");
     expect(text).toContain("Total sebelum ongkir: Rp100.000");
     expect(text).toContain("ditahan 3 jam");
+  });
+});
+
+describe("custom tampilan katalog", () => {
+  const baseSettings = {
+    shopName: "Gilbywangi",
+    slug: "gilbywangi",
+    whatsappNumber: "6281234567890",
+    flatShippingFee: 10000,
+    isActive: true,
+  };
+
+  it("warna aksen hanya dari preset, nilai tidak dikenal jatuh ke bawaan", () => {
+    expect(catalogSettingsInputSchema.safeParse({ ...baseSettings, accentColor: "teal" }).success).toBe(true);
+    expect(catalogSettingsInputSchema.safeParse({ ...baseSettings, accentColor: "#ff0000" }).success).toBe(false);
+    expect(catalogSettingsInputSchema.safeParse({ ...baseSettings, accentColor: "ungu" }).success).toBe(false);
+    expect(resolveCatalogAccent("warna-aneh").value).toBe("hijau");
+    expect(resolveCatalogAccent(null).value).toBe("hijau");
+    expect(resolveCatalogAccent("terracotta").buttonForeground).toBe("#FFFFFF");
+  });
+
+  it("logo dan banner hanya URL https, deskripsi maksimal 280 huruf", () => {
+    expect(catalogSettingsInputSchema.safeParse({
+      ...baseSettings,
+      description: "Parfum laundry untuk usaha dan rumahan.",
+      logoUrl: "https://contoh.id/logo.png",
+      bannerUrl: "https://contoh.id/banner.jpg",
+    }).success).toBe(true);
+    expect(catalogSettingsInputSchema.safeParse({ ...baseSettings, logoUrl: "http://contoh.id/logo.png" }).success).toBe(false);
+    expect(catalogSettingsInputSchema.safeParse({ ...baseSettings, bannerUrl: "https://user:pass@contoh.id/banner.jpg" }).success).toBe(false);
+    expect(catalogSettingsInputSchema.safeParse({ ...baseSettings, description: "a".repeat(281) }).success).toBe(false);
+    expect(catalogSettingsInputSchema.safeParse({ ...baseSettings, description: "", logoUrl: "", bannerUrl: null }).success).toBe(true);
+  });
+
+  it("klien lama tanpa field custom tidak menghapus pengaturan custom", async () => {
+    mocks.settingsUpdate.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({
+      ...settings, ...data,
+    }));
+    await updateCatalogSettings(actor, baseSettings);
+    const data = mocks.settingsUpdate.mock.calls[0][0].data;
+    expect(data).not.toHaveProperty("description");
+    expect(data).not.toHaveProperty("logoUrl");
+    expect(data).not.toHaveProperty("bannerUrl");
+    expect(data).not.toHaveProperty("accentColor");
+  });
+
+  it("field custom yang dikirim kosong dikosongkan, warna preset disimpan", async () => {
+    mocks.settingsUpdate.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({
+      ...settings, ...data,
+    }));
+    const result = await updateCatalogSettings(actor, {
+      ...baseSettings,
+      description: "  Parfum laundry.  ",
+      logoUrl: "",
+      bannerUrl: null,
+      accentColor: "teal",
+    });
+    expect(mocks.settingsUpdate).toHaveBeenCalledWith(expect.objectContaining({
+      where: { tenantId: "tenant-1" },
+      data: expect.objectContaining({
+        description: "Parfum laundry.",
+        logoUrl: null,
+        bannerUrl: null,
+        accentColor: "teal",
+      }),
+    }));
+    expect(result).toMatchObject({ description: "Parfum laundry.", logoUrl: null, accentColor: "teal" });
+  });
+
+  it("katalog publik membawa custom dan warna tidak dikenal jadi bawaan", async () => {
+    mocks.settingsFindUnique.mockResolvedValue({
+      ...settings,
+      description: "Parfum laundry.",
+      logoUrl: "https://contoh.id/logo.png",
+      bannerUrl: "https://contoh.id/banner.jpg",
+      accentColor: "warna-aneh",
+    });
+    mocks.productFindMany.mockResolvedValue([]);
+    const catalog = await getPublicCatalog("gilbywangi");
+    expect(catalog).toMatchObject({
+      description: "Parfum laundry.",
+      logoUrl: "https://contoh.id/logo.png",
+      bannerUrl: "https://contoh.id/banner.jpg",
+      accentColor: "hijau",
+    });
   });
 });

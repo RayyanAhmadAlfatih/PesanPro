@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Minus, Plus, Search } from "lucide-react";
+import { resolveCatalogAccent } from "@/lib/catalog-accent";
 
 type Product = {
   id: string;
@@ -24,14 +25,17 @@ export function CatalogOrderForm({
   shopName,
   flatShippingFee,
   canOrder,
+  accentColor,
   products,
 }: {
   slug: string;
   shopName: string;
   flatShippingFee: number;
   canOrder: boolean;
+  accentColor?: string | null;
   products: Product[];
 }) {
+  const accent = resolveCatalogAccent(accentColor);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [customerName, setCustomerName] = useState("");
@@ -179,13 +183,16 @@ export function CatalogOrderForm({
                     alt={product.name}
                     className="aspect-[4/3] w-full border-b border-[var(--pp-line)] object-cover"
                     loading="lazy"
+                    onError={(event) => {
+                      event.currentTarget.style.display = "none";
+                    }}
                   />
                 ) : null}
                 <div className="flex flex-1 flex-col p-4">
                   <div className="flex items-start justify-between gap-2">
                     <p className="font-semibold leading-snug">{product.name}</p>
                     {active ? (
-                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--pp-highlight)] px-2 py-0.5 text-xs font-bold">
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold" style={{ background: accent.labelBackground, color: accent.labelForeground }}>
                         <Check className="h-3.5 w-3.5" aria-hidden="true" />
                         Dipilih
                       </span>
@@ -216,7 +223,7 @@ export function CatalogOrderForm({
                     aria-pressed={active}
                     onClick={() => choose(product)}
                     className="mt-4 min-h-11 w-full rounded-md border border-[var(--pp-ink)] px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--pp-ink)] disabled:cursor-not-allowed disabled:opacity-40"
-                    style={active ? { background: "var(--pp-highlight)" } : undefined}
+                    style={active ? { background: accent.labelBackground, color: accent.labelForeground } : undefined}
                   >
                     {habis ? "Stok habis" : active ? "Produk ini dipilih" : "Pilih produk ini"}
                   </button>
@@ -377,7 +384,8 @@ export function CatalogOrderForm({
             <button
               type="submit"
               disabled={busy}
-              className="min-h-11 shrink-0 rounded-md bg-[var(--pp-ink)] px-5 font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--pp-ink)] disabled:opacity-50"
+              className="min-h-11 shrink-0 rounded-md px-5 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--pp-ink)] disabled:opacity-50"
+              style={{ background: accent.buttonBackground, color: accent.buttonForeground }}
             >
               {busy ? "Membuat order..." : "Pesan lewat WhatsApp"}
             </button>
