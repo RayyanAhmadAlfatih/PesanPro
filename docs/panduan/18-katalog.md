@@ -20,7 +20,7 @@ Katalog hanya jalan selama langganan Anda aktif. Kalau masa coba atau paket Anda
 Di bagian **Tampilan katalog** pada menu **Katalog**, Anda bisa mengatur:
 
 1. **Deskripsi toko**, kalimat singkat di bawah nama usaha, misalnya jenis produk yang Anda jual. Maksimal 280 huruf dan boleh dikosongkan.
-2. **Link logo toko** dan **link banner atas**. Keduanya memakai link gambar yang diawali `https://`, sama seperti foto produk. PesanPro tidak menyimpan file gambar, jadi gambarnya harus sudah ada di internet. Boleh dikosongkan, katalog tetap jalan dengan inisial nama usaha.
+2. **Link logo toko** dan **link banner atas**. Keduanya memakai link gambar yang diawali `https://`, sama seperti foto produk. PesanPro tidak menyimpan file gambar, jadi gambarnya harus sudah ada di internet. Boleh dikosongkan, katalog tetap jalan dengan inisial nama usaha. Ukuran yang disarankan: logo **512 x 512 piksel** bentuk persegi, banner **1200 x 400 piksel** bentuk melebar 3 banding 1. Bagian penting banner taruh di tengah, karena sisi gambar bisa terpotong di layar yang berbeda.
 3. **Warna aksen** dari pilihan yang tersedia. Warnanya tidak bebas supaya tulisan di katalog tetap terbaca jelas oleh pelanggan.
 
 Di bawahnya ada pratinjau kepala katalog, jadi Anda bisa melihat hasilnya sebelum menyimpan. Klik **Simpan pengaturan** untuk menerapkannya. Kalau link logo atau banner salah, gambarnya tidak tampil dan katalog tetap bisa dibuka pelanggan.

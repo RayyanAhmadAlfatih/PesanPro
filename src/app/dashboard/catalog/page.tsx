@@ -239,12 +239,20 @@ export default function CatalogPage() {
                 <Input id="logoUrl" className="min-h-11" placeholder="https://..."
                   value={settings.logoUrl ?? ""}
                   onChange={(event) => setSettings({ ...settings, logoUrl: event.target.value })} />
+                <p className="text-xs text-muted-foreground">
+                  Ukuran yang disarankan 512 x 512 piksel, bentuk persegi. Logo tampil kecil di samping nama
+                  usaha, jadi pakai gambar sederhana tanpa tulisan kecil.
+                </p>
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="bannerUrl">Link banner atas (boleh kosong)</Label>
                 <Input id="bannerUrl" className="min-h-11" placeholder="https://..."
                   value={settings.bannerUrl ?? ""}
                   onChange={(event) => setSettings({ ...settings, bannerUrl: event.target.value })} />
+                <p className="text-xs text-muted-foreground">
+                  Ukuran yang disarankan 1200 x 400 piksel, bentuk melebar 3 banding 1. Bagian penting gambar
+                  taruh di tengah, karena sisi gambar bisa terpotong di layar yang berbeda.
+                </p>
               </div>
             </div>
             <div className="space-y-1.5">
