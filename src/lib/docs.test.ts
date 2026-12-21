@@ -37,6 +37,12 @@ describe("in-app documentation", () => {
     expect(guide?.html).not.toContain('href="/docs/09-paket-dan-margin"');
   });
 
+  it("hides the file-order number from the article title and heading", async () => {
+    const guide = await readGuide("18-katalog");
+    expect(guide?.title).toBe("Katalog");
+    expect(guide?.html).toContain("<h1>Katalog</h1>");
+  });
+
   it("keeps internal guides unreadable without the superadmin flag", async () => {
     const internalSlug = (await listGuides({ includeInternal: true })).find((guide) => isInternalGuideSlug(guide.slug))?.slug;
     expect(internalSlug).toBeDefined();

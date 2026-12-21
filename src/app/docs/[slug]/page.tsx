@@ -15,7 +15,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const guide = await readGuide(slug);
   return {
-    title: guide ? `${guide.title} | PesanPro Docs` : "Dokumentasi | PesanPro",
+    // The root layout template appends "| PesanPro"; adding it here too
+    // produced "Katalog | PesanPro Docs | PesanPro".
+    title: guide ? guide.title : "Dokumentasi",
   };
 }
 

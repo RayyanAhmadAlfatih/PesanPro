@@ -75,8 +75,12 @@ export async function readGuide(slug: string, options: { includeInternal?: boole
   if (isInternalGuideSlug(slug) && !options.includeInternal) return null;
   try {
     const markdown = await readFile(path.join(GUIDES_DIR, `${slug}.md`), "utf8");
-    const title = markdown.split("\n").find((line) => line.startsWith("# "))?.replace(/^#\s+/, "") ?? slug;
-    const html = rewriteMarkdownLinks(await marked.parse(markdown, { gfm: true }));
+    const rawTitle = markdown.split("\n").find((line) => line.startsWith("# "))?.replace(/^#\s+/, "") ?? slug;
+    // File-order numbers ("18 — Katalog") are for the repo, not the reader:
+    // the docs index cards already hide them, so the article and tab do too.
+    const title = rawTitle.replace(/^\d{2}\s*[—-]\s*/, "").trim();
+    const html = rewriteMarkdownLinks(await marked.parse(markdown, { gfm: true }))
+      .replace(/<h1>\d{2}\s*[—-]\s*/, "<h1>");
     return { title, html };
   } catch {
     return null;

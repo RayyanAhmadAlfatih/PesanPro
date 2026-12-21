@@ -223,6 +223,9 @@
   border-radius: 6px;
   padding: 0.125rem 0.375rem;
   font-weight: 600;
+  /* Long inline values (catalog URLs, API paths) must wrap on phones
+     instead of pushing the article wider than the screen. */
+  overflow-wrap: anywhere;
 }
 .pp-copy-button {
   position: absolute;
