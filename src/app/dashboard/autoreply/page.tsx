@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { KEYWORD_SUGGESTION_GROUPS } from "@/lib/keyword-suggestions";
 import {
   createAutoReply,
   deleteAutoReply,
@@ -103,6 +104,7 @@ export default function AutoReplyPage() {
   const [previewText, setPreviewText] = useState("");
   const [previewGroup, setPreviewGroup] = useState(false);
   const [previewResult, setPreviewResult] = useState<string | null>(null);
+  const [showSuggestions, setShowSuggestions] = useState(false);
 
   async function load(silent = false) {
     if (!sessionId) return;
@@ -212,6 +214,37 @@ export default function AutoReplyPage() {
               <div className="space-y-2"><Label>Match type</Label><Select value={editor.matchType} onValueChange={(value: MatchType) => setField("matchType", value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="EXACT">Exact</SelectItem><SelectItem value="CONTAINS">Contains</SelectItem><SelectItem value="STARTS_WITH">Starts with</SelectItem><SelectItem value="REGEX">Safe regex</SelectItem><SelectItem value="FALLBACK">Fallback</SelectItem></SelectContent></Select></div>
               <div className="space-y-2"><Label>Audience</Label><Select value={editor.triggerType} onValueChange={(value: TriggerType) => setField("triggerType", value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="ALL">Semua</SelectItem><SelectItem value="PRIVATE">Private</SelectItem><SelectItem value="GROUP">Group</SelectItem></SelectContent></Select></div>
               <div className="space-y-2 sm:col-span-2"><Label>Keyword / pola</Label><Input disabled={editor.matchType === "FALLBACK"} value={editor.keyword} onChange={(event) => setField("keyword", event.target.value)} placeholder={editor.matchType === "REGEX" ? "^INV-[0-9]{4}$" : "halo"} /><p className="text-xs text-muted-foreground">Regex dibatasi ke subset linear yang aman; fallback wajib tanpa keyword.</p></div>
+              <div className="space-y-3 rounded-xl border border-[var(--pp-line)] bg-[var(--pp-paper)] p-3 sm:col-span-2">
+                <div className="flex min-h-11 items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold text-[var(--pp-ink)]">Saran kata kunci</p>
+                    <p className="text-xs text-[var(--pp-muted)]">Contoh kata yang sering diketik pelanggan. Klik satu untuk mengisi kata kunci, lalu ubah lagi kalau perlu sebelum disimpan.</p>
+                  </div>
+                  <Switch aria-label="Saran kata kunci" checked={showSuggestions} onCheckedChange={setShowSuggestions} />
+                </div>
+                {showSuggestions && (
+                  <div className="space-y-3">
+                    {KEYWORD_SUGGESTION_GROUPS.map((group) => (
+                      <div key={group.intent}>
+                        <p className="mb-1.5 text-xs font-semibold text-[var(--pp-ink)]">{group.label}</p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {group.keywords.map((keyword) => (
+                            <button
+                              key={keyword}
+                              type="button"
+                              onClick={() => setEditor((current) => ({ ...current, keyword, matchType: "CONTAINS" }))}
+                              className={`min-h-11 rounded-md border px-3 text-sm ${editor.keyword === keyword && editor.matchType === "CONTAINS" ? "border-[var(--pp-ink)] bg-[var(--pp-highlight)] text-[var(--pp-ink)]" : "border-[var(--pp-line)] bg-[var(--pp-white)] text-[var(--pp-ink)]"}`}
+                            >
+                              {keyword}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                    <p className="text-xs text-[var(--pp-muted)]">Saran ini hanya mengisi kolom kata kunci. Aturan yang sudah tersimpan tidak berubah, dan mematikan saklar ini tidak menghapus apa pun.</p>
+                  </div>
+                )}
+              </div>
               <div className="space-y-2 sm:col-span-2"><Label>Balasan</Label><Textarea className="min-h-28" value={editor.response} onChange={(event) => setField("response", event.target.value)} placeholder="Terima kasih, pesan Anda sudah kami terima." /></div>
               <div className="sm:col-span-2"><MediaPicker value={editor.mediaId} onChange={(next) => setField("mediaId", next)} /></div>
               <div className="space-y-2"><Label>Prioritas</Label><Input type="number" min="0" max="10000" value={editor.priority} onChange={(event) => setField("priority", event.target.value)} /></div>
@@ -229,7 +262,7 @@ export default function AutoReplyPage() {
           <div className="space-y-6">
             <Card><CardHeader><CardTitle className="flex items-center gap-2"><BotMessageSquare className="h-5 w-5 text-[var(--pp-ink)]" />Rule aktif ({rules.filter((rule) => rule.isEnabled).length}/{rules.length})</CardTitle></CardHeader><CardContent className="space-y-3">{loading ? <div className="flex min-h-32 items-center justify-center"><LoaderCircle className="h-5 w-5 animate-spin" /></div> : rules.length === 0 ? <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">Belum ada rule pada device ini.</p> : rules.map((rule) => <div key={rule.id} className="rounded-2xl border p-4"><div className="flex items-start justify-between gap-3"><div><div className="flex flex-wrap items-center gap-2"><p className="font-bold">{rule.name || rule.keyword || "Fallback"}</p><Badge variant="outline">{rule.matchType}</Badge><Badge variant="secondary">P{rule.priority}</Badge><Badge variant="outline">v{rule.version}</Badge></div><p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{rule.response || `Media: ${rule.media?.originalName}`}</p><p className="mt-2 text-xs text-muted-foreground">{rule.triggerType} · {rule.timezone} · cooldown {rule.cooldownSeconds}s</p></div><Switch checked={rule.isEnabled} onCheckedChange={(checked) => void toggle(rule, checked)} /></div><div className="mt-3 flex gap-2"><Button size="sm" variant="outline" onClick={() => { setEditingId(rule.id); setEditor(toEditor(rule)); window.scrollTo({ top: 0, behavior: "smooth" }); }}><Pencil className="mr-1.5 h-3.5 w-3.5" />Edit</Button><Button size="sm" variant="ghost" className="text-red-700" onClick={() => void removeRule(rule)}><Trash2 className="mr-1.5 h-3.5 w-3.5" />Hapus</Button></div></div>)}</CardContent></Card>
 
-            <Card><CardHeader><CardTitle className="flex items-center gap-2"><FlaskConical className="h-5 w-5 text-amber-700" />Preview tanpa kirim</CardTitle></CardHeader><CardContent className="space-y-3"><Textarea value={previewText} onChange={(event) => setPreviewText(event.target.value)} placeholder="Masukkan contoh pesan inbound" /><div className="flex items-center justify-between rounded-xl border p-3"><Label>Simulasikan pesan group</Label><Switch checked={previewGroup} onCheckedChange={setPreviewGroup} /></div><Button variant="outline" className="w-full" disabled={busy || !previewText.trim()} onClick={() => void runPreview()}>Uji rule</Button>{previewResult && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{previewResult}</p>}</CardContent></Card>
+            <Card><CardHeader><CardTitle className="flex items-center gap-2"><FlaskConical className="h-5 w-5 text-amber-700" />Coba dulu, tanpa kirim pesan</CardTitle></CardHeader><CardContent className="space-y-3"><Textarea value={previewText} onChange={(event) => setPreviewText(event.target.value)} placeholder="Ketik contoh chat pelanggan, misalnya: kak harga lcd berapa" /><div className="flex items-center justify-between rounded-xl border p-3"><Label>Contoh ini dari grup</Label><Switch checked={previewGroup} onCheckedChange={setPreviewGroup} /></div><Button variant="outline" className="w-full" disabled={busy || !previewText.trim()} onClick={() => void runPreview()}>Coba</Button>{previewResult && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{previewResult}</p>}</CardContent></Card>
           </div>
         </div>
 
