@@ -1,11 +1,11 @@
 "use client";
 
 // Komponen interaktif landing page. Sengaja dipisah dari page.tsx (server
-// component) karena butuh state dan efek browser. MOTION dial DESIGN.md:
-// angka statistik beranimasi sekali saat terlihat, kalkulator murni fungsional,
-// tidak ada loop animasi. prefers-reduced-motion dihormati.
+// component) karena kalkulator butuh state browser. Angka statistik dirender
+// apa adanya sejak HTML pertama, tanpa animasi hitung naik, supaya pembaca
+// mesin dan pratinjau tautan membaca angka aslinya, bukan nol.
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 const STATS = [
   {
@@ -38,54 +38,11 @@ function formatStat(value: number, decimals: number) {
   });
 }
 
-function StatItem({
-  value,
-  decimals,
-  suffix,
-  body,
-  source,
-}: (typeof STATS)[number]) {
-  const ref = useRef<HTMLDivElement>(null);
-  const startedRef = useRef(false);
-  const [display, setDisplay] = useState(() => formatStat(0, decimals));
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    // setState selalu lewat callback rAF/IO (tidak sinkron di body effect)
-    // agar tidak memicu render berantai sesuai aturan react-hooks.
-    if (!("IntersectionObserver" in window)) {
-      const raf = requestAnimationFrame(() => setDisplay(formatStat(value, decimals)));
-      return () => cancelAnimationFrame(raf);
-    }
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (!entry.isIntersecting || startedRef.current) continue;
-          startedRef.current = true;
-          io.unobserve(entry.target);
-          const durasi = reduceMotion ? 0 : 1200;
-          const start = performance.now();
-          const tick = (now: number) => {
-            const progress = durasi === 0 ? 1 : Math.min((now - start) / durasi, 1);
-            const eased = 1 - Math.pow(1 - progress, 3);
-            setDisplay(formatStat(value * eased, decimals));
-            if (progress < 1) requestAnimationFrame(tick);
-          };
-          requestAnimationFrame(tick);
-        }
-      },
-      { threshold: 0.4 },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, [value, decimals]);
-
+function StatItem({ value, decimals, suffix, body, source }: (typeof STATS)[number]) {
   return (
-    <div ref={ref} className="text-center">
+    <div className="text-center">
       <p className="font-[family-name:var(--font-display)] text-4xl font-extrabold leading-none tracking-tight text-[var(--pp-highlight)] sm:text-5xl">
-        <span className="tabular-nums">{display}</span>
+        <span className="tabular-nums">{formatStat(value, decimals)}</span>
         {suffix}
       </p>
       <p className="mt-3 text-sm leading-relaxed">{body}</p>

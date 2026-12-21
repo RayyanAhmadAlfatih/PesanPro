@@ -4,6 +4,7 @@ import Link from "next/link";
 import { listGuides } from "@/lib/docs";
 import { auth } from "@/lib/auth";
 import { DocsBrowser } from "./docs-browser";
+import { ContactBlock } from "@/components/contact-block";
 import pkg from "../../../package.json";
 
 export const dynamic = "force-dynamic";
@@ -56,6 +57,12 @@ export default async function DocsPage() {
         <p className="mt-3 max-w-2xl text-base leading-relaxed text-[var(--pp-muted)]">
           Panduan untuk pemilik usaha dan developer. Semua contoh memakai fitur yang benar-benar ada di aplikasi.
         </p>
+
+        <ContactBlock
+          heading="Masih bingung? Tanya langsung"
+          description="Belum ketemu jawabannya di panduan? Kirim pertanyaan lewat salah satu jalur ini."
+          className="mt-8"
+        />
 
         <div className="mt-8">
           {guides.length === 0 ? (

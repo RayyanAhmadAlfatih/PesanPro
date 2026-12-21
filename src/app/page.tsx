@@ -9,6 +9,7 @@ import {
   MessageSquareReply,
   Plug,
   Smartphone,
+  Store,
   Webhook,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -16,6 +17,7 @@ import { auth } from "@/lib/auth";
 import { buildPlanCatalog } from "@/lib/promo-service";
 import { cn } from "@/lib/utils";
 import { KalkulatorWaktu, StatBand } from "@/components/landing/lp-interactive";
+import { ContactBlock } from "@/components/contact-block";
 
 // HTML must always reference the assets from the currently running build.
 // Hashed /_next/static assets remain immutable and cacheable.
@@ -114,6 +116,11 @@ const fiturPendukung = [
     icon: CalendarClock,
     title: "Pesan terjadwal",
     body: "Siapkan pesannya sekarang, kirim pada waktu yang Anda tentukan. Cocok untuk pengingat bayar dan follow up.",
+  },
+  {
+    icon: Store,
+    title: "Katalog produk untuk pelanggan",
+    body: "Susun daftar produk di satu link. Pelanggan memilih produk, order masuk lewat WhatsApp, dan stoknya ditahan 3 jam selagi menunggu pembayaran.",
   },
   {
     icon: Webhook,
@@ -396,6 +403,9 @@ export default async function Home() {
             <Link href="/docs" className="hidden text-sm font-medium text-[var(--pp-muted)] transition-colors hover:text-[var(--pp-ink)] md:block">
               Dokumentasi
             </Link>
+            <Link href="#kontak" className="hidden text-sm font-medium text-[var(--pp-muted)] transition-colors hover:text-[var(--pp-ink)] md:block">
+              Kontak
+            </Link>
             <Link href={signedIn ? "/dashboard" : "/auth/login"}>
               <Button size="sm" className="rounded-md px-4">
                 {signedIn ? "Dashboard" : "Masuk"}
@@ -444,6 +454,16 @@ export default async function Home() {
               </div>
               <p className="mt-4 text-sm text-[var(--pp-muted)]">
                 Pembayaran lewat transfer bank dan diverifikasi admin. Tanpa kartu kredit.
+              </p>
+              <p className="mt-2 text-sm text-[var(--pp-muted)]">
+                Ragu?{" "}
+                <Link
+                  href="#kontak"
+                  className="font-semibold text-[var(--pp-ink)] underline decoration-[var(--pp-line)] underline-offset-4 transition-colors hover:decoration-[var(--pp-ink)]"
+                >
+                  Tanya dulu lewat DM, Telegram, atau email
+                </Link>
+                .
               </p>
             </div>
             <div>
@@ -553,7 +573,7 @@ export default async function Home() {
         {/* FITUR */}
         <section id="fitur" className="mx-auto w-full max-w-5xl px-4 py-16 sm:px-6">
           <p className="pp-eyebrow">Fitur</p>
-          <h2 className="pp-section-title mt-3">Sembilan pekerjaan yang berhenti jadi tanggung jawab Anda</h2>
+          <h2 className="pp-section-title mt-3">Sepuluh pekerjaan yang berhenti jadi tanggung jawab Anda</h2>
           <p className="pp-page-description">
             Fitur berikut didukung oleh aplikasi {appName}; ketersediaan untuk akun Anda mengikuti
             paket dan deployment. Urutan ini membantu Anda memilih fitur yang paling relevan.
@@ -904,6 +924,7 @@ export default async function Home() {
 
       <footer className="border-t border-[var(--pp-line)] bg-[var(--pp-paper)]">
         <div className="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6">
+          <ContactBlock id="kontak" className="mb-10" />
           <div className="flex flex-wrap items-start justify-between gap-8">
             <div>
               <Image src="/brand/logo-lockup.png" alt={appName} width={1730} height={514} className="h-8 w-auto" />

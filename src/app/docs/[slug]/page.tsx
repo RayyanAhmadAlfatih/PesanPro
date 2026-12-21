@@ -5,6 +5,7 @@ import { ArrowLeft, BookOpen } from "lucide-react";
 import { readGuide } from "@/lib/docs";
 import { auth } from "@/lib/auth";
 import { CopyableDocsArticle } from "@/components/docs/copyable-docs";
+import { ContactBlock } from "@/components/contact-block";
 import pkg from "../../../../package.json";
 
 export const dynamic = "force-dynamic";
@@ -44,6 +45,11 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
         <CopyableDocsArticle
           className="pp-docs prose max-w-none prose-headings:font-[family-name:var(--font-display)] prose-headings:text-[var(--pp-ink)] prose-p:text-[var(--pp-ink)]/85 prose-li:text-[var(--pp-ink)]/85 prose-strong:text-[var(--pp-ink)] prose-a:text-[var(--pp-ink)] prose-a:underline prose-a:underline-offset-4 prose-pre:bg-[var(--pp-ink)] prose-pre:text-[var(--pp-paper)] prose-table:text-sm prose-th:text-left prose-blockquote:border-l-[var(--pp-ink)] prose-blockquote:text-[var(--pp-ink)]/80"
           html={guide.html}
+        />
+        <ContactBlock
+          heading="Masih bingung? Tanya langsung"
+          description="Panduan ini belum menjawab pertanyaanmu? Kirim pesan lewat salah satu jalur ini."
+          className="mt-10"
         />
       </main>
 
