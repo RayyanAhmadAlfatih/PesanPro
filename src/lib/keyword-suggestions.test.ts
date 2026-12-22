@@ -33,10 +33,10 @@ describe("saran kata kunci balasan otomatis", () => {
     }
   });
 
-  it("tiap kelompok punya 6 sampai 10 frasa pendek yang tidak kosong dan tidak duplikat", () => {
+  it("tiap kelompok punya 4 sampai 10 frasa pendek yang tidak kosong dan tidak duplikat", () => {
     for (const group of KEYWORD_SUGGESTION_GROUPS) {
       expect(group.label.trim()).not.toBe("");
-      expect(group.keywords.length).toBeGreaterThanOrEqual(6);
+      expect(group.keywords.length).toBeGreaterThanOrEqual(4);
       expect(group.keywords.length).toBeLessThanOrEqual(10);
       const seen = new Set<string>();
       for (const keyword of group.keywords) {
@@ -46,6 +46,15 @@ describe("saran kata kunci balasan otomatis", () => {
         expect(seen.has(keyword.toLowerCase())).toBe(false);
         seen.add(keyword.toLowerCase());
       }
+    }
+  });
+});
+
+describe("kata ambigu tidak disarankan", () => {
+  it("tidak ada kata tunggal yang di kamus mayoritas maksud lain", () => {
+    const all = KEYWORD_SUGGESTION_GROUPS.flatMap((group) => group.keywords);
+    for (const ambiguous of ["berapa", "harga", "brp", "biaya", "habis", "kosong", "alamat", "transfer", "cod", "potongan harga", "cek paket"]) {
+      expect(all).not.toContain(ambiguous);
     }
   });
 });
