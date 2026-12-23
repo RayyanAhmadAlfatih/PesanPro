@@ -213,6 +213,7 @@ export async function listAutoReplyLogs(
       id: true, sourceMessageId: true, sourceText: true, recipientJid: true, senderJid: true, isGroup: true,
       ruleId: true, ruleVersion: true, status: true, reasonCode: true, safeErrorMessage: true, messageJobId: true,
       attempts: true, enqueuedAt: true, finishedAt: true, createdAt: true,
+      shadowIntent: true, shadowConfidence: true, shadowRunnerUp: true, shadowRunnerUpConf: true,
     },
     orderBy: { createdAt: "desc" },
     take: Math.min(200, Math.max(1, Number.isInteger(limit) ? limit : 50)),

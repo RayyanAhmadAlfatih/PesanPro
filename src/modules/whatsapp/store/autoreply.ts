@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { MAX_AUTOREPLY_INPUT_LENGTH } from "@/lib/autoreply-policy";
+import { shadowLabel } from "@/lib/intent-label";
 
 export type AutoReplyInboundEvent = {
   sessionDbId: string;
@@ -23,6 +24,9 @@ export async function ingestAutoReplyMessage(event: AutoReplyInboundEvent) {
   const eventKey = crypto.createHash("sha256")
     .update(`${session.id}\u0000${event.recipientJid}\u0000${event.sourceMessageId}`)
     .digest("hex");
+  // Mode bayangan label maksud: hanya mencatat bila INTENT_SHADOW_ENABLED
+  // diset eksplisit. Tidak mengubah aturan, balasan, kuota, atau cooldown.
+  const shadow = shadowLabel(text);
   try {
     const trigger = await prisma.autoReplyTriggerLog.create({
       data: {
@@ -34,6 +38,14 @@ export async function ingestAutoReplyMessage(event: AutoReplyInboundEvent) {
         recipientJid: event.recipientJid,
         senderJid: event.senderJid,
         isGroup: event.isGroup,
+        ...(shadow
+          ? {
+              shadowIntent: shadow.intent,
+              shadowConfidence: shadow.confidence,
+              shadowRunnerUp: shadow.runnerUp,
+              shadowRunnerUpConf: shadow.runnerUpConfidence,
+            }
+          : {}),
       },
       select: { id: true },
     });
